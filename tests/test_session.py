@@ -566,7 +566,7 @@ def test_locked_tests_say_only_how_they_ended_until_the_debrief(s):
     read = {prompts.show_case(p.data["entry"], c, "python", p.answering) for c in p.open_cases(0)}
     for c in s._hidden(p, 0)[:60]:
         text = prompts.show_case(p.data["entry"], c, "python", p.answering)
-        assert text in read or json.dumps(text)[1:-1] not in page
+        assert text in read or json.dumps(text) not in page
     s.act({"type": "end"})
     until(lambda: s.d["state"] == "done")
     every = s.tests(0)

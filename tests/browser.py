@@ -203,8 +203,8 @@ with sync_playwright() as pw:
         expect(pg.locator(".score")).to_contain_text("passed", timeout=60000)
         shot("review-run")
         pg.get_by_role("tab", name=re.compile("^Test 5")).click()
-        app.session._say("system", "An update")  # keeps open what was open
-        expect(pg.get_by_text("An update")).to_be_visible()
+        app.session._say("system", "Something new was said.")  # keeps open what was open
+        expect(pg.get_by_text("Something new was said.")).to_be_visible()
         expect(pg.locator(".thead b")).to_have_text("Test 5")
         click("Submit fix")
         expect(pg.get_by_text("You submitted: not passed")).to_be_visible(timeout=60000)
