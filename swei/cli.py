@@ -1,10 +1,161 @@
-"""Commands: start (default), doctor, check."""
+"""Commands: start (the default), stop, doctor, check."""
 
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import subprocess
 import sys
+import time
+import urllib.request
+import webbrowser
 from pathlib import Path
+from typing import Any
+
+from . import __version__, agents, runner, store
+
+
+def _state() -> Path:
+    return store.home() / "server.json"
+
+
+def _call(info: dict[str, Any], path: str, body: dict[str, Any] | None = None, timeout: float = 3) -> Any:
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{info['port']}{path}",
+        data=None if body is None else json.dumps(body).encode(),
+        headers={"X-Swei-Key": info["key"], "Content-Type": "application/json"},
+    )
+    # Never through a proxy: this is our own computer.
+    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=timeout) as r:
+        return json.loads(r.read())
+
+
+def _running() -> dict[str, Any] | None:
+    info = store.read(_state())
+    try:
+        return info if info and _call(info, "/api/ping").get("ok") else None
+    except (OSError, ValueError):
+        return None
+
+
+def _address(info: dict[str, Any]) -> str:
+    return f"http://127.0.0.1:{info['port']}/#{info['key']}"
+
+
+def _serve(a: argparse.Namespace) -> int:
+    """The long-lived process behind `start`."""
+    from . import server
+
+    app = server.App(agents.pick(a.agent, a.agent_command, a.model))
+    s = server.serve(app, a.port or 0)
+    info = {"port": s.server_address[1], "key": app.key, "pid": os.getpid(), "version": __version__}
+    store.write(_state(), info)
+    if os.name != "nt":
+        os.chmod(_state(), 0o600)
+    try:
+        while time.time() - app.last_seen < server.IDLE_EXIT and not app.stopping.wait(5):
+            pass
+    except KeyboardInterrupt:
+        pass
+    if app.session:
+        app.session.save()
+    if (store.read(_state()) or {}).get("pid") == os.getpid():
+        _state().unlink(missing_ok=True)
+    return 0
+
+
+def cmd_start(a: argparse.Namespace) -> int:
+    info = _running()
+    if info and info.get("version") != __version__:
+        _call(info, "/api/quit", {})
+        info = None
+        time.sleep(1)
+    if info and a.agent:
+        try:
+            _call(info, "/api/agent", {"key": a.agent})
+        except OSError:
+            pass  # an interview is running, so keep its agent
+    if a.foreground and not info:
+        return _serve(a)
+    if not info:
+        argv = [sys.executable, "-m", "swei", "start", "--foreground", "--no-open"]
+        for flag, value in (("--agent", a.agent), ("--agent-command", a.agent_command), ("--model", a.model), ("--port", a.port)):
+            argv += [flag, str(value)] if value else []
+        log = open(store.home() / "server.log", "w", encoding="utf-8")  # noqa: SIM115 - the child keeps it
+        kw: dict[str, Any] = {"start_new_session": True}
+        if os.name == "nt":
+            kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}  # type: ignore[attr-defined]
+        p = subprocess.Popen(argv, cwd=Path(__file__).parent.parent, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **kw)
+        for _ in range(100):
+            time.sleep(0.15)
+            info = _running()
+            if info or p.poll() is not None:
+                break
+        if not info:
+            print(
+                "The interview page did not start. Details:\n" + (store.home() / "server.log").read_text(encoding="utf-8")[-1500:],
+                file=sys.stderr,
+            )
+            return 1
+    url = _address(info)
+    opened = False
+    if not a.no_open:
+        try:
+            opened = webbrowser.open(url)
+        except webbrowser.Error:
+            pass
+    print(f"{'Opened' if opened else 'Open this in your browser:'} {url}")
+    return 0
+
+
+def cmd_stop() -> int:
+    info = _running()
+    if info:
+        _call(info, "/api/quit", {})
+    print("Stopped." if info else "Nothing is running.")
+    return 0
+
+
+def cmd_doctor(quick: bool) -> int:
+    ok = True
+
+    def line(good: bool | None, text: str) -> None:
+        print(f"{'ok  ' if good else '--  ' if good is None else 'FIX '} {text}")
+
+    good = sys.version_info >= (3, 11)
+    ok &= good
+    line(good, f"Python {sys.version.split()[0]}" + ("" if good else ": install Python 3.11 or newer"))
+    v = runner.java_version()
+    if v and v >= runner.MIN_JAVA:
+        line(True, f"Java {v}")
+    else:
+        line(
+            None,
+            f"Java {'is too old (' + str(v) + ')' if v else 'was not found'}: install a JDK, version {runner.MIN_JAVA} or newer, for Java rounds and for preparing new questions",
+        )
+    sample = {"python": "add", "java_class": "Add", "java_method": "add"}
+    code = {"python": "def add(a, b):\n    return a + b\n", "java": "class Add { static int add(int a, int b) { return a + b; } }"}
+    for lang in ("python", "java") if v and v >= runner.MIN_JAVA else ("python",):
+        j = runner.judge(lang, code[lang], sample, [{"args": [2, 3], "expected": 5}])
+        ok &= j.ok
+        line(j.ok, f"Running {lang.title()} code" + ("" if j.ok else f": {j.fatal or j.cases}"))
+    found = agents.installed()
+    if not found:
+        ok = False
+        line(False, "No agent found: install and sign in to Claude Code, Codex or Antigravity, or use --agent-command")
+    for x in found:
+        if quick:
+            line(True, f"{x.label} is installed")
+            continue
+        try:
+            line(True, f"{x.label} replied in {agents.timed(x):.0f} seconds")
+        except agents.AgentError as e:
+            line(None, f"{x.label} is installed but did not reply: {e}")
+    if os.environ.get("ANTHROPIC_API_KEY") and any(x.key == "claude" for x in found):
+        line(None, "ANTHROPIC_API_KEY is set, so Claude Code may bill that key instead of your subscription")
+    print(f"\nSaved sessions and questions: {store.home()}")
+    return 0 if ok else 1
 
 
 def cmd_check(paths: list[str]) -> int:
@@ -16,23 +167,39 @@ def cmd_check(paths: list[str]) -> int:
     for f in folders:
         try:
             p = Problem(f)
-            if p.id != f.resolve().name:
+            if p.id != f.name:
                 raise ProblemError("The id does not match the folder name.")
             check(p)
-            print(f"ok    {f.name}")
+            print(f"ok    {f.name}", flush=True)
         except (ProblemError, OSError, ValueError, KeyError) as e:
             bad += 1
-            print(f"FAIL  {f.name}: {e}")
+            print(f"FAIL  {f.name}: {e} {getattr(e, 'detail', '')}".rstrip(), flush=True)
     return 1 if bad else 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="swei")
+    for s in (sys.stdout, sys.stderr):
+        if hasattr(s, "reconfigure"):
+            s.reconfigure(encoding="utf-8", errors="replace")  # Windows consoles
+    ap = argparse.ArgumentParser(prog="swei", description="A mock coding interviewer that runs in your browser.")
     sub = ap.add_subparsers(dest="cmd")
+    s = sub.add_parser("start", help="open the interview page")
+    s.add_argument("--agent", choices=sorted(agents.KNOWN), help="who interviews you (default: the first one installed)")
+    s.add_argument("--agent-command", help="any other agent: a command that reads a request on stdin and prints a reply")
+    s.add_argument("--model", help="passed to the agent; leave out for its default")
+    s.add_argument("--port", type=int)
+    s.add_argument("--no-open", action="store_true", help="print the address without opening a browser")
+    s.add_argument("--foreground", action="store_true", help=argparse.SUPPRESS)
+    sub.add_parser("stop", help="stop the program behind the page")
+    d = sub.add_parser("doctor", help="check that this computer is ready")
+    d.add_argument("--quick", action="store_true", help="do not ask the agents for a test reply")
     c = sub.add_parser("check", help="prove that problems are sound")
     c.add_argument("paths", nargs="*")
-    a = ap.parse_args(argv)
+    a = ap.parse_args(argv or (sys.argv[1:] if argv is None else argv) or ["start"])
     if a.cmd == "check":
         return cmd_check(a.paths)
-    ap.print_help(sys.stderr)
-    return 2
+    if a.cmd == "doctor":
+        return cmd_doctor(a.quick)
+    if a.cmd == "stop":
+        return cmd_stop()
+    return cmd_start(a)

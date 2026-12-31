@@ -1,0 +1,721 @@
+"""One interview. This code owns the clock, the stages, the hints and when the interviewer may speak.
+
+The agent is only asked for words. Nothing here waits for it: requests run in threads, and a reply is
+shown only if it still fits what the candidate is doing."""
+
+from __future__ import annotations
+
+import random
+import threading
+import time
+from collections.abc import Callable
+from typing import Any
+
+from . import prompts, review, runner, store
+from .agents import Agent, AgentError
+from .problems import LANGS, MINUTES, ROUNDS, Problem, ProblemError
+
+QUIET = 240  # seconds without progress before the interviewer asks something
+PAUSE = 4  # seconds without a keystroke that count as not typing
+HOLD = 45  # how long an unasked-for question may wait for a pause before it is dropped
+GAP = 60  # least time between two unasked-for questions about running code
+
+
+class Refused(Exception):
+    """The action does not fit the state of the interview. The message is shown to the user."""
+
+
+class Session:
+    def __init__(self, d: dict[str, Any], problems: list[Problem], agent: Agent | None, *, now: Callable[[], float] = time.time) -> None:
+        self.d, self.problems, self.agent, self.now = d, problems, agent, now
+        self.lock = threading.RLock()
+        self.changed = threading.Condition(self.lock)
+        self.version = 1
+        self.turn = 0  # increases with everything the candidate does that makes older replies stale
+        self.pending: threading.Event | None = None  # cancels the request in flight
+        self.pending_kind = ""
+        self.held: tuple[str, int, float] | None = None
+        self.last_key = self.last_progress = self.last_unasked = now()
+        self.running_since: float | None = now() if d["state"] == "live" else None
+        self.busy = ""  # what the page is waiting for: run, submit or review
+        self.trouble = ""
+        self.case_cache: dict[tuple[str, int], list[dict[str, Any]]] = {}
+
+    # Creating -------------------------------------------------------------------------------
+
+    @classmethod
+    def start(cls, round_: str, lang: str, problems: list[Problem], agent: Agent | None, minutes: int | None = None, **kw: Any) -> Session:
+        if round_ not in ROUNDS or lang not in LANGS:
+            raise Refused("Choose a round and a language.")
+        stem = "broken" if round_ == "review" else None
+        given = {} if round_ == "design" else {p.id: p.source(stem, lang) if stem else p.data["starter"][lang] for p in problems}
+        d: dict[str, Any] = {
+            "id": store.new_id(), "round": round_, "language": lang, "minutes": minutes or MINUTES[round_], "agent": agent.label if agent else "None",
+            "problems": [p.id for p in problems], "tested": not any(p.data.get("untested") for p in problems),
+            "state": "live", "started": time.time(), "elapsed": 0.0, "seed": random.randrange(1, 10**6),
+            "current": 0, "stage": 0, "part": 1, "chat": [], "given": given, "code": dict(given), "snapshots": [], "own": [], "runs": [], "submits": [],
+            "hints": [], "skipped": [], "notes": {k: "" for k in prompts.SECTIONS} if round_ == "design" else {}, "comments": [], "review_sent": False,
+            "finals": [], "report": None, "tutor": [], "over": False,
+        }  # fmt: skip
+        s = cls(d, problems, agent, **kw)
+        with s.lock:
+            s._opening()
+        s.save()
+        return s
+
+    # Clock ----------------------------------------------------------------------------------
+
+    def elapsed(self) -> float:
+        return self.d["elapsed"] + (self.now() - self.running_since if self.running_since is not None else 0)
+
+    def _pause(self) -> None:
+        if self.running_since is not None:
+            self.d["elapsed"], self.running_since = self.elapsed(), None
+
+    def _resume(self) -> None:
+        if self.running_since is None and self.d["state"] == "live" and not self.d["over"]:
+            self.running_since = self.now()
+
+    def tick(self) -> None:
+        """Called every second while the interview runs."""
+        with self.lock:
+            if self.d["state"] != "live":
+                return
+            if self.held:
+                self._release()
+            if not self.d["over"] and self.elapsed() >= self.d["minutes"] * 60:
+                self._time_up()
+                return
+            quiet = self.now() - self.last_progress >= QUIET and not self._typing()
+            if quiet and self.d["round"] != "test" and not self.pending and not self.held and not self.d["over"] and not self.busy:
+                self.last_progress = self.now()
+                self._ask("quiet")
+
+    def _time_up(self) -> None:
+        self._pause()
+        self.d["over"] = True
+        self._cancel()
+        self._say("system", "Time is up. Your work is locked.")
+
+    # Small helpers --------------------------------------------------------------------------
+
+    @property
+    def problem(self) -> Problem:
+        return self.problems[self.d["current"]]
+
+    def _typing(self) -> bool:
+        return self.now() - self.last_key < PAUSE
+
+    def save(self) -> None:
+        with self.lock:
+            store.save_session({**self.d, "elapsed": self.elapsed()})
+
+    def _touch(self) -> None:
+        with self.lock:
+            self.version += 1
+            self.save()
+            self.changed.notify_all()
+
+    def _say(self, who: str, text: str, kind: str = "") -> None:
+        self.d["chat"].append({"who": who, "text": text, "at": round(self.elapsed(), 1), "kind": kind})
+        self._touch()
+
+    def _live(self) -> None:
+        if self.d["state"] != "live":
+            raise Refused("This interview has ended.")
+        if self.d["over"]:
+            raise Refused("Time is up. End the interview to see your debrief.")
+
+    def _progress(self) -> None:
+        """The candidate did something, so an older unasked-for question no longer fits."""
+        self.turn += 1
+        self.last_progress = self.now()
+        self.held = None
+
+    def _cancel(self) -> None:
+        if self.pending:
+            self.pending.set()
+        self.pending, self.held = None, None
+        self._resume()
+
+    def _drop_unasked(self) -> None:
+        """Forget a question nobody asked for. A reply to the candidate's own message still arrives."""
+        self.held = None
+        if self.pending and self.pending_kind != "message":
+            self._cancel()
+
+    def _snapshot(self, event: str) -> None:
+        p = self.problem
+        self.d["snapshots"].append(
+            {
+                "at": round(self.elapsed(), 1),
+                "event": event,
+                "stage": self.d["stage"],
+                "problem": p.id,
+                "code": self.d["code"].get(p.id, ""),
+            }
+        )
+
+    def _opening(self) -> None:
+        if self.d["round"] == "test":
+            return
+        p = self.problem
+        self._say("interviewer", p.data["opening"] if p.round == "design" else p.stages[self.d["stage"]]["opening"], "opening")
+
+    # The interviewer ------------------------------------------------------------------------
+
+    def _ask(self, event: str) -> None:
+        """Request the interviewer's next line in the background."""
+        if self.d["round"] == "test" or self.pending and self.pending_kind == "message" and event in ("run", "submit", "quiet"):
+            return
+        self._cancel()
+        if self.agent is None:
+            self._fallback(event)
+            return
+        cancel = threading.Event()
+        self.pending, self.pending_kind = cancel, event
+        if self.d["round"] == "design" and event == "message":
+            self._pause()  # here the candidate has nothing to do but wait
+        due = [m["topic"] for m in store.due(self.d["round"])[:3]]
+        with self.lock:
+            snap = {**self.d, "elapsed": self.elapsed()}
+            text = prompts.turn(snap, self.problem, event, due)
+        threading.Thread(target=self._fetch, args=(event, text, self.turn, cancel), daemon=True).start()
+        self._touch()
+
+    def _fetch(self, event: str, text: str, turn: int, cancel: threading.Event) -> None:
+        said, trouble = "", ""
+        try:
+            for extra in ("", "\n\nYour last reply contained code, which is not allowed. Ask it in words only."):
+                said = self.agent.ask(prompts.INTERVIEWER, text + extra, timeout=90, cancel=cancel).text  # type: ignore[union-attr]
+                if not prompts.has_code(said):
+                    break
+                said = ""
+        except AgentError as e:
+            trouble = str(e)
+        except Exception as e:  # a broken adapter must not leave the page waiting
+            trouble = f"The agent failed: {type(e).__name__}"
+        with self.lock:
+            if self.pending is not cancel:
+                return
+            self.pending = None
+            self._resume()
+            self.trouble = trouble
+            if self.d["state"] != "live" or turn != self.turn and event != "message":
+                self._touch()
+                return
+            if not said:
+                self._fallback(event)
+            elif said.strip().strip(".").upper() == "PASS":
+                self._touch()
+            elif event == "message":
+                self._say("interviewer", said)
+            else:
+                self.held = (said, turn, self.now())
+                self._release()
+                self._touch()
+
+    def _release(self) -> None:
+        """Show an unasked-for question once typing pauses, or drop it."""
+        assert self.held
+        said, turn, since = self.held
+        if turn != self.turn or self.now() - since > HOLD:
+            self.held = None
+        elif not self._typing():
+            self.held, self.last_unasked = None, self.now()
+            self.last_progress = self.now()
+            self._say("interviewer", said)
+
+    def _fallback(self, event: str) -> None:
+        """The agent could not answer. Use a prepared follow-up so the interview goes on."""
+        if event == "run":
+            self._touch()
+            return
+        p = self.problem
+        asked = {m["text"] for m in self.d["chat"]}
+        pool = (
+            [x["ask"] for x in p.data["probes"]]
+            if p.round == "design"
+            else p.stages[self.d["stage"]].get("probes", [])
+            if self.d["part"] == 1
+            else []
+        )
+        pool += ["What did you assume there, and what happens if it does not hold?", "Which case worries you most right now?", "Go on."]
+        self._say("interviewer", next((x for x in pool if x not in asked), "Go on."), "prepared")
+
+    # What the candidate can do --------------------------------------------------------------
+
+    def act(self, a: dict[str, Any]) -> None:
+        fn = getattr(self, f"do_{a.get('type')}", None)
+        if fn is None:
+            raise Refused("Unknown action.")
+        fn(a)
+
+    def do_typing(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            self.last_key = self.now()
+
+    def do_code(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            self._live()
+            if a.get("problem") not in self.d["code"] or self.d["part"] != 1:
+                raise Refused("There is no code to save here.")
+            text = str(a.get("text", ""))[:200_000]
+            if text != self.d["code"][a["problem"]]:
+                self.d["code"][a["problem"]] = text
+                self.save()
+
+    def do_notes(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            self._live()
+            if a.get("section") not in self.d["notes"]:
+                raise Refused("Unknown section.")
+            self.d["notes"][a["section"]] = str(a.get("text", ""))[:20_000]
+            self.save()
+
+    def do_message(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            text = str(a.get("text", "")).strip()[:8000]
+            self._live()
+            if not text or self.d["round"] == "test":
+                return
+            self._progress()
+            self.last_key = 0
+            self._say("you", text)
+            self._ask("message")
+
+    def do_hint(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            self._live()
+            p, stage = self.problem, self.d["stage"]
+            if p.round == "test" or self.d["part"] == 2:
+                raise Refused("There are no hints here.")
+            hints = p.data["hints"] if p.round == "design" else p.stages[stage]["hints"]
+            used = sum(h["stage"] == stage for h in self.d["hints"])
+            if used >= len(hints):
+                raise Refused("There are no more hints for this part.")
+            self._progress()
+            self._drop_unasked()
+            self.d["hints"].append({"stage": stage, "at": round(self.elapsed(), 1), "text": hints[used]})
+            self._say("system", f"You asked for a hint ({used + 1} of {len(hints)})")
+            self._say("interviewer", hints[used], "hint")
+
+    def do_problem(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            self._live()
+            if self.d["round"] != "test" or a.get("index") not in range(len(self.problems)):
+                raise Refused("That problem does not exist.")
+            self.d["current"] = a["index"]
+            self._touch()
+
+    def _begin(self, what: str) -> tuple[Problem, int, str]:
+        self._live()
+        if self.busy:
+            raise Refused("Your last run has not finished yet.")
+        if self.d["round"] == "design" or self.d["part"] == 2:
+            raise Refused("There is no code to run here.")
+        self.busy = what
+        self._progress()
+        self._drop_unasked()
+        self._snapshot(what)
+        self._touch()
+        return self.problem, self.d["stage"], self.d["code"][self.problem.id]
+
+    def _judge(self, p: Problem, stage: int, code: str, cases: list[dict[str, Any]]) -> runner.Judged:
+        lang = self.d["language"]
+        return runner.judge(lang, code, p.data["entry"], cases, tol=p.tol, limit_ms=p.limit_ms(lang))
+
+    def cases(self, p: Problem, stage: int) -> list[dict[str, Any]]:
+        key = (p.id, stage)
+        if key not in self.case_cache:
+            self.case_cache[key] = p.cases(stage, seed=self.d["seed"])
+        return self.case_cache[key]
+
+    def do_run(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            p, stage, code = self._begin("run")
+        threading.Thread(target=self._run, args=(p, stage, code), daemon=True).start()
+
+    def _run(self, p: Problem, stage: int, code: str) -> None:
+        rows, fatal = [], None
+        try:
+            j = self._judge(p, stage, code, p.stages[stage]["examples"])
+            fatal = j.fatal
+            for i, r in enumerate(j.cases):
+                rows.append(
+                    {
+                        "name": f"Example {i + 1}",
+                        "ok": r["ok"],
+                        "got": r["got"],
+                        "expected": r["expected"],
+                        "error": r["error"],
+                        "stdout": r["stdout"],
+                    }
+                )
+        except Exception as e:
+            fatal = f"The program could not run your code: {e}"
+        with self.lock:
+            self.busy = ""
+            self.d["runs"] = [
+                *self.d["runs"][-40:],
+                {"problem": p.id, "stage": stage, "rows": rows, "fatal": fatal, "at": round(self.elapsed(), 1)},
+            ]
+            good = sum(r["ok"] for r in rows)
+            self._say(
+                "system",
+                "You ran the examples: your code did not start"
+                if fatal
+                else f"You ran the examples: {good} of {len(p.stages[stage]['examples'])} passed",
+            )
+            if not fatal and self.now() - self.last_unasked > GAP and self.d["state"] == "live" and not self.d["over"]:
+                self._ask("run")
+
+    def do_try(self, a: dict[str, Any]) -> None:
+        """Run the candidate's own input. There is no expected answer: checking it is their job."""
+        text = str(a.get("text", "")).strip()[:4000]
+        with self.lock:
+            self._live()
+            try:
+                case = prompts.read_case(self.problem.data["entry"], text)
+            except (ValueError, KeyError) as e:
+                raise Refused(str(e)) from None
+            p, stage, code = self._begin("run")
+        threading.Thread(target=self._try, args=(p, code, text, case), daemon=True).start()
+
+    def _try(self, p: Problem, code: str, text: str, case: dict[str, Any]) -> None:
+        shown, error, stdout = "", "", ""
+        try:
+            out = runner.run_solution(self.d["language"], code, p.data["entry"], [case], 10)
+            r = out.results[0] if out.results else {}
+            error = (
+                out.fatal
+                or r.get("error")
+                or ("" if "got" in r else "Ran out of time." if out.timed_out else "Your program stopped early.")
+            )
+            stdout = r.get("stdout", "")
+            if not error:
+                shown = prompts.show_case(p.data["entry"], {**case, "expected": r["got"]})
+        except Exception as e:
+            error = f"The program could not run your code: {e}"
+        with self.lock:
+            self.busy = ""
+            self.d["own"].append(
+                {"problem": p.id, "at": round(self.elapsed(), 1), "text": text, "result": shown, "error": error, "stdout": stdout}
+            )
+            if self.d["round"] == "test":
+                self._touch()
+            else:
+                self._say("system", "You tried your own input")
+
+    def do_submit(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            p, stage, code = self._begin("submit")
+        threading.Thread(target=self._submit, args=(p, stage, code), daemon=True).start()
+
+    def _result(self, p: Problem, stage: int, code: str) -> dict[str, Any]:
+        """Hidden test results. `trouble` means the problem is at fault, not the candidate."""
+        if p.data.get("untested"):
+            return {"ok": False, "untested": True, "passed": 0, "total": 0, "slow": False, "fatal": None}
+        try:
+            j = self._judge(p, stage, code, self.cases(p, stage))
+        except (ProblemError, OSError) as e:
+            return {"ok": False, "passed": 0, "total": 0, "slow": False, "fatal": None, "trouble": str(e)}
+        bad = [r for r in j.cases if not r["ok"]]
+        # The first failure, kept for the debrief. Small ones are easier to learn from.
+        first = min((r for r in bad if not r["large"]), key=lambda r: len(str(r["case"])), default=None)
+        fail = first and {"case": {k: v for k, v in first["case"].items() if k != "example"}, "got": first["got"], "error": first["error"]}
+        crash = any(r["error"] and not r["late"] for r in bad)
+        return {"ok": j.ok, "passed": j.passed, "total": j.total, "slow": j.slow, "fatal": j.fatal, "crash": crash, "fail": fail}
+
+    def _submit(self, p: Problem, stage: int, code: str) -> None:
+        try:
+            r = self._result(p, stage, code)
+        except Exception as e:
+            r = {"ok": False, "passed": 0, "total": 0, "slow": False, "fatal": None, "trouble": f"{type(e).__name__}: {e}"}
+        with self.lock:
+            self.busy = ""
+            if self.d["state"] != "live":
+                return
+            self.d["submits"].append({"problem": p.id, "stage": stage, "at": round(self.elapsed(), 1), **r})
+            if self.d["round"] == "test":
+                self._touch()  # results stay hidden until the test is over
+                return
+            if r.get("trouble"):
+                self._say("system", f"The hidden tests could not run. {r['trouble']} You can move on without losing anything.")
+            elif r.get("untested"):
+                self._say("system", "This question has no checked tests, so your answer was saved without a result.")
+                self._advance()
+            elif r["ok"]:
+                self._say(
+                    "system",
+                    f"Stage {stage + 1} passed the hidden tests" if self.d["round"] == "live" else "Fixed: every hidden test passes",
+                )
+                self._advance()
+            else:
+                why = (
+                    "your code did not start"
+                    if r["fatal"]
+                    else "too slow on the large input"
+                    if r["slow"] and r["passed"] == r["total"] - 1
+                    else "some cases crash"
+                    if r["crash"]
+                    else "some answers are wrong"
+                )
+                self._say("system", f"You submitted: not passed, {why}")
+                if not self.d["over"]:
+                    self._ask("submit")
+
+    def do_skip(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            self._live()
+            if self.busy or self.d["round"] not in ("live", "review") or self.d["part"] == 2 or self._finished():
+                raise Refused("There is nothing to move on from.")
+            self._progress()
+            self._drop_unasked()
+            self._snapshot("skip")
+            self.d["skipped"].append(self.d["stage"])
+            self._say(
+                "system", f"You moved on from stage {self.d['stage'] + 1}" if self.d["round"] == "live" else "You moved on from the bug"
+            )
+            self._advance()
+
+    def _finished(self) -> bool:
+        return self.d["stage"] >= len(self.problem.stages) - 1 and self._done(self.d["stage"])
+
+    def _done(self, stage: int) -> bool:
+        return stage in self.d["skipped"] or any(s["stage"] == stage and (s["ok"] or s.get("untested")) for s in self.d["submits"])
+
+    def _advance(self) -> None:
+        self.turn += 1
+        if self.d["round"] == "review":
+            self.d["part"] = 2
+            self._say(
+                "interviewer",
+                "Now the change on the left. A colleague wants to merge it today. Comment on the lines you would stop it for, most serious first. What do you check before anything else?",
+                "opening",
+            )
+        elif self.d["stage"] < len(self.problem.stages) - 1:
+            self.d["stage"] += 1
+            self._opening()
+        elif not self.d["over"]:
+            self._ask("finished")
+
+    def do_comment(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            self._live()
+            text, line = str(a.get("text", "")).strip()[:4000], a.get("line")
+            lines = self.problem.data["review"]["diff"][self.d["language"]] if self.d["round"] == "review" and self.d["part"] == 2 else []
+            if self.d["review_sent"] or not text or not isinstance(line, int) or not 1 <= line <= len(lines):
+                raise Refused("That comment cannot be added.")
+            self._progress()
+            sev = a.get("severity") if a.get("severity") in ("must", "should") else "should"
+            self.d["comments"].append({"id": store.new_id(), "line": line, "text": text, "severity": sev, "at": round(self.elapsed(), 1)})
+            self._touch()
+
+    def do_uncomment(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            self._live()
+            if self.d["review_sent"]:
+                raise Refused("Your review has been submitted.")
+            self.d["comments"] = [c for c in self.d["comments"] if c["id"] != a.get("id")]
+            self._touch()
+
+    def do_send_review(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            self._live()
+            if self.d["part"] != 2 or self.d["review_sent"]:
+                raise Refused("There is no review to submit.")
+            self._progress()
+            self.d["review_sent"] = True
+            n = len(self.d["comments"])
+            self._say("system", f"You submitted your review with {n} comment{'s' * (n != 1)}")
+            self._ask("review_done")
+
+    # Ending ---------------------------------------------------------------------------------
+
+    def do_end(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            if self.d["state"] != "live":
+                return
+            self._cancel()
+            self._pause()
+            self.d["state"], self.busy = "reviewing", "review"
+            if self.d["round"] != "design" and self.d["part"] == 1:
+                self._snapshot("end")
+            self._touch()
+        threading.Thread(target=self.debrief, daemon=True).start()
+
+    def do_retry_review(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            if self.d["state"] != "done" or not self.trouble and (self.d["report"] or {}).get("ratings"):
+                raise Refused("The review is already complete.")
+            self.d["state"], self.busy, self.trouble = "reviewing", "review", ""
+            self._touch()
+        threading.Thread(target=self.debrief, daemon=True).start()
+
+    def _finals(self) -> list[dict[str, Any]]:
+        """The result that counts for each stage or problem. A pass during the interview stands;
+        otherwise the last version of the code is judged now."""
+        out = []
+        for i, p in enumerate(self.problems):
+            for stage in range(len(p.stages)):
+                label = p.data["title"] if self.d["round"] == "test" else f"Stage {stage + 1}" if self.d["round"] == "live" else "The bug"
+                mine = [s for s in self.d["submits"] if s["problem"] == p.id and s["stage"] == stage]
+                hit = next((s for s in mine if s["ok"]), None)
+                if hit is None and stage <= (self.d["stage"] if i == self.d["current"] or self.d["round"] == "test" else 0):
+                    hit = self._result(p, stage, self.d["code"][p.id])
+                out.append(
+                    {
+                        "label": label,
+                        "problem": p.id,
+                        "stage": stage,
+                        **(hit or {"ok": False, "passed": 0, "total": 0, "slow": False, "fatal": None, "reached": False}),
+                    }
+                )
+        return out
+
+    def debrief(self) -> None:
+        trouble, rep = "", None
+        due = store.due(self.d["round"])
+        try:
+            if not self.d["finals"] and self.d["round"] != "design":
+                finals = self._finals()
+                with self.lock:
+                    self.d["finals"] = finals
+                    if any(f.get("trouble") for f in finals):
+                        self.d["tested"] = False
+            rep = review.build(self.d, self.problems, self.agent, due)
+        except AgentError as e:
+            trouble = str(e)
+        except Exception as e:
+            trouble = f"The review failed: {type(e).__name__}: {e}"
+        if rep is None:  # the test results never depend on the agent
+            rep = review.build(self.d, self.problems, None, due)
+        with self.lock:
+            self.d["report"], self.d["state"], self.busy, self.trouble = rep, "done", "", trouble
+            topics = sorted({t for p in self.problems for t in p.data.get("topics", [])})
+            store.record_misses(self.d["id"], self.d["round"], topics, [m["topic"] for m in rep["misses"]], rep["fixed"])
+            self._touch()
+        if self.agent and not trouble and not self.d["tutor"]:
+            self._tutor()
+
+    # Tutoring -------------------------------------------------------------------------------
+
+    def do_tutor(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            text = str(a.get("text", "")).strip()[:8000]
+            if self.d["state"] != "done" or not text or self.agent is None:
+                raise Refused("Tutoring starts after the review.")
+            if self.pending:
+                self.pending.set()
+            self.d["tutor"].append({"who": "you", "text": text})
+            self._touch()
+        threading.Thread(target=self._tutor, daemon=True).start()
+
+    def _tutor(self) -> None:
+        cancel = threading.Event()
+        with self.lock:
+            self.pending, self.pending_kind = cancel, "tutor"
+            text = prompts.tutor_turn(self.d, self.problems, review.result_lines(self.d))
+            self._touch()
+        said, trouble = "", ""
+        try:
+            said = self.agent.ask(prompts.TUTOR, text, timeout=180, cancel=cancel).text  # type: ignore[union-attr]
+        except AgentError as e:
+            trouble = str(e)
+        with self.lock:
+            if self.pending is not cancel:
+                return
+            self.pending, self.trouble = None, trouble
+            if said:
+                self.d["tutor"].append({"who": "interviewer", "text": said})
+            self._touch()
+
+    # What the page may see ------------------------------------------------------------------
+
+    def view(self) -> dict[str, Any]:
+        """Never includes hints not yet asked for, follow-ups, checklists, or anything about the solution."""
+        with self.lock:
+            d, lang = self.d, self.d["language"]
+            live = d["state"] == "live"
+            out: dict[str, Any] = {
+                "version": self.version, "id": d["id"], "round": d["round"], "roundName": ROUNDS[d["round"]], "language": lang, "minutes": d["minutes"],
+                "state": d["state"], "over": d["over"], "left": max(0, d["minutes"] * 60 - self.elapsed()), "ticking": self.running_since is not None,
+                "chat": d["chat"], "hintsUsed": len(d["hints"]), "busy": self.busy, "trouble": self.trouble, "agent": d["agent"], "tested": d["tested"],
+                "replying": self.pending is not None and self.pending_kind in ("message", "tutor", "finished", "review_done"), "current": d["current"], "stage": d["stage"], "part": d["part"],
+                "skipped": d["skipped"], "notes": d["notes"], "comments": d["comments"], "reviewSent": d["review_sent"], "problems": [],
+            }  # fmt: skip
+            for i, p in enumerate(self.problems):
+                item: dict[str, Any] = {"id": p.id, "title": p.data["title"], "label": p.data.get("label", "")}
+                if p.round == "design":
+                    item["prompt"] = p.data["prompt"]
+                else:
+                    upto = d["stage"] if d["round"] != "test" else 0
+                    item["stages"] = [
+                        {
+                            "title": s["title"],
+                            "prompt": s["prompt"],
+                            "signature": s.get("signatures", {}).get(lang, ""),
+                            "examples": [prompts.show_case(p.data["entry"], c) for c in s["examples"]],
+                        }
+                        for s in p.stages[: upto + 1]
+                    ]
+                    item["code"] = d["code"][p.id]
+                    item["file"] = f"{p.data['entry']['java_class']}.java" if lang == "java" else "solution.py"
+                    item["submitted"] = any(s["problem"] == p.id for s in d["submits"])
+                    item["run"] = next(
+                        (r for r in reversed(d["runs"]) if r["problem"] == p.id and r["stage"] == (d["stage"] if i == d["current"] else 0)),
+                        None,
+                    )
+                    item["own"] = next((o for o in reversed(d["own"]) if o["problem"] == p.id), None)
+                if p.round == "review" and d["part"] == 2:
+                    r = p.data["review"]
+                    item["review"] = {"title": r["title"], "context": r["context"], "file": r["file"][lang], "diff": r["diff"][lang]}
+                out["problems"].append(item)
+            out["stages"] = len(self.problem.stages)
+            out["finished"] = d["round"] in ("live", "review") and self._finished()
+            if not live:
+                out["report"], out["tutor"] = d["report"], d["tutor"]
+                out["finals"] = (
+                    [
+                        {k: f.get(k) for k in ("label", "ok", "passed", "total", "slow", "fatal", "untested", "trouble", "reached")}
+                        | (
+                            {
+                                "fail": prompts.show_case(self._entry(f["problem"]), f["fail"]["case"]),
+                                "got": f["fail"]["got"],
+                                "error": f["fail"]["error"],
+                            }
+                            if f.get("fail")
+                            else {}
+                        )
+                        for f in d["finals"]
+                    ]
+                    if d["state"] == "done"
+                    else []
+                )
+            return out
+
+    def _entry(self, pid: str) -> dict[str, str]:
+        return next(p.data["entry"] for p in self.problems if p.id == pid)
+
+    def answers(self) -> list[dict[str, Any]]:
+        """The model answers. Refused until the debrief."""
+        if self.d["state"] != "done":
+            raise Refused("The model answer opens after the interview.")
+        lang, out = self.d["language"], []
+        for p in self.problems:
+            a = {
+                "title": p.data["title"],
+                "text": p.text("model.md"),
+                "code": p.source("ref", lang) if p.round != "design" else "",
+                "verified": not p.data.get("untested"),
+            }
+            if p.round == "review":
+                a["fixed"] = p.source("fixed", lang)
+            out.append(a)
+        return out
+
+    def wait(self, version: int, timeout: float) -> None:
+        with self.changed:
+            if self.version == version:
+                self.changed.wait(timeout)

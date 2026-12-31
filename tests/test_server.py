@@ -1,0 +1,101 @@
+import http.client
+import json
+import sys
+import time
+
+import pytest
+
+from swei import agents, server
+
+HTML = "text/html; charset=utf-8"
+
+
+@pytest.fixture
+def web(agent):
+    app = server.App(agent)
+    s = server.serve(app)
+    port = s.server_address[1]
+
+    def ask(path, body=None, *, key=app.key, host=None, origin=None, kind="application/json"):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+        head = (
+            {"Host": host or f"127.0.0.1:{port}", "Content-Type": kind}
+            | ({"X-Swei-Key": key} if key else {})
+            | ({"Origin": origin} if origin else {})
+        )
+        c.request("GET" if body is None else "POST", path, None if body is None else json.dumps(body), head)
+        r = c.getresponse()
+        data = r.read()
+        c.close()
+        return r.status, (json.loads(data) if r.headers["Content-Type"].startswith("application/json") else data), r
+
+    ask.port, ask.app = port, app
+    yield ask
+    s.shutdown()
+    s.server_close()
+
+
+def test_only_this_computer_with_the_secret(web):
+    assert web("/api/home")[0] == 200
+    assert web("/api/home", key=None)[0] == 403
+    assert web("/api/home", key="wrong")[0] == 403
+    assert web("/api/home", host="evil.example")[0] == 403  # a name that was pointed at 127.0.0.1
+    assert web("/api/home", origin="https://evil.example")[0] == 403
+    assert web("/api/home", origin=f"http://127.0.0.1:{web.port}")[0] == 200
+    assert web("/", host="evil.example")[0] == 403
+
+
+def test_static_files_and_nothing_else(web):
+    code, body, r = web("/", key=None)
+    assert code == 200 and r.headers["Content-Type"] == HTML and b"app.js" in body and web.app.key.encode() not in body
+    assert web("/editor.js", key=None)[2].headers["Content-Type"].startswith("text/javascript")
+    for p in ("/../session.py", "/..%2fsession.py", "/%2e%2e/session.py", "/nothing"):
+        assert web(p)[0] == 404
+
+
+def test_bad_requests_are_refused(web):
+    assert web("/api/start", {"round": "live"})[0] == 409
+    assert web("/api/act", {"type": "end"})[0] == 409
+    assert web("/api/start", {}, kind="text/plain")[0] == 400
+    assert web("/api/nothing")[0] == 404
+
+
+def test_problem_choice_prefers_unseen_then_oldest(web):
+    app = web.app
+    first = app.choose("live", 1)[0]
+    from swei.session import Session
+
+    Session.start("live", "python", [first], None)
+    assert all(app.choose("live", 1)[0].id != first.id for _ in range(5))
+
+
+def test_custom_command_agent_is_labelled_unverified(fake_command):
+    a = agents.Custom(fake_command if sys.platform != "win32" else fake_command.replace('"', ""))
+    assert not a.checked and not a.can_search
+    assert a.ask("Be brief.", "Hello").text.startswith("What does that cost")
+
+
+def test_cancel_stops_a_slow_agent(fake_command, monkeypatch):
+    import threading
+
+    monkeypatch.setenv("FAKE_DELAY", "20")
+    a = agents.Custom(fake_command if sys.platform != "win32" else fake_command.replace('"', ""))
+    stop = threading.Event()
+    threading.Timer(0.5, stop.set).start()
+    t = time.time()
+    with pytest.raises(agents.AgentError, match="Cancelled"):
+        a.ask("", "Hello", cancel=stop)
+    assert time.time() - t < 5
+
+
+def test_tool_use_is_noticed():
+    claude = '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read"}]}}\n{"type":"result","result":"hi"}'
+    codex = '{"type":"item.completed","item":{"type":"command_execution"}}\n{"type":"item.completed","item":{"type":"agent_message","text":"hi","phase":"final_answer"}}'
+    agy = '{"event":"step_update","step_update":{"step_type":"tool","tool_name":"read_file"}}\n{"event":"result","result":{"status":"SUCCESS","response":"hi"}}'
+    for a, out, tool in (
+        (agents.Claude(), claude, "Read"),
+        (agents.Codex(), codex, "command_execution"),
+        (agents.Antigravity(), agy, "read_file"),
+    ):
+        r = a.parse(out)
+        assert r.text == "hi" and r.tools == [tool]

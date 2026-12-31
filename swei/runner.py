@@ -12,6 +12,8 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -50,10 +52,16 @@ def stop_tree(p: subprocess.Popen[Any]) -> None:
 
 
 def run_process(
-    argv: list[str], *, cwd: Path, timeout: float, env: dict[str, str] | None = None, stdin: str | None = None
+    argv: list[str],
+    *,
+    cwd: Path,
+    timeout: float,
+    env: dict[str, str] | None = None,
+    stdin: str | None = None,
+    cancel: threading.Event | None = None,
 ) -> tuple[int | None, str, str]:
-    """(exit code or None on timeout, stdout, stderr). Output goes to files so a child that keeps
-    a pipe open cannot block us."""
+    """(exit code or None on timeout or cancel, stdout, stderr). Output goes to files so a child that
+    keeps a pipe open cannot block us."""
     kw: dict[str, Any] = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True}  # type: ignore[attr-defined]
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err, tempfile.TemporaryFile() as inp:
         inp.write((stdin or "").encode("utf-8"))
@@ -61,7 +69,12 @@ def run_process(
         p = subprocess.Popen(argv, cwd=cwd, env=env, stdin=inp, stdout=out, stderr=err, **kw)
         code: int | None
         try:
-            code = p.wait(timeout)
+            if cancel is None:
+                code = p.wait(timeout)
+            else:
+                end = time.monotonic() + timeout
+                while (code := p.poll()) is None and time.monotonic() < end and not cancel.wait(0.05):
+                    pass
         except subprocess.TimeoutExpired:
             code = None
         finally:

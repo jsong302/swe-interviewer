@@ -1,0 +1,183 @@
+"""Drives the real page with a fake agent, one round per process:
+
+    uv run --with playwright python tests/browser.py live|test|review|design|paste [screenshot folder]
+
+Set CHROME to a browser binary if Playwright's own is not installed."""
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE.parent))
+os.environ["SWEI_HOME"] = tempfile.mkdtemp(prefix="swei-browser-")
+os.environ.setdefault("FAKE_DELAY", "0.3")
+
+from playwright.sync_api import expect, sync_playwright  # noqa: E402
+
+from swei import agents, server  # noqa: E402
+from swei.problems import SHIPPED, load_all  # noqa: E402
+
+round_, shots = sys.argv[1], Path(sys.argv[2]) if len(sys.argv) > 2 else None
+command = f'"{Path(sys.executable).as_posix()}" "{(HERE / "fake_agent.py").as_posix()}"'
+if os.name == "nt":
+    command = command.replace('"', "")
+app = server.App(agents.Custom(command))
+web = server.serve(app)
+url = f"http://127.0.0.1:{web.server_address[1]}/#{app.key}"
+OVERFLOW = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+
+with sync_playwright() as pw:
+    b = pw.chromium.launch(executable_path=os.environ.get("CHROME"))
+    pg = b.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2 if shots else 1)
+    errors, outside = [], []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    pg.on("request", lambda r: outside.append(r.url) if "127.0.0.1" not in r.url and not r.url.startswith("data:") else None)
+    pg.set_default_timeout(20000)
+
+    def shot(name):
+        assert pg.evaluate(OVERFLOW) <= 0, f"{name} is wider than the window"
+        if shots:
+            shots.mkdir(parents=True, exist_ok=True)
+            pg.screenshot(path=shots / f"{name}.png")
+
+    def click(name, exact=True):
+        pg.get_by_role("button", name=name, exact=exact).first.click()
+
+    def type_code(text):
+        pg.locator(".cm-content").click()
+        pg.keyboard.press("ControlOrMeta+a")
+        pg.keyboard.insert_text(text)
+
+    def say(text):
+        pg.get_by_label("Message to the interviewer").fill(text)
+        pg.keyboard.press("Enter")
+
+    def finish(name="End interview"):
+        click(name)
+        pg.locator("dialog").get_by_role("button", name=name, exact=True).click()
+        expect(pg.get_by_role("button", name="Show model answer")).to_be_visible(timeout=60000)
+
+    lang = "java" if app.java and round_ in ("live", "review") else "python"
+    known = {p.round: p for p in load_all(SHIPPED).values()}
+    pg.goto(url)
+    expect(pg.get_by_role("heading", name="What are you practising today?")).to_be_visible()
+    if app.java:
+        pg.get_by_role("radio", name="Java" if lang == "java" else "Python", exact=True).click()
+    shot("start")
+
+    def begin(name):
+        click(name, exact=False)
+        expect(pg.locator(".clock")).to_be_visible()
+
+    if round_ == "live":
+        begin("Start 45-minute")
+        p = app.session.problem
+        click("Run examples")
+        expect(pg.locator(".out")).to_be_visible()
+        for i in range(3):
+            say(f"Stage {i + 1}: each call only touches the oldest entries, so it is cheap.")
+            expect(pg.locator(".chat .y")).to_have_count(i + 1)
+            if i == 0:
+                click("Ask for a hint")
+                expect(pg.locator(".hint")).to_have_count(1)
+                type_code(p.source("ref", lang))
+                expect(pg.locator(".tab .mut")).to_have_text("Saved")
+                click("Run examples")
+                expect(pg.locator(".out .res .ok")).to_have_count(len(p.stages[0]["examples"]))
+                pg.get_by_text("Try your own input").click()
+                click("Run it")
+                expect(pg.locator(".own .ex")).to_be_visible()
+                shot("live")
+                pg.reload()  # everything survives a refresh
+                expect(pg.locator(".hint")).to_have_count(1)
+            click("Submit stage")
+            expect(pg.get_by_text(f"Stage {i + 1} passed the hidden tests")).to_be_visible(timeout=60000)
+        expect(pg.get_by_role("button", name="Submit stage")).to_be_disabled()
+        finish()
+        expect(pg.get_by_role("heading", name="Yes", exact=True)).to_be_visible()
+        assert "words nobody ever wrote" not in pg.inner_text("#app")
+        expect(pg.locator(".chat .i")).to_have_count(1, timeout=20000)
+        pg.get_by_label("Your answer").fill("That the oldest is always first.")
+        pg.keyboard.press("Enter")
+        expect(pg.locator(".chat .i")).to_have_count(2)
+        shot("debrief")
+        click("Show model answer")
+        expect(pg.get_by_role("heading", name="Model answer: ")).to_be_visible()
+        click("Save and close")
+        expect(pg.get_by_text("Ordering after an update")).to_be_visible()
+
+    elif round_ == "test":
+        pg.get_by_role("radio", name="Timed online test", exact=False).click()
+        begin("Start 75-minute")
+        a, z = app.session.problems
+        type_code(a.source("ref", lang))
+        pg.get_by_role("tab").nth(1).click()  # leaves before the autosave has run
+        expect(pg.get_by_role("heading", name=z.data["title"])).to_be_visible()
+        assert app.session.d["code"][a.id] == a.source("ref", lang)
+        pg.get_by_role("tab").nth(0).click()
+        click("Submit")
+        expect(pg.get_by_text("Submitted. You can submit again.")).to_be_visible(timeout=60000)
+        assert "hidden tests." not in pg.inner_text("#app")
+        shot("test")
+        finish("Finish test")
+        expect(pg.locator(".sc .ok")).to_have_count(1)
+
+    elif round_ == "review":
+        pg.get_by_role("radio", name="Debug and code review", exact=False).click()
+        begin("Start 30-minute")
+        p = app.session.problem
+        type_code(p.source("ref", lang))
+        click("Submit fix")
+        expect(pg.get_by_text("Part 2 of 2")).to_be_visible(timeout=60000)
+        for i, text in ((2, "This fails when nothing traded in the window."), (6, "This gets slower through the day.")):
+            pg.locator(".dl").nth(i).click()
+            pg.locator(".note textarea").fill(text)
+            if i == 2:
+                app.session._say("system", "Something else happened")  # an update must not lose the draft
+                expect(pg.get_by_text("Something else happened")).to_be_visible()
+                assert pg.locator(".note textarea").input_value() == text
+            click("Must fix" if i == 2 else "Should fix")
+            expect(pg.locator(".note", has_text=text)).to_be_visible()
+        say("The empty window first, because it stops the price feed.")
+        shot("review")
+        click("Submit review")
+        expect(pg.get_by_text("You submitted your review with 2 comments")).to_be_visible()
+        finish()
+        shot("review-debrief")
+
+    elif round_ == "design":
+        pg.get_by_role("radio", name="System design", exact=False).click()
+        begin("Start 45-minute")
+        pg.get_by_label("Requirements").fill("Every client gets every message")
+        os.environ["FAKE_DELAY"] = "2"
+        say("How many clients are there?")
+        expect(pg.get_by_text("Paused", exact=True)).to_be_visible()
+        expect(pg.locator(".chat .i")).to_have_count(2)
+        expect(pg.get_by_text("Paused", exact=True)).to_have_count(0)
+        assert app.session.d["notes"]["Requirements"] == "Every client gets every message"
+        shot("design")
+        finish()
+
+    elif round_ == "paste":
+        pg.get_by_role("radio", name="Paste my own").click()
+        pg.get_by_label("Your question").fill("Prices arrive one at a time. Return the average of the last k prices.")
+        shot("paste")
+        click("Check this question")  # the fake agent cannot write a problem, so this must fail cleanly
+        if app.java:
+            expect(pg.get_by_text("The agent did not send any files.")).to_be_visible(timeout=40000)
+        click("Back")
+        expect(pg.get_by_role("heading", name="What are you practising today?")).to_be_visible()
+        assert pg.get_by_role("radio", name="Search online").is_disabled()
+
+    for w in (800, 390):
+        pg.set_viewport_size({"width": w, "height": 850})
+        assert pg.evaluate(OVERFLOW) <= 0, f"wider than a {w} px window"
+    if shots:
+        pg.screenshot(path=shots / f"{round_}-390.png")
+    assert not errors, errors
+    assert not outside, f"the page contacted {outside}"
+    b.close()
+print(round_, "ok")

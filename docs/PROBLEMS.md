@@ -66,7 +66,8 @@ A case is `{"args": [...]}` for a function, or `{"init": [...], "calls": [["meth
 class. For a class, `expected` lists each call's return value, with `null` for void. Values are JSON:
 whole numbers, decimals, booleans, strings, `null`, lists, and objects with string keys. Java parameters
 may be `int`, `long`, `double`, `boolean`, `String`, arrays, `List<...>` and `Map<...>`. Return the same types.
-Constructors are matched by their number of parameters, so do not overload.
+Constructors are matched by their number of parameters, so do not overload. A case cannot expect an exception: let a small
+driver class catch it and return a value.
 
 Files:
 

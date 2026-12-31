@@ -1,0 +1,183 @@
+"""Turns a finished session into a verdict. Tests and fixed rules decide what they can; the agent's
+opinions count only when they quote the candidate."""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from typing import Any
+
+from . import prompts
+from .agents import Agent, ask_json
+from .problems import Problem
+
+VERDICTS = ["No", "Lean no", "Lean yes", "Yes"]
+SCORE = {"strong": 1, "good": 0, "mixed": 0, "weak": -1}
+SEEN = {"yes": 1.0, "partly": 0.5}
+
+
+def norm(s: str) -> str:
+    s = unicodedata.normalize("NFKC", s).translate(str.maketrans("‘’“”–—", "''\"\"--"))
+    return re.sub(r"\s+", " ", s).strip().strip("\"'`.").lower()
+
+
+def own_words(d: dict[str, Any]) -> list[tuple[str, str]]:
+    """(source, text) for everything the candidate wrote."""
+    out = [(f"chat, {prompts.clock(m['at'])}", m["text"]) for m in d["chat"] if m["who"] == "you"]
+    out += [(f"comment on line {c['line']}", c["text"]) for c in d["comments"]]
+    out += [(f"your input, {prompts.clock(o['at'])}", o["text"]) for o in d["own"]]
+    out += [(f"notes, {k}", v) for k, v in d["notes"].items()]
+    # Starter code and the program to debug are not the candidate's words.
+    given = {norm(x) for text in d["given"].values() for x in text.splitlines()}
+    for text in [*d["code"].values(), *(s["code"] for s in reversed(d["snapshots"]))]:
+        out.append(("code", "\n".join(x for x in text.splitlines() if norm(x) not in given)))
+    return out
+
+
+def find_quote(d: dict[str, Any], quote: Any) -> str | None:
+    """Where the quote comes from, or None if the candidate never wrote it."""
+    q = norm(quote) if isinstance(quote, str) else ""
+    if len(q) < 8:
+        return None
+    return next((where for where, text in own_words(d) if q in norm(text)), None)
+
+
+def independence(d: dict[str, Any]) -> dict[str, Any]:
+    n, skipped = len(d["hints"]), len(d["skipped"])
+    if not n and not skipped:
+        return {"area": "Independence", "rating": "strong", "finding": "You asked for no hints."}
+    rating = "good" if n == 1 and not skipped else "mixed" if n <= 2 and not skipped else "weak"
+    bits = [f"You asked for {n} hint{'s' * (n != 1)}."] if n else []
+    bits += ["You moved on from " + " and ".join(f"stage {s + 1}" for s in d["skipped"]) + " without solving it."] if skipped else []
+    return {"area": "Independence", "rating": rating, "finding": " ".join(bits)}
+
+
+def clean(d: dict[str, Any], raw: dict[str, Any], problems: list[Problem]) -> dict[str, Any]:
+    """Keeps only well-formed findings with a real quote."""
+    lang = "Java" if d["language"] == "java" else "Python"
+    dropped, ratings, used = 0, [], set()
+    for r in raw.get("ratings") or []:
+        k = r.get("area")
+        where = find_quote(d, r.get("quote"))
+        if k not in prompts.AREAS[d["round"]] or r.get("rating") not in SCORE or k in used:
+            continue
+        if not where:
+            dropped += 1
+            continue
+        used.add(k)
+        name = prompts.AREAS[d["round"]][k].format(lang=lang)
+        ratings.append(
+            {
+                "key": k,
+                "area": name,
+                "rating": r["rating"],
+                "finding": str(r.get("finding", "")),
+                "quote": r["quote"].strip(),
+                "where": where,
+            }
+        )
+    for k, name in prompts.AREAS[d["round"]].items():
+        if k not in used:
+            ratings.append(
+                {"key": k, "area": name.format(lang=lang), "rating": None, "finding": "Not enough of your own words to judge this."}
+            )
+
+    def marks(items: Any, count: int, key: str) -> list[dict[str, Any]]:
+        nonlocal dropped
+        out: list[dict[str, Any]] = [{"seen": "no"} for _ in range(count)]
+        for c in items or []:
+            n, seen = c.get("n"), str(c.get(key, "no"))
+            if not isinstance(n, int) or not 0 <= n < count or seen not in SEEN:
+                continue
+            where = find_quote(d, c.get("quote"))
+            if where:
+                out[n] = {"seen": seen, "quote": c["quote"].strip(), "where": where}
+            else:
+                dropped += 1
+        return out
+
+    points = [c if isinstance(c, dict) else {"area": "", "point": c} for p in problems for c in p.data["checklist"]]
+    out = {
+        "summary": str(raw.get("summary", "")),
+        "ratings": ratings,
+        "checklist": [{**p, **m} for p, m in zip(points, marks(raw.get("checklist"), len(points), "seen"))],
+        "misses": [
+            {"topic": str(m["topic"])[:80], "what": str(m["what"])} for m in raw.get("misses") or [] if m.get("topic") and m.get("what")
+        ][:4],
+        "fixed": [str(x) for x in raw.get("fixed") or []],
+        "dropped": dropped,
+    }
+    if d["round"] == "review":
+        issues = problems[0].data["review"]["issues"]
+        out["issues"] = [
+            {"title": x["title"], "why": x["why"], "severity": x["severity"], "lines": x["lines"][d["language"]], **m}
+            for x, m in zip(issues, marks(raw.get("issues"), len(issues), "found"))
+        ]
+    return out
+
+
+def verdict(d: dict[str, Any], rep: dict[str, Any]) -> int | None:
+    """0 to 3, or None when there is nothing trustworthy to judge."""
+    if not d["tested"]:
+        return None
+    finals = d["finals"]
+    solved = sum(f["ok"] for f in finals)
+    if d["round"] == "test":  # the tests decide everything
+        nearly = any(not f["ok"] and f["total"] and f["passed"] / f["total"] >= 0.8 for f in finals)
+        return 3 if solved == len(finals) else 2 if solved and nearly else 1 if solved else 0
+    talk = sum(SCORE.get(r["rating"], 0) for r in rep["ratings"])
+    adjust = 1 if talk >= 2 else -1 if talk <= -2 else 0
+    if d["round"] == "live":
+        v = min(3, solved)
+        v = v + adjust if solved >= 2 or adjust < 0 else v
+    elif d["round"] == "review":
+        must = [SEEN.get(x["seen"], 0) for x in rep["issues"] if x["severity"] == "must"]
+        every = [SEEN.get(x["seen"], 0) for x in rep["issues"]]
+        share = sum(every) / len(every)
+        fixed = bool(solved)
+        v = 3 if fixed and sum(must) == len(must) and share >= 0.7 else 2 if fixed and share >= 0.5 else 1 if fixed or share >= 0.5 else 0
+        v += min(0, adjust)
+    else:
+        got = [SEEN.get(c["seen"], 0) for c in rep["checklist"]]
+        share = sum(got) / len(got)
+        v = 3 if share >= 0.7 else 2 if share >= 0.5 else 1 if share >= 0.3 else 0
+        failures = [SEEN.get(c["seen"], 0) for c in rep["checklist"] if c["area"] == "failures"]
+        v = min(v, 2) if not any(failures) else v
+        v += min(0, adjust)
+    if len(d["hints"]) >= 3:
+        v -= 1
+    return max(0, min(3, v))
+
+
+def result_lines(d: dict[str, Any]) -> list[str]:
+    out = []
+    for f in d["finals"]:
+        what = (
+            "passed every hidden test"
+            if f["ok"]
+            else f"passed {f['passed']} of {f['total']} hidden tests" + (", too slow on the large input" if f["slow"] else "")
+        )
+        out.append(f"{f['label']}: {f['fatal'] and 'did not run' or what}.")
+    return out
+
+
+def build(d: dict[str, Any], problems: list[Problem], agent: Agent | None, due: list[dict[str, Any]]) -> dict[str, Any]:
+    if (
+        d["round"] in ("live", "design", "review")
+        and not any(m["who"] == "you" for m in d["chat"])
+        and not d["comments"]
+        and not any(d["notes"].values())
+        and not d["snapshots"]
+    ):
+        raw: dict[str, Any] = {"summary": "You ended before saying or running anything, so there is nothing to review."}
+    elif agent is None:
+        raw = {"summary": "No agent was available, so only the test results are shown."}
+    else:
+        raw = ask_json(agent, prompts.REVIEWER, prompts.review_request(d, problems, result_lines(d), due), effort="medium", timeout=300)
+    rep = clean(d, raw, problems)
+    rep["fixed"] = [x for x in rep["fixed"] if x in {m["id"] for m in due}]
+    if d["round"] != "test":
+        rep["ratings"].append(independence(d))
+    v = verdict(d, rep)
+    rep["verdict"] = None if v is None else VERDICTS[v]
+    return rep

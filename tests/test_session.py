@@ -1,0 +1,269 @@
+import json
+from pathlib import Path
+
+import pytest
+from conftest import until
+
+from swei import review, session, store
+from swei.agents import AgentError
+from swei.problems import Problem
+from swei.session import Refused, Session
+
+FIX = Path(__file__).parent / "fixtures" / "stale-quotes"
+REF = (FIX / "ref.py").read_text(encoding="utf-8")
+
+
+class Clock:
+    t = 1000.0
+
+    def __call__(self):
+        return self.t
+
+
+@pytest.fixture
+def clock():
+    return Clock()
+
+
+@pytest.fixture
+def s(agent, clock):
+    return Session.start("live", "python", [Problem(FIX)], agent, now=clock)
+
+
+def said(s, who="interviewer"):
+    return [m["text"] for m in s.d["chat"] if m["who"] == who]
+
+
+def submit(s, code):
+    s.act({"type": "code", "problem": "stale-quotes", "text": code})
+    n = len(s.d["submits"])
+    s.act({"type": "submit"})
+    until(lambda: len(s.d["submits"]) > n and not s.busy)
+
+
+def test_opening_question_is_instant_and_needs_no_agent(s, agent):
+    assert said(s) == ["What do you need to remember for each symbol?"]
+    assert not agent.asked
+
+
+def test_stages_advance_on_hidden_tests_and_a_wrong_answer_does_not(s):
+    submit(s, REF.replace("<= self.max_age", "< self.max_age"))
+    assert s.d["stage"] == 0 and "not passed, some answers are wrong" in said(s, "system")[-1]
+    submit(s, REF)
+    assert s.d["stage"] == 1 and said(s)[-1] == "Before you write it: what will each call cost?"
+
+
+def test_slow_answer_is_named_as_slow(s):
+    submit(s, REF)
+    submit(s, (FIX / "simple.py").read_text(encoding="utf-8"))
+    assert "too slow" in said(s, "system")[-1]
+
+
+def test_page_never_receives_hints_followups_or_solutions(s, agent):
+    s.act({"type": "message", "text": "A map from symbol to time"})
+    until(lambda: not s.pending)
+    page = json.dumps(s.view())
+    p = Problem(FIX)
+    for secret in [*p.stages[0]["hints"], *p.stages[0]["probes"], *p.data["checklist"], p.stages[1]["prompt"], "Model answer"]:
+        assert json.dumps(secret)[1:-1] not in page
+    with pytest.raises(Refused):
+        s.answers()
+
+
+def test_interviewer_never_receives_solution_hints_or_checklist(s, agent):
+    s.act({"type": "message", "text": "A map from symbol to time"})
+    until(lambda: agent.asked)
+    sent = "".join(agent.asked[-1])
+    p = Problem(FIX)
+    for secret in [*p.stages[0]["hints"], *p.data["checklist"], "Model answer", "self.seen.pop"]:
+        assert secret not in sent
+
+
+def test_hints_come_in_order_and_are_counted(s):
+    s.act({"type": "hint"})
+    s.act({"type": "hint"})
+    assert said(s)[1:] == Problem(FIX).stages[0]["hints"][:2]
+    assert s.view()["hintsUsed"] == 2
+
+
+def test_quiet_question_waits_for_a_pause_in_typing(s, clock, agent):
+    agent.delay = 0.3
+    clock.t += 241
+    s.act({"type": "typing"})
+    s.tick()
+    assert len(said(s)) == 1  # typing now, so not even asked
+    clock.t += 5
+    s.tick()
+    s.act({"type": "typing"})
+    until(lambda: s.held)
+    s.tick()
+    assert len(said(s)) == 1  # typing again before the reply came
+    clock.t += 5
+    s.tick()
+    assert len(said(s)) == 2
+
+
+def test_unasked_question_is_dropped_when_the_candidate_moves_on(s, clock, agent):
+    clock.t += 300
+    agent.delay = 0.3
+    s.tick()
+    s.act({"type": "run"})
+    until(lambda: not s.busy)
+    until(lambda: not s.pending)
+    assert len(said(s)) <= 2 and s.held is None
+
+
+def test_a_reply_to_your_message_survives_running_code(s, agent):
+    agent.delay = 0.4
+    s.act({"type": "message", "text": "Is time ever repeated?"})
+    s.act({"type": "run"})
+    until(lambda: agent.says in said(s))
+
+
+def test_replies_with_code_are_replaced(s, agent):
+    agent.says = "Try this:\n```python\nself.seen.pop(symbol)\n```"
+    s.act({"type": "message", "text": "What next?"})
+    until(lambda: not s.pending)
+    assert "```" not in "".join(said(s)) and len(said(s)) == 2 and len(agent.asked) == 2
+
+
+def test_interview_goes_on_when_the_agent_fails(s, agent):
+    agent.says = AgentError("Not signed in.")
+    s.act({"type": "message", "text": "A map."})
+    until(lambda: not s.pending)
+    assert len(said(s)) == 2 and s.view()["trouble"] == "Not signed in."
+
+
+def test_time_runs_out_and_locks_the_work(s, clock):
+    clock.t += 45 * 60 + 1
+    s.tick()
+    assert s.view()["over"] and s.view()["left"] == 0
+    with pytest.raises(Refused):
+        s.act({"type": "code", "problem": "stale-quotes", "text": "x"})
+
+
+def test_clock_pauses_for_replies_only_in_system_design(agent, clock, tmp_path):
+    f = tmp_path / "d"
+    f.mkdir()
+    (f / "problem.json").write_text(
+        json.dumps(
+            {
+                "id": "d",
+                "round": "design",
+                "title": "T",
+                "topics": ["x"],
+                "prompt": "P",
+                "opening": "O?",
+                "facts": [],
+                "probes": [],
+                "hints": ["h"],
+                "checklist": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    d = Session.start("design", "python", [Problem(f)], agent, now=clock)
+    agent.delay = 0.3
+    d.act({"type": "message", "text": "How many clients?"})
+    left = d.view()["left"]
+    clock.t += 30
+    assert d.view()["left"] == left and not d.view()["ticking"]
+    until(lambda: not d.pending)
+    clock.t += 10
+    assert d.view()["left"] == left - 10
+
+
+def reviewed(**over):
+    base = {
+        "summary": "ok",
+        "ratings": [
+            {"area": "explaining", "rating": "strong", "finding": "f", "quote": "a map from symbol to time"},
+            {"area": "pushback", "rating": "weak", "finding": "f", "quote": "I never said this at all"},
+        ],
+        "checklist": [{"n": 0, "seen": "yes", "quote": "What do you need to remember"}],
+        "misses": [{"topic": "Ordering", "what": "w"}],
+    }
+    return json.dumps(base | over)
+
+
+def test_invented_quotes_and_the_interviewers_words_are_removed(s, agent):
+    s.act({"type": "message", "text": "A map from symbol to time, I think"})
+    until(lambda: not s.pending)
+    agent.says = lambda system, _: reviewed() if system.startswith("You review") else "Next?"
+    s.act({"type": "end"})
+    until(lambda: s.d["state"] == "done")
+    r = {x["area"]: x for x in s.d["report"]["ratings"]}
+    assert r["Explaining"]["rating"] == "strong" and r["Response to pushback"]["rating"] is None
+    assert s.d["report"]["checklist"][0]["seen"] == "no" and s.d["report"]["dropped"] == 2
+    assert s.d["report"]["verdict"] == "No"  # talk cannot rescue code that never passed
+    assert [m["topic"] for m in store.due("live")] == ["Ordering"]
+    assert s.answers()[0]["code"] == REF
+
+
+def test_starter_code_is_not_the_candidates_words(s):
+    assert review.find_quote(s.d, "def onQuote(self, symbol, time):") is None
+
+
+def test_unsubmitted_code_still_counts_at_the_end(s, agent):
+    submit(s, REF)
+    submit(s, REF)
+    s.act({"type": "end"})
+    until(lambda: s.d["state"] == "done")
+    assert [f["ok"] for f in s.d["finals"]] == [True, True, True]
+
+
+def test_failed_review_keeps_the_test_results_and_can_be_retried(s, agent):
+    submit(s, REF)
+    agent.says = AgentError("Limit reached.")
+    s.act({"type": "end"})
+    until(lambda: s.d["state"] == "done")
+    assert s.d["finals"][0]["ok"] and s.view()["trouble"] == "Limit reached."
+    agent.says = lambda system, _: reviewed() if system.startswith("You review") else "Next?"
+    s.act({"type": "retry_review"})
+    until(lambda: s.d["state"] == "done")
+    assert s.d["report"]["summary"] == "ok"
+
+
+@pytest.mark.parametrize(
+    "solved,hints,talk,want", [(3, 0, 0, 3), (3, 3, 0, 2), (2, 0, 0, 2), (2, 0, -2, 1), (2, 0, 2, 3), (1, 0, 2, 1), (0, 0, 2, 0)]
+)
+def test_live_verdict_rules(s, solved, hints, talk, want):
+    s.d["finals"] = [{"ok": i < solved} for i in range(3)]
+    s.d["hints"] = [{}] * hints
+    word = "strong" if talk > 0 else "weak" if talk < 0 else "good"
+    assert review.verdict(s.d, {"ratings": [{"rating": word}] * 2}) == want
+
+
+def test_untested_question_gets_no_verdict(s):
+    s.d["tested"] = False
+    assert review.verdict(s.d, {"ratings": []}) is None
+
+
+def test_past_misses_reach_the_next_interviewer(s, agent):
+    store.record_misses("old", "live", ["market data"], ["Ordering after an update"], [])
+    s.act({"type": "message", "text": "Hello there"})
+    until(lambda: agent.asked)
+    assert "Ordering after an update" in agent.asked[-1][1]
+
+
+def test_session_file_can_be_resumed_with_the_clock_where_it_was(s, clock, agent):
+    clock.t += 600
+    s.save()
+    d = store.session(s.d["id"])
+    clock.t += 9999
+    again = session.Session(d, [Problem(FIX)], agent, now=clock)
+    assert again.view()["left"] == 35 * 60
+
+
+def test_own_input_runs_and_counts_as_evidence(s):
+    s.act({"type": "code", "problem": "stale-quotes", "text": REF})
+    s.act({"type": "try", "text": 'new StaleQuotes(500)\nonQuote("A", 0)\nstale(501)'})
+    until(lambda: s.d["own"] and not s.busy)
+    assert s.d["own"][0]["result"].endswith('stale(501)  →  ["A"]')
+    assert review.find_quote(s.d, 'onQuote("A", 0)').startswith("your input")
+
+
+@pytest.mark.parametrize("text", ["", "stale(1)", "new StaleQuotes(500)\nstale(now)", "new StaleQuotes(500)\nhello"])
+def test_unreadable_own_input_is_explained(s, text):
+    with pytest.raises(Refused, match="Type|Start|Use|Write"):
+        s.act({"type": "try", "text": text})

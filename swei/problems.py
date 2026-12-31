@@ -22,7 +22,12 @@ RANDOM_CASES = 200
 
 
 class ProblemError(Exception):
-    """The problem itself is broken. The message must not reveal the solution."""
+    """The problem itself is broken. The message must not reveal the solution; `detail` may, and is
+    only for whoever writes the problem."""
+
+    def __init__(self, message: str, detail: str = "") -> None:
+        super().__init__(message)
+        self.detail = detail
 
 
 @dataclass

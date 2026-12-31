@@ -14,9 +14,9 @@ AGREE_CASES = 2000
 Report = Callable[[str, str], None]
 
 
-def _need(ok: Any, why: str) -> None:
+def _need(ok: Any, why: str, detail: str = "") -> None:
     if not ok:
-        raise ProblemError(why)
+        raise ProblemError(why, detail)
 
 
 def _stage_of(source: str) -> int:
@@ -32,7 +32,7 @@ def check_shape(p: Problem) -> None:
     _need(len(p.text("model.md")) > 400, "The model answer is missing or too short.")
     _need(len(d.get("checklist", [])) >= 3, "The review checklist needs at least three points.")
     if p.round == "design":
-        for k, n in (("opening", 1), ("prompt", 1), ("facts", 3), ("probes", 4), ("hints", 3), ("numbers", 2)):
+        for k, n in (("opening", 1), ("prompt", 1), ("facts", 8), ("probes", 6), ("hints", 4), ("numbers", 3), ("checklist", 10)):
             _need(len(d.get(k, [])) >= n, f"The design question needs more in '{k}'.")
         return
     _need(p.stages, "It has no stages.")
@@ -46,6 +46,11 @@ def check_shape(p: Problem) -> None:
         )
 
 
+def _first(j: runner.Judged) -> str:
+    bad = min((r for r in j.cases if not r["ok"]), key=lambda r: len(str(r["case"])), default=None)
+    return f"case {bad['case']} gave {bad['got']} {bad['error'] or ''}"[:2000] if bad else ""
+
+
 def _refs_agree(p: Problem, count: int) -> None:
     for i in range(len(p.stages)):
         cases = p.cases(i, seed=7, count=count)
@@ -53,23 +58,23 @@ def _refs_agree(p: Problem, count: int) -> None:
         _need(len({str(c["expected"]) for c in small}) > 5, f"Stage {i + 1}: the random tests almost all have the same answer.")
         for lang in LANGS:
             j = runner.judge(lang, p.source("ref", lang), p.data["entry"], cases, tol=p.tol, limit_ms=p.limit_ms(lang) / 2)
-            _need(j.fatal is None, f"Stage {i + 1}: the {lang} reference does not run.")
+            _need(j.fatal is None, f"Stage {i + 1}: the {lang} reference does not run.", str(j.fatal))
             _need(not j.slow, f"Stage {i + 1}: the {lang} reference is too close to the time limit.")
-            _need(j.ok, f"Stage {i + 1}: the {lang} reference disagrees on {j.total - j.passed} of {j.total} cases.")
+            _need(j.ok, f"Stage {i + 1}: the {lang} reference disagrees on {j.total - j.passed} of {j.total} cases.", _first(j))
         j = runner.judge("python", p.source("simple", "python"), p.data["entry"], small, tol=p.tol)
-        _need(j.ok, f"Stage {i + 1}: the simple solution does not agree with the references.")
+        _need(j.ok, f"Stage {i + 1}: the simple solution does not agree with the references.", j.fatal or _first(j))
 
 
 def _wrong_fail(p: Problem) -> None:
     wrong = [f for f in sorted((p.path / "wrong").glob("*")) if f.suffix in (".py", ".java")]
-    _need(len(wrong) >= 2, "It needs at least two planted wrong answers.")
+    _need(len(wrong) >= 3, "It needs at least three planted wrong answers.")
     for f in wrong:
         src = f.read_text(encoding="utf-8")
         i = _stage_of(src)
         for seed in (1, 2, 3):  # must fail whichever seed a session draws
             j = runner.judge("python" if f.suffix == ".py" else "java", src, p.data["entry"], p.cases(i, seed=seed, large=False), tol=p.tol)
-            _need(j.fatal is None, "A planted wrong answer does not run.")
-            _need(not j.ok, "The hidden tests do not catch a planted wrong answer.")
+            _need(j.fatal is None, "A planted wrong answer does not run.", f"{f.name}: {j.fatal}")
+            _need(not j.ok, "The hidden tests do not catch a planted wrong answer.", f"{f.name}, stage {i + 1}, seed {seed}")
 
 
 def _slow_fails(p: Problem) -> None:
@@ -124,8 +129,16 @@ def _review(p: Problem) -> None:
             c = [issue["case"]]
             good = runner.judge(lang, fixed, r["entry"], c, tol=p.tol, limit_ms=p.limit_ms(lang))
             bad = runner.judge(lang, change, r["entry"], c, tol=p.tol, limit_ms=p.limit_ms(lang))
-            _need(good.ok, f"The corrected {lang} code fails the case for a planted problem.")
-            _need(bad.fatal is None and not bad.ok, f"The {lang} change passes the case meant to show a problem.")
+            _need(
+                good.ok,
+                f"The corrected {lang} code fails the case for a planted problem.",
+                f"{issue['title']}: {good.fatal or good.cases}"[:1500],
+            )
+            _need(
+                bad.fatal is None and not bad.ok,
+                f"The {lang} change passes the case meant to show a problem.",
+                f"{issue['title']}: {bad.fatal or bad.cases}"[:1500],
+            )
         _need(sum("case" in x for x in r["issues"]) >= 2, "At least two planted problems need a failing case.")
 
 
