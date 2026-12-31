@@ -21,13 +21,13 @@ def gen(stage, rng):
 def large(stage, rng):
     if stage == 1:
         return None
-    calls, n = [], 45000 if stage == 2 else 30000
+    calls, n = [], 60000 if stage == 2 else 30000
     if stage == 2:
         # Many prices, then cancels all over the book, with small firms leaving in between.
         prices = rng.sample(range(1, 1_000_000_000), n)
         for id, price in enumerate(prices, 1):
             calls.append(["add", [id, f"F{id % 30}", "B", price, 100]])
-        gone = rng.sample(range(1, n + 1), 30000)
+        gone = rng.sample(range(1, n + 1), 40000)
         for k, id in enumerate(gone):
             calls += [["cancel", [id]], ["best", ["B"]]]
             if k % 8 == 0:
