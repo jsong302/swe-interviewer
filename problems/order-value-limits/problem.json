@@ -2,10 +2,8 @@
  "id": "order-value-limits",
  "round": "live",
  "title": "Order value limits",
- "topics": [
-  "risk limits",
-  "order entry"
- ],
+ "about": "Write a gate that refuses orders when too much value goes out in a short time.",
+ "topics": ["Data structures", "Object-oriented design", "Performance"],
  "entry": {
   "python": "OrderGate",
   "java_class": "OrderGate"

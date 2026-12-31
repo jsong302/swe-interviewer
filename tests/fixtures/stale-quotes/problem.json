@@ -2,10 +2,8 @@
   "id": "stale-quotes",
   "round": "live",
   "title": "Stale quotes",
-  "topics": [
-    "market data",
-    "ordered maps"
-  ],
+  "about": "Write a class that keeps the latest prices and drops the old ones.",
+  "topics": ["Data structures", "Performance"],
   "entry": {
     "python": "StaleQuotes",
     "java_class": "StaleQuotes"

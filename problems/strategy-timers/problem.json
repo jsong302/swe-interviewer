@@ -2,10 +2,8 @@
  "id": "strategy-timers",
  "round": "live",
  "title": "Strategy timers",
- "topics": [
-  "scheduling",
-  "strategy infrastructure"
- ],
+ "about": "Write a class that starts, cancels and fires many timers in the right order.",
+ "topics": ["Data structures", "Object-oriented design", "Performance"],
  "entry": {
   "python": "Timers",
   "java_class": "Timers"

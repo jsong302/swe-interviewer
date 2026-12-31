@@ -2,11 +2,8 @@
  "id": "reference-data-by-time",
  "round": "assist",
  "title": "Reference data by time",
- "topics": [
-  "reference data",
-  "data quality",
-  "time"
- ],
+ "about": "Fix, extend and speed up a store that knows which value was valid at which time.",
+ "topics": ["Large codebases", "Debugging", "Data structures", "Performance"],
  "entry": {
   "python": "Catalog",
   "python_file": "catalog.py",

@@ -100,9 +100,12 @@ def test_a_sound_problem_passes_the_rehearsal_and_leaves_no_session(tmp_path):
 
 
 def test_one_damaged_problem_does_not_stop_the_library(tmp_path):
-    p = copy_of(tmp_path, topics=[{"topic": "example"}])
-    store.write(p.path / "problem.json", p.data)
-    assert load_all(tmp_path) == {}
+    p = copy_of(tmp_path)
+    for harm in ({"title": {"title": "example"}}, {"stages": [], "about": ""}, {"stages": [3], "about": ""}):
+        store.write(p.path / "problem.json", p.data | harm)
+        assert load_all(tmp_path) == {}
+    store.write(p.path / "problem.json", p.data | {"topics": [{"topic": "example"}]})
+    assert [x.topics for x in load_all(tmp_path).values()] == [["Data structures"]]
 
 
 def test_the_case_maker_must_deliver_and_its_errors_stay_private(tmp_path):

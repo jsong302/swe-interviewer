@@ -2,11 +2,8 @@
  "id": "orders-under-one-limit",
  "round": "design",
  "title": "Orders under one limit",
- "topics": [
-  "order entry",
-  "risk",
-  "distributed systems"
- ],
+ "about": "Check every order against limits for the whole firm before it leaves, within microseconds.",
+ "topics": ["System design", "Distributed systems", "Performance"],
  "prompt": "Strategies across our firm send orders to several exchanges. Every order must pass the firm's risk limits before it leaves, and some limits cover the whole firm. Design the service that sits between the strategies and the exchanges.",
  "opening": "What has to be true about every order that leaves the building? Start there, then tell me what you need to know.",
  "facts": [

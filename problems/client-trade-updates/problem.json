@@ -2,10 +2,8 @@
  "id": "client-trade-updates",
  "round": "review",
  "title": "Trade updates for clients",
- "topics": [
-  "market data",
-  "client delivery"
- ],
+ "about": "Find out why some clients see too much volume, then review a change to how orders are sent.",
+ "topics": ["Debugging", "Code review", "Distributed systems"],
  "entry": {
   "python": "TradeFeed",
   "java_class": "TradeFeed"

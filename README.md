@@ -50,7 +50,7 @@ new terminal, run `python3 run.py stop` and start again, so that the page finds 
 | Round | Minutes | What happens |
 |---|---|---|
 | Live coding | 45 | One problem in three stages, each changing the last, with an interviewer |
-| Timed online test | 75 | Two problems and a clock. Hidden test results come at the end. |
+| Timed online test | 75 | Two problems and a clock. Each run shows which tests pass, also the locked ones. |
 | Debug and code review | 30 | Fix a bug, then review a colleague's change that has problems planted in it |
 | System design | 45 | A conversation and a page of notes |
 | AI-assisted coding | 60 | Three tasks in a small codebase, with an assistant that sees only what you share |
@@ -64,6 +64,9 @@ and a separate attempt must solve it from the wording alone. For system design a
 so those are marked "Not fully checked".
 
 ## How the verdict is made
+
+Each part of a coding problem has about ten tests. You can open five of them at any time. The others are locked: during the
+interview you see only whether they passed, and in the review you can open every one with its input, the right answer and yours.
 
 Hidden tests and fixed rules decide what they can. Your agent judges the rest, such as how you explained yourself. Each
 of its ratings, and each point it credits you with, must quote something you wrote. One whose quote is not in your own words is removed. The verdict is our own estimate. Firms do not

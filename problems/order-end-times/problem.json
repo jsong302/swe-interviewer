@@ -2,10 +2,8 @@
  "id": "order-end-times",
  "round": "review",
  "title": "Orders with an end time",
- "topics": [
-  "order management",
-  "time"
- ],
+ "about": "Find out why some orders are cancelled too late, then review a change to how trades are saved.",
+ "topics": ["Debugging", "Code review", "Data structures", "Concurrency"],
  "entry": {
   "python": "OrderDesk",
   "java_class": "OrderDesk"

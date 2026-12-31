@@ -29,7 +29,8 @@ python -m swei check problems/<id>          # one to two minutes
 | `id` | Same as the folder name, lowercase with hyphens |
 | `round` | `live`, `test`, `review`, `design` or `assist` |
 | `title` | Two to five words, sentence case |
-| `topics` | Two or three broad areas a candidate may filter by, such as "market data" or "concurrency" |
+| `about` | One sentence of at most 110 characters for the list of questions: what is built or found out, never how |
+| `topics` | Two to five from: Data structures, Algorithms, Object-oriented design, Performance, Concurrency, Networking, Databases and storage, Distributed systems, System design, Debugging, Code review, Large codebases, Parsing text, Numbers and rounding. The most important first |
 | `checklist` | At least three things a strong candidate does. Shown only at the debrief. Each is one observable behaviour. A point that only makes sense in some languages is `{"point": ..., "languages": ["java", "cpp"]}`. For `design`, see below. |
 
 `model.md` is the model answer, shown at the debrief: the idea, why it works, its cost, the traps, and what

@@ -2,11 +2,8 @@
  "id": "live-desk-profit",
  "round": "design",
  "title": "Live desk profit",
- "topics": [
-  "positions and profit",
-  "real-time systems",
-  "correctness"
- ],
+ "about": "Build one live view of what every desk holds and earns, with numbers that add up.",
+ "topics": ["System design", "Databases and storage", "Numbers and rounding"],
  "prompt": "Every desk at our firm trades, and management wants one live view of what each desk holds and how much it is making today. Desk heads will argue with any number that looks wrong. Design the system behind that view.",
  "opening": "Before any boxes: if I point at one number on that screen, what exactly does it mean?",
  "facts": [

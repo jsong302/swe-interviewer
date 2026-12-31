@@ -2,10 +2,8 @@
  "id": "worst-fall",
  "round": "live",
  "title": "Worst price fall",
- "topics": [
-  "market data",
-  "time series"
- ],
+ "about": "Find the largest price fall in any part of the day, for many questions and late corrections.",
+ "topics": ["Algorithms", "Data structures", "Performance"],
  "entry": {
   "python": "PriceHistory",
   "java_class": "PriceHistory"

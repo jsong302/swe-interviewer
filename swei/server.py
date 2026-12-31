@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from . import __version__, agents, prepare, runner, store
-from .problems import LANGS, MINUTES, ROUNDS, SHIPPED, Problem, load_all
+from .problems import LANGS, MINUTES, ROUNDS, SHIPPED, TOPICS, Problem, load_all
 from .session import Refused, Session
 
 STATIC = Path(__file__).parent / "static"
@@ -71,9 +71,9 @@ class App:
             if p.round == round_ and lang in p.langs and p.id not in exclude and not p.data.get("untested")
         ]
         if topic:
-            pool = [p for p in pool if topic in p.data["topics"]]
+            pool = [p for p in pool if topic in p.topics]
         random.shuffle(pool)
-        pool.sort(key=lambda p: (seen.get(p.id, 0), not weak & set(p.data["topics"])))
+        pool.sort(key=lambda p: (seen.get(p.id, 0), not weak & set(p.topics)))
         if round_ == "test" and count == 2 and not topic:  # one easier, one harder
             first = pool[:1]
             other = [p for p in pool[1:] if p.data.get("level") != first[0].data.get("level")] or pool[1:]
@@ -215,7 +215,8 @@ class App:
             "java": bool(self.java),
             "cpp": bool(self.cpp),
             "rounds": [{"key": k, "name": v, "minutes": MINUTES[k]} for k, v in ROUNDS.items()],
-            "topics": {r: sorted({t for p in all_ if p.round == r for t in p.data["topics"]}) for r in ROUNDS},
+            "topics": TOPICS,
+            "problems": [p.public() | {"seen": p.id in seen} for p in all_ if not p.data.get("untested")],
             "unseen": {r: sum(p.round == r and p.id not in seen for p in all_) for r in ROUNDS},
             "due": [
                 {"id": m["id"], "topic": m["topic"], "round": m["round"], "roundName": ROUNDS[m["round"]], "at": m["at"]}
@@ -311,6 +312,10 @@ class App:
             if not self.session:
                 raise Refused("There is no session.")
             return self.session.answers()
+        if path == "/api/tests":
+            if not self.session or not q.get("n", "").isdigit() or q.get("id") != self.session.d["id"]:  # another tab opened another one
+                raise Refused("There is no session.")
+            return self.session.tests(int(q["n"]))
         if path == "/api/job":
             j = self.jobs.get(q.get("id", ""))
             if not j:

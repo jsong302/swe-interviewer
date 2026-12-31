@@ -3,10 +3,8 @@
  "round": "test",
  "level": 2,
  "title": "Price ripple",
- "topics": [
-  "pricing",
-  "event processing"
- ],
+ "about": "Update a network of prices that depend on each other, without doing needless work.",
+ "topics": ["Algorithms", "Data structures", "Performance"],
  "entry": {
   "python": "settle",
   "java_class": "PriceRipple",

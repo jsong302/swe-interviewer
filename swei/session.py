@@ -5,6 +5,7 @@ shown only if it still fits what the candidate is doing."""
 
 from __future__ import annotations
 
+import contextlib
 import difflib
 import hashlib
 import json
@@ -14,6 +15,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from . import codefilter, prompts, review, runner, store
@@ -44,6 +46,24 @@ def _mark(code: str | dict[str, str]) -> str:
     return hashlib.sha256(json.dumps(code, sort_keys=True).encode()).hexdigest()[:16]
 
 
+LOCKED = 5  # tests that the candidate sees as passed or not, and can read only after the interview
+STATES = ("crashed", "failed", "slow", "not run", "passed")  # the worst first
+
+
+def _worst(states: list[str]) -> str:
+    return min(states, key=STATES.index, default="not run")
+
+
+def _state(judged: list[dict[str, Any]], count: int) -> str:
+    """How a group of cases ended. Fewer results than cases means that the program stopped before the rest."""
+
+    def one(r: dict[str, Any]) -> str:
+        error = r["error"] or ""
+        return "passed" if r["ok"] else "slow" if r["late"] or error.startswith("Ran out of time") else "crashed" if error else "failed"
+
+    return _worst([one(r) for r in judged] + ["not run"] * (len(judged) < count))
+
+
 class Session:
     def __init__(self, d: dict[str, Any], problems: list[Problem], agent: Agent | None, *, now: Callable[[], float] = time.time) -> None:
         self.d, self.problems, self.agent, self.now = d, problems, agent, now
@@ -60,10 +80,16 @@ class Session:
         self.helping: threading.Event | None = None  # cancels the assistant's request in flight
         self.held: tuple[str, int, float] | None = None
         self.last_key = self.last_progress = self.last_unasked = now()
+        if d["state"] == "live" and d["round"] != "design":  # takes a moment, so before the clock runs and any lock is held
+            with ThreadPoolExecutor(4) as pool:
+                list(pool.map(lambda x: x[0].open_cases(x[1], d["language"]), [(p, i) for p in problems for i in range(len(p.stages))]))
         self.running_since: float | None = now() if d["state"] == "live" else None
         self.busy = ""  # what the page is waiting for: run, submit or review
         self.trouble = ""
         self.case_cache: dict[tuple[str, int], list[dict[str, Any]]] = {}
+        self.unlocked: dict[int, dict[str, Any]] = {}  # every test of a result, for the debrief
+        self.unlocking = threading.Lock()
+        self.last: dict[int, tuple[list[Any], list[Any], str | None]] = {}  # what a submission showed, by stage
 
     # Creating -------------------------------------------------------------------------------
 
@@ -442,41 +468,152 @@ class Session:
         threading.Thread(target=self._run, args=(p, stage, code), daemon=True).start()
 
     def _run(self, p: Problem, stage: int, code: str | dict[str, str]) -> None:
-        rows, fatal = [], None
-        shown = [c for x in p.stages for c in x["examples"]] if p.round == "assist" else p.stages[stage]["examples"]
+        rows, locked, fatal = [], [], None
+        shown = self._shown(p, stage)
         try:
+            hidden: list[dict[str, Any]] = []
+            if p.round == "test" and not p.data.get("untested"):
+                with contextlib.suppress(ProblemError, OSError):  # the open ones still run
+                    hidden = self._hidden(p, stage)
             j = self._judge(p, stage, code, shown)
             fatal = j.fatal
-            for i, r in enumerate(j.cases):
-                call, want, got = (
-                    prompts.first_wrong(shown[i], r["got"], self.d["language"]) if not r["ok"] else ("", r["expected"], r["got"])
-                )
-                rows.append(
-                    {
-                        "call": call,
-                        "name": shown[i].get("name") or f"Example {i + 1}",
-                        "ok": r["ok"],
-                        "got": got,
-                        "expected": want,
-                        "error": r["error"],
-                        "stdout": r["stdout"],
-                    }
-                )
+            if not fatal:
+                rows = self._rows(shown, j.cases)
+                locked = self._locked(p, stage, code, hidden)[0]
         except Exception as e:
             fatal = f"The program could not run your code: {e}"
         with self.lock:
             self.busy = ""
-            self.d["runs"] = [
-                *self.d["runs"][-40:],
-                {"problem": p.id, "stage": stage, "code": _mark(code), "rows": rows, "fatal": fatal, "at": round(self.elapsed(), 1)},
-            ]
-            good, what = sum(r["ok"] for r in rows), "visible tests" if p.round == "assist" else "examples"
+            self._ran(p, stage, code, rows, locked, fatal)
+            good = sum(bool(r and r["ok"]) for r in rows)
             self._say(
                 "system",
-                f"You ran the {what}: your code did not run" if fatal else f"You ran the {what}: {good} of {len(shown)} passed",
+                "You ran the open tests: your code did not run" if fatal else f"You ran the open tests: {good} of {len(shown)} passed",
             )
             if not fatal and self.now() - self.last_unasked > GAP and self.d["state"] == "live" and not self.d["over"]:
                 self._ask("run")
+
+    # Open and locked tests. A locked one stands for a group of hidden cases, and shows only how it ended.
+
+    def _shown(self, p: Problem, stage: int) -> list[dict[str, Any]]:
+        lang = self.d["language"]
+        return [c for i in range(len(p.stages)) for c in p.open_cases(i, lang)] if p.round == "assist" else p.open_cases(stage, lang)
+
+    def _hidden(self, p: Problem, stage: int) -> list[dict[str, Any]]:
+        """Mixed, so that no locked test stands for the special cases alone. A large case stays last."""
+        same = lambda c: str([c.get(k) for k in ("args", "init", "calls")])  # noqa: E731
+        read = {same(c) for c in p.open_cases(stage, self.d["language"])}  # what can be read is not hidden
+        cases = [c for c in self.cases(p, stage)[len(p.stages[stage]["examples"]) :] if same(c) not in read]
+        small = [c for c in cases if not c.get("large")]
+        random.Random(f"{self.d['seed']} {stage}").shuffle(small)
+        return small + [c for c in cases if c.get("large")]
+
+    def _locked(self, p: Problem, stage: int, code: Any, hidden: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], runner.Judged]:
+        """Run apart from the open tests, so that a program that breaks here cannot take their results with it."""
+        j = self._judge(p, stage, code, hidden) if hidden else runner.Judged(0, 0, [])
+        broke = [{"ok": False, "late": False, "error": j.fatal}] * len(hidden) if j.fatal else j.cases
+        return self._groups(p, stage, hidden, broke), j
+
+    def _rows(self, shown: list[dict[str, Any]], judged: list[dict[str, Any]]) -> list[dict[str, Any] | None]:
+        """None for a test that never ran."""
+        out: list[dict[str, Any] | None] = []
+        for i, (c, r) in enumerate(zip(shown, judged)):
+            call, want, got = prompts.first_wrong(c, r["got"], self.d["language"]) if not r["ok"] else ("", r["expected"], r["got"])
+            out.append(
+                {
+                    "name": c.get("name") or f"Test {i + 1}",
+                    "ok": r["ok"],
+                    "call": call,
+                    "expected": want,
+                    "got": got,
+                    "error": r["error"],
+                    "stdout": r["stdout"],
+                }
+            )
+        return out + [None] * (len(shown) - len(out))
+
+    def _groups(self, p: Problem, stage: int, hidden: list[dict[str, Any]], judged: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """`judged` can be shorter than `hidden`, because a program that stops leaves the rest undone."""
+        if not hidden:
+            return []
+        big = sum(bool(c.get("large")) for c in hidden)
+        end = len(hidden) - big
+        if p.round == "assist":
+            cuts, names = [(0, end)], [f"Task {stage + 1}"]
+        else:
+            n = LOCKED - bool(big)
+            at = [end * k // n for k in range(n + 1)]
+            cuts = list(zip(at, at[1:]))
+            names = [f"Test {len(self._shown(p, stage)) + k + 1}" for k in range(n)]
+        if big:
+            cuts, names = [*cuts, (end, len(hidden))], [*names, f"Task {stage + 1}, speed" if p.round == "assist" else "Speed"]
+        return [{"name": n, "from": a, "to": b, "state": _state(judged[a:b], b - a)} for n, (a, b) in zip(names, cuts)]
+
+    def _ran(self, p: Problem, stage: int, code: Any, rows: list[Any], locked: list[Any], fatal: str | None) -> None:
+        self.d["runs"] = [
+            *self.d["runs"][-40:],
+            {
+                "problem": p.id,
+                "stage": stage,
+                "code": _mark(code),
+                "rows": rows,
+                "locked": [{"name": g["name"], "state": g["state"]} for g in locked],
+                "fatal": fatal,
+                "at": round(self.elapsed(), 1),
+            },
+        ]
+
+    def tests(self, n: int) -> dict[str, Any]:
+        """Every test behind one line of the results, with what the code that counted did. Refused until the debrief."""
+        if self.d["state"] != "done" or not 0 <= n < len(self.d["finals"]):
+            raise Refused("The locked tests open after the interview.")
+        with self.unlocking:
+            if n not in self.unlocked:
+                self.unlocked[n] = self._unlock(self.d["finals"][n])
+            return self.unlocked[n]
+
+    def _unlock(self, f: dict[str, Any]) -> dict[str, Any]:
+        p, stage, lang = self._problem(f["problem"]), f["stage"], self.d["language"]
+        if p.data.get("untested"):
+            raise Refused("This question has no checked tests.")
+        try:
+            shown, hidden = p.open_cases(stage, lang), self._hidden(p, stage)
+        except (ProblemError, OSError) as e:
+            raise Refused(f"The tests could not be opened. {e}") from None
+        code = self.d["code"] if p.round == "assist" else self.d["code"][p.id]
+        if f.get("code"):  # an earlier submission counted
+            code = next((x["code"] for x in self.d["snapshots"] if _mark(x["code"]) == f["code"]), code)
+        ran = f.get("reached") is not False
+        a = self._judge(p, stage, code, shown) if ran else runner.Judged(0, 0, [])
+        parts, b = self._locked(p, stage, code, hidden if ran and not a.fatal else [])
+        parts = parts or self._groups(p, stage, hidden, [])
+
+        def one(cases: list[dict[str, Any]], done: list[dict[str, Any]], i: int) -> dict[str, Any]:
+            c, r = cases[i], done[i] if i < len(done) else None
+            out = {"text": prompts.short_case(p.data["entry"], c, lang, p.answering), "state": _state([r] if r else [], 1)}
+            if "args" in c:  # what it should return is told apart, or a long input would cut it off
+                out |= {"text": prompts.cut_text(out["text"].rsplit("  →  ", 1)[0]), "expected": prompts.cut(c["expected"], lang)}
+            if r and "args" in c and (r["ok"] or r["got"] is not None):
+                out["got"] = prompts.cut(r["got"], lang)
+            elif r and r["ok"]:
+                out["got"] = "The same at every call"
+            if r and r["late"] and r["got"] is not None:
+                out["error"] = f"It took {r['ms'] / 1000:.1f} seconds. The limit is {p.limit_ms(lang) / 1000:g}."
+            elif r and not r["ok"]:
+                call, want, got = prompts.first_wrong(c, r["got"], lang)
+                out |= {
+                    "call": call,
+                    "error": (r["error"] or "")[:1500],
+                    "expected": prompts.cut(want, lang),
+                    "got": prompts.cut(got, lang),
+                }
+            return out
+
+        groups = [{"name": c.get("name") or f"Test {i + 1}", "cases": [one(shown, a.cases, i)]} for i, c in enumerate(shown)]
+        groups += [{"name": g["name"], "cases": [one(hidden, b.cases, k) for k in range(g["from"], g["to"])]} for g in parts]
+        for g in groups:
+            g["state"] = _worst([c["state"] for c in g["cases"]])
+        return {"groups": groups, "fatal": a.fatal or b.fatal, "ran": ran}
 
     def do_try(self, a: dict[str, Any]) -> None:
         """Run the candidate's own input. There is no expected answer: checking it is their job."""
@@ -539,7 +676,11 @@ class Session:
         if p.data.get("untested"):
             return {"ok": False, "untested": True, "passed": 0, "total": 0, "slow": False, "fatal": None}
         try:
-            j = self._judge(p, stage, code, self.cases(p, stage))
+            shown, hidden = p.open_cases(stage, self.d["language"]), self._hidden(p, stage)
+            j = self._judge(p, stage, code, shown)
+            seen, rows = j.fatal, [] if j.fatal else self._rows(shown, j.cases)
+            locked, k = self._locked(p, stage, code, [] if j.fatal else hidden)
+            j = runner.Judged(j.passed + k.passed, len(shown) + len(hidden), [*j.cases, *k.cases], j.fatal or k.fatal, k.slow)
         except (ProblemError, OSError) as e:
             return {"ok": False, "passed": 0, "total": 0, "slow": False, "fatal": None, "trouble": str(e)}
         bad = [r for r in j.cases if not r["ok"]]
@@ -547,6 +688,7 @@ class Session:
         first = min((r for r in bad if not r["large"]), key=lambda r: len(str(r["case"])), default=None)
         fail = first and {"case": {k: v for k, v in first["case"].items() if k != "example"}, "got": first["got"], "error": first["error"]}
         crash = any(r["error"] and not r["late"] for r in bad)
+        self.last[stage] = (rows, locked, seen)
         return {"ok": j.ok, "passed": j.passed, "total": j.total, "slow": j.slow, "fatal": j.fatal, "crash": crash, "fail": fail}
 
     def _judged(self, p: Problem, stage: int, code: str | dict[str, str]) -> dict[str, Any]:
@@ -559,8 +701,10 @@ class Session:
     def _submit_tasks(self, p: Problem, code: str | dict[str, str]) -> None:
         """The AI-assisted round: every task is judged each time."""
         results = []
+        self.last = {}
         for i in range(len(p.stages)):
             results.append(self._judged(p, i, code))
+        seen = [self.last[i] for i in sorted(self.last)]
         with self.lock:
             self.judging = False
             self.changed.notify_all()
@@ -569,6 +713,15 @@ class Session:
             self.busy = ""
             at = round(self.elapsed(), 1)
             self.d["submits"] += [{"problem": p.id, "stage": i, "at": at, **r} for i, r in enumerate(results)]
+            if len(seen) == len(results):
+                self._ran(
+                    p,
+                    self.d["stage"],
+                    code,
+                    [r for x in seen for r in x[0]],
+                    [g for x in seen for g in x[1]],
+                    next((x[2] for x in seen if x[2]), None),
+                )
 
             def word(r: dict[str, Any]) -> str:
                 return (
@@ -588,9 +741,12 @@ class Session:
                 self._ask("finished" if all(r["ok"] for r in results) else "submit")
 
     def _submit(self, p: Problem, stage: int, code: str | dict[str, str]) -> None:
+        self.last = {}
         r = self._judged(p, stage, code)
         with self.lock:
             self.judging = False
+            if stage in self.last:
+                self._ran(p, stage, code, *self.last[stage])
             self.changed.notify_all()
             self.d["submits"].append({"problem": p.id, "stage": stage, "at": round(self.elapsed(), 1), "code": _mark(code), **r})
             if self.d["state"] != "live":
@@ -827,7 +983,7 @@ class Session:
                 return
             names = [p["point"] for p in points] + [x["title"] for x in issues]
             open_ = [t for t, m in zip(names, marks) if m is not True]
-            topics = sorted({t for p in self.problems for t in p.data.get("topics", [])})
+            topics = sorted({t for p in self.problems for t in p.topics})
             done = {t.casefold() for t in names if t not in open_}  # also when an older session left it open
             store.record_misses(
                 self.d["id"], self.d["round"], topics, open_, [m["id"] for m in store.due(self.d["round"]) if m["topic"].casefold() in done]
@@ -898,7 +1054,7 @@ class Session:
         with self.lock:
             if rep["judged"]:  # otherwise what the candidate ticked stays
                 self.d["self"] = None
-                topics = sorted({t for p in self.problems for t in p.data.get("topics", [])})
+                topics = sorted({t for p in self.problems for t in p.topics})
                 store.record_misses(self.d["id"], self.d["round"], topics, [m["topic"] for m in rep["misses"]], rep["fixed"])
             self.d["report"], self.d["state"], self.busy, self.trouble = rep, "done", "", trouble
             self._touch()
@@ -968,11 +1124,24 @@ class Session:
                         }
                         for s in p.stages[: upto + 1]
                     ]
+                    if live:
+                        shown = self._shown(p, upto)
+                        item["tests"] = [
+                            {"name": c.get("name") or f"Test {k + 1}", "text": prompts.show_case(p.data["entry"], c, lang, p.answering)}
+                            for k, c in enumerate(shown)
+                        ]
+                        names = [f"Task {k + 1}" for k in range(len(p.stages))] if p.round == "assist" else range(LOCKED)
+                        names = [n if p.round == "assist" else f"Test {len(shown) + n + 1}" for n in names]
+                        item["locked"] = [] if p.data.get("untested") else names
                     item["code"] = d["code"].get(p.id, "")
                     item["file"] = f"{p.data['entry']['java_class']}.java" if lang == "java" else f"solution.{FILES[lang][-1]}"
                     item["submitted"] = any(s["problem"] == p.id for s in d["submits"])
                     item["run"] = next(
-                        (r for r in reversed(d["runs"]) if r["problem"] == p.id and r["stage"] == (d["stage"] if i == d["current"] else 0)),
+                        (
+                            r
+                            for r in reversed(d["runs"])
+                            if "locked" in r and r["problem"] == p.id and r["stage"] == (d["stage"] if i == d["current"] else 0)
+                        ),
                         None,
                     )
                     if p.round == "assist":

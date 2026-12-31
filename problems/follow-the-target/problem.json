@@ -3,10 +3,8 @@
  "round": "test",
  "level": 2,
  "title": "Follow the target",
- "topics": [
-  "execution",
-  "trading costs"
- ],
+ "about": "Find the cheapest way to follow a changing target when every trade costs money.",
+ "topics": ["Algorithms", "Performance"],
  "entry": {
   "python": "cheapest",
   "java_class": "FollowTheTarget",

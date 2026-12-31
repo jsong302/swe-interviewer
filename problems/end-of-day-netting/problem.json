@@ -2,10 +2,8 @@
  "id": "end-of-day-netting",
  "round": "assist",
  "title": "End-of-day netting",
- "topics": [
-  "trade settlement",
-  "money"
- ],
+ "about": "Fix, extend and speed up a program that works out what each member owes at the end of the day.",
+ "topics": ["Large codebases", "Debugging", "Numbers and rounding", "Performance"],
  "entry": {
   "python": "SettlementDesk",
   "python_file": "settlement_desk.py",

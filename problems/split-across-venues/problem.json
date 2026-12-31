@@ -2,11 +2,8 @@
  "id": "split-across-venues",
  "round": "assist",
  "title": "Orders across venues",
- "topics": [
-  "execution",
-  "trading costs",
-  "order management"
- ],
+ "about": "Fix, extend and speed up a router that splits large orders over several exchanges.",
+ "topics": ["Large codebases", "Debugging", "Algorithms", "Performance"],
  "entry": {
   "python": "Router",
   "python_file": "router.py",

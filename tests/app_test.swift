@@ -83,8 +83,8 @@ import WebKit
     NSPasteboard.general.setString("# pasted", forType: .string)
     choose(#selector(NSText.paste(_:)))
     await wait("the menu's Paste works", "\(code).includes('# pasted')")
-    await click("Run examples")
-    await wait("code runs", "document.querySelector('.out .res') || document.querySelector('.out')?.textContent.includes('Error')")
+    await click("Run tests")
+    await wait("code runs", "document.querySelector('.out .score.bad') || document.querySelector('.out')?.textContent.includes('Error')")
     await shot("app-live")
 
     _ = await js("""

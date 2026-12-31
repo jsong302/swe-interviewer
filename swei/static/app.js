@@ -128,7 +128,7 @@ function seg(label, options, value, onpick) {
 }
 const ago = t => { const d = Math.floor((Date.now() / 1000 - t) / 86400); return d < 1 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
 const WORDS = {python: {true: "True", false: "False", null: "None"}, cpp: {null: "std::nullopt"}};
-const lit = x => { const s = JSON.stringify(x ?? null); return s.replace(/"(?:[^"\\]|\\.)*"|true|false|null/g, m => WORDS[v.language]?.[m] ?? m); };
+const lit = x => { const s = JSON.stringify(x ?? null); return s.replace(/"(?:[^"\\]|\\.)*"|true|false|null|[,:]/g, m => WORDS[v.language]?.[m] ?? (m === "," || m === ":" ? `${m} ` : m)); };
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const show = (...kids) => redraw(app, () => app.replaceChildren(...kids.flat().filter(Boolean)));
 
@@ -155,7 +155,12 @@ async function goHome(first) {
   drawHome();
 }
 async function begin(more = {}) {
-  const v = await call("/api/start", {round: set.round, language: set.language, topic: set.how === "topic" ? set.topic : "", minutes: set.minutes, problems: set.problems, tab: TAB, ...more});
+  const off = [...document.querySelectorAll("main button:enabled")], slow = setTimeout(() => toast("Getting the tests ready."), 700);
+  off.forEach(b => { b.disabled = true; }); // one press starts one interview
+  let v;
+  try { v = await call("/api/start", {round: set.round, language: set.language, minutes: set.minutes, problems: set.problems, tab: TAB, ...more}); }
+  catch (e) { off.forEach(b => { b.disabled = false; }); throw e; }
+  finally { clearTimeout(slow); }
   set.problems = []; set.minutes = null;
   enter(v);
 }
@@ -190,10 +195,8 @@ const again = h => { home = h; if (checkNote.isConnected) drawHome(); }; // an i
 function drawHome() {
   const r = home.rounds.find(x => x.key === set.round), minutes = set.minutes || r.minutes;
   const change = o => { Object.assign(set, o); if (o.language) localStorage.setItem("swei-lang", o.language); if (o.round) { set.problems = []; set.minutes = null; } drawHome(); };
-  const topics = home.topics[set.round];
-  if (set.how === "topic" && !topics.includes(set.topic)) set.topic = topics[0] || "";
   const go = {
-    auto: () => begin(), topic: () => begin(),
+    auto: () => begin(),
     generate: () => prepareScreen({kind: "generate", round: set.round, language: set.language, topic: genTopic}),
   };
   const mine = home.library.filter(p => p.round === set.round);
@@ -216,11 +219,11 @@ function drawHome() {
           set.round !== "design" && h("div", {}, h("h3", {}, "Language"), seg("Language", languages(), set.language, v => change({language: v}))),
           h("div", {}, h("h3", {}, "Problem"), seg("Problem", [["auto", "Choose for me"], ["topic", "By topic"], ["generate", "Generate new", !home.agent], ["search", "Search online", !home.agent?.search], ["paste", "Paste my own", !home.agent]], set.how, v => v === "search" ? findScreen() : v === "paste" ? pasteScreen() : change({how: v})))),
         (!home.java || !home.cpp) && h("p", {class: "mut", style: "margin-top:12px"}, [!home.java && "Java is off because no JDK 17 or newer was found.", !home.cpp && "C++ is off because no C++20 compiler was found.", !home.java && !home.cpp && "New questions, found or pasted, need one of the two as well, because each is tested in two languages."].filter(Boolean).join(" ")),
-        set.how === "topic" && h("p", {style: "margin-top:16px"}, h("label", {}, "Topic ", h("select", {onchange: e => set.topic = e.target.value}, topics.map(t => h("option", {selected: t === set.topic}, t))))),
+        set.how === "topic" && topicList(),
         set.how === "generate" && h("p", {style: "margin-top:16px;max-width:420px"}, h("label", {}, "Topic (or leave blank)", h("input", {value: genTopic, maxLength: 200, oninput: e => genTopic = e.target.value}))),
-        h("p", {class: "mut", style: "margin-top:26px;max-width:70ch"}, set.round === "test" ? "You can run the examples. Hidden test results appear after the test." : set.round === "assist" && !home.agent ? "Without an assistant you change the files yourself. The tasks, the tests and the hints are the same." : set.round === "assist" ? "The assistant sees only the files you share, and you accept or reject each change it proposes. The interviewer watches how you check them." : set.round === "design" ? "The clock pauses while the interviewer replies. Every hint you ask for is recorded." : "You can run your code, but there is no autocomplete. Hints come only when you ask, and each one is recorded."),
-        set.how !== "generate" && left === 0 && h("p", {class: "mut"}, "You have seen every problem in this round. The one you saw longest ago comes first."),
-        h("div", {style: "margin-top:8px"}, btn(set.how === "generate" ? "Write a new problem" : `Start ${minutes}-minute ${set.round === "test" ? "test" : "interview"}`, tryTo(go[set.how]), "go big"))),
+        h("p", {class: "mut", style: "margin-top:26px;max-width:70ch"}, set.round === "test" ? "Each run shows which tests pass. Half of them are locked, and you can read those after the test." : set.round === "assist" && !home.agent ? "Without an assistant you change the files yourself. The tasks, the tests and the hints are the same." : set.round === "assist" ? "The assistant sees only the files you share, and you accept or reject each change it proposes. The interviewer watches how you check them." : set.round === "design" ? "The clock pauses while the interviewer replies. Every hint you ask for is recorded." : "You can run your code, but there is no autocomplete. Hints come only when you ask, and each one is recorded."),
+        set.how === "auto" && left === 0 && h("p", {class: "mut"}, "You have seen every problem in this round. The one you saw longest ago comes first."),
+        set.how !== "topic" && h("div", {style: "margin-top:8px"}, btn(set.how === "generate" ? "Write a new problem" : `Start ${minutes}-minute ${set.round === "test" ? "test" : "interview"}`, tryTo(go[set.how]), "go big"))),
       h("div", {class: "pad", style: "padding-inline:28px"},
         home.due.length > 0 && [h("h2", {}, "Work on next"), workOn(r => change({round: r, how: "auto"})), h("div", {style: "height:24px"})],
         mine.length > 0 && [h("h2", {}, "Your questions"), mine.map(p => h("div", {class: "item x"}, h("div", {}, h("b", {}, p.title), h("span", {class: "mut"}, [p.origin[0].toUpperCase() + p.origin.slice(1), p.round !== "design" && p.languages.map(x => NAMES[x]).join(" or "), p.label, p.seen && "Seen"].filter(Boolean).join(". "))), btn("Start", tryTo(() => begin({problems: [p.id]}))))), h("div", {style: "height:24px"})],
@@ -239,6 +242,25 @@ function workOn(practise) {
     })];
 }
 const opened = new Set();
+/** Every question about one topic: those of the chosen round first, and the ones not done yet before the others. */
+function topicList() {
+  const of = t => home.problems.filter(p => p.topics.includes(t)), names = home.topics.filter(t => of(t).length);
+  if (!names.includes(set.topic)) set.topic = names[0];
+  const list = h("div", {}), start = p => begin({round: p.round, problems: [p.id], ...(p.round === set.round ? {} : {minutes: null})});
+  const draw = () => {
+    const found = of(set.topic), ready = p => p.round === "design" || p.languages.includes(set.language);
+    const rounds = [set.round, ...home.rounds.map(r => r.key).filter(k => k !== set.round)];
+    list.replaceChildren(...rounds.flatMap(k => {
+      const mine = found.filter(p => p.round === k).sort((a, b) => a.seen - b.seen);
+      return !mine.length ? [] : [h("h3", {}, home.rounds.find(r => r.key === k).name), ...mine.map(p => h("div", {class: "item x"},
+        h("div", {}, h("b", {}, p.title), h("span", {}, p.about), h("span", {class: "mut also"}, [p.seen && "Done before", p.topics.filter(t => t !== set.topic).join(", "), !ready(p) && `Not in ${NAMES[set.language]}`].filter(Boolean).join(". "))),
+        btn("Start", tryTo(() => start(p)), "", {disabled: !ready(p), "aria-label": `Start ${p.title}`})))];
+    }));
+  };
+  draw();
+  return h("section", {style: "margin-top:20px;max-width:820px"}, h("label", {}, "Topic ", h("select", {id: "topic", onchange: e => { set.topic = e.target.value; draw(); }}, names.map(t => h("option", {value: t, selected: t === set.topic}, `${t} (${of(t).length})`)))),
+    h("p", {class: "mut", style: "margin:10px 0 0"}, `Coding questions start in ${NAMES[set.language]}. The timed test adds a second question.`), list);
+}
 let genTopic = "";
 
 // Preparing questions -----------------------------------------------------------------------
@@ -450,43 +472,61 @@ const owns = {}; // what is typed in "Try your own input", for each problem
 const OLD = "This is from before your last change. Run it again.";
 function drawStale() { const p = v.problems[v.current]; if (ui.oldRun) { const old = !!p.run?.stale; ui.out.classList.toggle("stale", old); ui.score.classList.toggle("old", old); ui.scoreOld.textContent = old ? " before your last change" : ""; ui.oldRun.hidden = !p.run?.stale; ui.oldOwn.hidden = !p.own?.stale; } }
 function runParts(p) {
-  ui.out = h("div", {"aria-live": "polite"}); ui.saved = h("span", {class: "mut"}, "Saved");
+  ui.out = h("div", {class: "runs"}); ui.saved = h("span", {class: "mut"}, "Saved");
   const run = tryTo(async () => { ui.pane(0); await flush(); await act("run"); });
-  const submit = tryTo(async () => { await flush(); await act("submit"); });
-  ui.run = btn(v.round === "assist" ? "Run visible tests" : "Run examples", run); ui.submit = btn({live: "Submit stage", review: "Submit fix"}[v.round] || "Submit", submit, "go"); ui.tip = h("span", {class: "mut"});
+  const submit = tryTo(async () => { ui.pane(0); await flush(); await act("submit"); });
+  ui.run = btn("Run tests", run); ui.submit = btn({live: "Submit stage", review: "Submit fix"}[v.round] || "Submit", submit, "go"); ui.tip = h("span", {class: "mut"});
   ui.own = h("textarea", {class: "code", "aria-label": "Your own input, one call per line", oninput: e => { owns[v.id + p.id] = e.target.value; typing(); }}); ui.own.value = owns[v.id + p.id] ?? sessionStorage.getItem(`swei-own-${v.id}-${p.id}`) ?? p.own?.text ?? p.stages[0].examples[0].replace(/ {2}→.*/gm, "");
   hold(`own-${v.id}-${p.id}`, ui.own, 4000);
   ui.tryRun = btn("Run it", tryTo(async () => { await flush(); await act("try", {text: ui.own.value}); }));
   ui.ownOut = h("div", {"aria-live": "polite"});
   ui.ownBox = h("div", {class: "own"}, h("p", {class: "mut"}, "Edit the calls below. You decide whether the answer is right."), ui.own, h("div", {class: "below"}, ui.tryRun), ui.oldOwn = h("p", {class: "mut", role: "status", hidden: true}, OLD), ui.ownOut);
-  const cases = h("div", {}, ui.oldRun = h("p", {class: "mut", role: "status", hidden: true}, OLD), ui.out);
+  const cases = h("div", {class: "runs"}, ui.oldRun = h("p", {class: "mut", role: "status", hidden: true}, OLD), ui.out);
   ui.score = h("span", {class: "score", role: "status"}, ui.scoreText = h("span", {}), ui.scoreOld = h("span", {})); ui.ran = null;
-  const panes = {[v.round === "assist" ? "Visible tests" : "Examples"]: cases, "Try your own input": ui.ownBox}, names = h("div", {class: "files", role: "tablist", "aria-label": "Results"});
+  const panes = {Tests: cases, "Try your own input": ui.ownBox}, names = h("div", {class: "files", role: "tablist", "aria-label": "Results"});
   ui.pane = i => { Object.values(panes).forEach((e, k) => e.hidden = k !== i); redraw(names, () => names.replaceChildren(...Object.keys(panes).map((n, k) => btn(n, () => ui.pane(k), "file", {role: "tab", "aria-selected": String(k === i)})))); };
   ui.pane(0);
   return [ui.results = h("div", {class: "out"}, h("div", {class: "outhead"}, names, ui.score), h("div", {class: "outbody"}, cases, ui.ownBox)), h("div", {class: "act"}, ui.run, ui.submit, ui.tip)];
 }
-// What "Run examples" found. A failed example is open, and shows the first call that went wrong.
-function drawRun(p) {
-  const r = p.run, what = v.round === "assist" ? "visible tests" : "examples", key = JSON.stringify([p.id, v.stage, r && [r.at, r.rows, r.fatal]]);
-  if (ui.ran === key) return; // what they opened or closed stays that way
-  ui.ran = key;
-  const texts = v.round === "assist" ? p.stages.flatMap(s => s.examples) : p.stages[v.round === "test" ? 0 : v.stage].examples;
-  const good = r?.rows.filter(x => x.ok).length, missed = r ? texts.slice(r.rows.length) : [];
-  ui.score.className = `score ${!r ? "" : !r.fatal && good === texts.length ? "ok" : "bad"}`;
-  ui.scoreText.textContent = !r ? "" : r.fatal ? "Your code did not run" : `${good} of ${texts.length} passed`;
-  const fact = (name, value, cls) => [h("dt", {}, name), h("dd", {class: cls || ""}, value)];
-  ui.out.replaceChildren(...(!r ? [h("p", {class: "mut"}, `Run the ${what} to see here which of them pass.`)] : r.fatal ? [h("pre", {class: "case fatal"}, r.fatal)] : [...r.rows.map((x, i) => h("details", {class: `case ${x.ok ? "" : "failed"}`, open: !x.ok},
-    h("summary", {class: "res"}, h("span", {class: x.ok ? "ok" : "bad"}, x.ok ? "Pass" : "Fail"), h("span", {}, x.name)),
-    h("dl", {}, x.ok ? fact("Test", texts[i] || "") : [fact(x.call ? "First wrong call" : "Test", x.call ? x.call.replace(/^call (\d+), (.*)$/s, "$2  (call $1)") : (texts[i] || "").replace(/ {2}→.*/gm, "")), x.error ? fact("Error", x.error, "bad") : [fact("Expected", lit(x.expected)), fact("Got", lit(x.got), "bad")]], x.stdout && fact("Printed", x.stdout)))), missed.length > 0 && h("p", {class: "mut"}, `${missed.length} more did not run, because your program stopped before ${missed.length > 1 ? "them" : "it"}.`)].filter(Boolean)));
+// Tests: a list on the left, the one that was picked on the right ---
+const ENDED = {passed: ["ok", "✓", "Passed"], failed: ["bad", "✕", "Failed"], crashed: ["bad", "✕", "Crashed"], slow: ["bad", "✕", "Too slow"], "not run": ["mut", "–", "Not run"]};
+const lock = () => { const e = h("span", {class: "lock"}); e.innerHTML = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/></svg>'; return e; };
+/** items: {name, state, locked, detail()}. Returns the element; `first` is the one to open. */
+function testList(items, first) {
+  const names = h("div", {class: "tnames", role: "tablist", "aria-label": "Tests", "aria-orientation": "vertical"}), detail = h("div", {class: "tdetail", tabIndex: 0, role: "tabpanel"});
+  const pick = i => {
+    redraw(names, () => names.replaceChildren(...items.map((x, k) => { const [cls, mark, word] = ENDED[x.state]; return btn([h("span", {class: cls, "aria-hidden": "true"}, mark), h("span", {}, x.name), x.locked && lock()], () => pick(k), "tname", {role: "tab", "aria-selected": String(k === i), "aria-label": `${x.name}${x.locked ? ", locked" : ""}, ${word.toLowerCase()}`}); })));
+    const x = items[i], [cls, , word] = ENDED[x.state];
+    detail.setAttribute("aria-label", x.name); detail.scrollTop = 0;
+    detail.replaceChildren(h("div", {class: "thead"}, h("b", {}, x.name), h("span", {class: cls}, word)), ...[x.detail()].flat(9).filter(Boolean));
+  };
+  pick(first);
+  return h("div", {class: "tp"}, names, detail);
 }
-// The tests the candidate may read, next to the code they test.
-function drawTests(p) {
-  if (ui.testsFor === p.stages.length) return;
-  ui.testsFor = p.stages.length;
-  const list = s => s.examples.flatMap((x, k) => [h("h3", {}, `Example ${k + 1}`), h("pre", {class: "ex"}, x)]), before = p.stages.slice(0, -1);
-  ui.tests.replaceChildren(h("p", {class: "mut"}, `Read only. ${v.round === "review" ? "The program" : "Your answer"} is one file, so there is no other code to open. "Run examples" runs the tests below. More tests run when you submit, and they stay hidden so that they do not give the answer away.`),
-    ...list(p.stages.at(-1)), ...before.flatMap((s, i) => [h("details", {style: "margin-top:16px"}, h("summary", {class: "mut"}, `Examples of stage ${i + 1}. "Run examples" no longer runs these.`), list(s))]));
+/** One case: {text, call, expected, got, error, stdout}, with values as text. The first wrong call is marked. */
+function caseDetail(c) {
+  const lines = c.text.split("\n"), at = Number(c.call?.match(/^call (\d+), /)?.[1] || 0), fact = (name, value, cls) => [h("dt", {}, name), h("dd", {class: cls || ""}, value)];
+  const [input, want] = lines.length > 1 ? [null, null] : c.text.split(/ {2}→ {2}/);
+  return [input == null ? h("pre", {class: "ex calls"}, lines.map((x, i) => h("div", {class: i === at && at ? "wrong" : ""}, x))) : null,
+    h("dl", {}, input != null && fact("Input", input), at > 0 && fact("Wrong at", c.call.replace(/^call \d+, /, "")), (c.expected ?? want) != null && fact("Expected", c.expected ?? want), c.error ? fact("Error", c.error, "bad") : c.got != null && fact("Got", c.got, c.state === "passed" ? "" : "bad"), c.stdout && fact("Printed", c.stdout))];
+}
+const firstBad = items => Math.max(0, items.findIndex(x => !["passed", "not run"].includes(x.state)));
+function drawRun(p) {
+  const r = p.run, key = JSON.stringify([p.id, v.stage, r && [r.at, r.rows, r.locked, r.fatal]]);
+  if (ui.ran === key) return; // the test they picked stays open
+  ui.ran = key;
+  const when = v.round === "test" ? "It runs every time you run the tests." : "It runs when you submit.";
+  const open = p.tests.map((t, i) => {
+    const x = r?.rows[i];
+    return {name: t.name, state: !x ? "not run" : x.ok ? "passed" : !x.error ? "failed" : x.error.startsWith("Ran out of time") ? "slow" : "crashed",
+      detail: () => [r && !r.fatal && !x && h("p", {class: "mut"}, "Your program stopped before this test."), caseDetail({text: t.text, ...(x && !x.ok ? {call: x.call, error: x.error, expected: lit(x.expected), got: lit(x.got)} : {}), stdout: x?.stdout})]};
+  });
+  const ran = r?.locked?.length > 0;
+  const locked = (ran ? r.locked : p.locked.map(name => ({name, state: "not run"}))).map(x => ({...x, locked: true, detail: () => h("p", {class: "mut"}, `This test is locked. It stands for a group of hidden cases. ${when} You can read it after the interview.`)}));
+  const items = [...open, ...locked], counted = ran ? items : open, good = counted.filter(x => x.state === "passed").length;
+  ui.score.className = `score ${!r ? "" : !r.fatal && good === counted.length ? "ok" : "bad"}`;
+  ui.scoreText.textContent = !r ? "" : r.fatal ? "Your code did not run" : `${good} of ${counted.length} ${ran ? "" : "open tests "}passed`;
+  ui.out.replaceChildren(...[r?.fatal && h("pre", {class: "fatal"}, r.fatal), testList(items, firstBad(items))].filter(Boolean));
 }
 function editorPanel(p) {
   if (editor && ui.editorFor === p.id) return ui.panel; // a new stage keeps the text, the cursor and undo
@@ -495,11 +535,7 @@ function editorPanel(p) {
   ui.cm = h("div", {class: "cm"});
   editor?.destroy();
   editor = edit(ui.cm, p.id, p.code, p.file);
-  ui.tests = h("div", {class: "tests", tabIndex: 0, role: "region", "aria-label": "Tests you can read", hidden: true}); ui.testsFor = 0;
-  const names = h("div", {class: "files", role: "tablist", "aria-label": "Files"});
-  const open = tests => { ui.cm.hidden = tests; ui.tests.hidden = !tests; redraw(names, () => names.replaceChildren(...[p.file, "Tests"].map((n, i) => btn(n, () => open(i === 1), "file", {role: "tab", "aria-selected": String((i === 1) === tests)})))); };
-  open(false);
-  return ui.panel = h("div", {class: "ed"}, h("div", {class: "tab"}, names, ui.saved), ui.cm, ui.tests, parts);
+  return ui.panel = h("div", {class: "ed"}, h("div", {class: "tab"}, h("span", {}, p.file), ui.saved), ui.cm, parts);
 }
 
 // The AI-assisted round: files in the middle, the interviewer and the assistant on the right ---
@@ -651,9 +687,8 @@ function update() {
   if (editor) {
     for (const e of ui.editors ? Object.values(ui.editors) : [editor]) e.lock(v.over);
     ui.run.disabled = ui.submit.disabled = ui.tryRun.disabled = !idle; if (v.finished) ui.submit.disabled = true;
-    ui.tip.textContent = v.over ? "Time is up" : v.busy === "submit" ? "Running the hidden tests" : v.busy === "run" ? "Running" : v.round === "assist" ? "Submitting judges all three tasks" : v.round === "test" ? (p.submitted ? "Submitted. You can submit again, and your best one counts." : "You see hidden test results after the test") : v.finished ? "All stages finished" : "Submitting runs the hidden tests";
+    ui.tip.textContent = v.over ? "Time is up" : v.busy === "submit" ? "Running the hidden tests" : v.busy === "run" ? "Running" : v.round === "assist" ? "Submitting runs the locked tests of all three tasks" : v.round === "test" ? (p.submitted ? "Submitted. You can submit again, and your best one counts." : "You can read the locked tests after the test") : v.finished ? "All stages finished" : "Submitting runs the locked tests too";
     drawRun(p);
-    if (!ui.editors) drawTests(p);
   }
   if (editor) { const o = p.own; ui.ownOut.replaceChildren(...(o ? [h("h3", {class: o.error ? "bad" : ""}, o.error ? "It stopped with an error" : "Result"), h("pre", {class: "ex"}, o.error || o.result), o.stdout && h("h3", {}, "Printed"), o.stdout && h("pre", {class: "ex"}, o.stdout)].filter(Boolean) : [])); }
   if (editor) drawStale();
@@ -716,7 +751,7 @@ function drawReport() {
   ui.left.replaceChildren(...[
     h("div", {style: "display:flex;align-items:baseline;gap:18px;margin-bottom:8px;flex-wrap:wrap"}, h("h1", {}, r.verdict || (r.judged === false ? "Your own review" : "No verdict")), h("span", {class: "mut"}, r.verdict ? "Our own judgement. Firms do not publish their scoring." : r.judged === false ? "" : v.tested ? "There was too little to judge." : "This question was not tested, so its model answer is unverified too.")),
     h("p", {style: "max-width:74ch"}, inline(r.summary)),
-    v.finals.map(f => h("div", {class: "sc"}, h("b", {}, f.label), h("div", {}, h("span", {class: f.ok ? "ok" : f.untested || f.trouble ? "mut" : "bad"}, f.untested ? "Not tested" : f.trouble ? "Could not be tested" : f.ok ? "Passed" : f.reached === false ? "Not reached" : "Not passed"), f.total > 0 && ` ${f.passed} of ${f.total} hidden tests${f.slow ? ", too slow on the large input" : ""}.${f.earlier ? " This is an earlier submission, which counts because it is your best." : ""}`, f.trouble && ` ${f.trouble}`, f.fatal && h("pre", {class: "q"}, f.fatal), f.fail && h("pre", {class: "q"}, `${f.fail}\n\nYour answer: ${f.error || lit(f.got)}`)))),
+    v.finals.map((f, i) => h("div", {class: "sc"}, h("b", {}, f.label), h("div", {}, h("span", {class: f.ok ? "ok" : f.untested || f.trouble ? "mut" : "bad"}, f.untested ? "Not tested" : f.trouble ? "Could not be tested" : f.ok ? "Passed" : f.reached === false ? "Not reached" : "Not passed"), f.total > 0 && ` ${f.passed} of ${f.total} test cases${f.slow ? ", too slow on the large input" : ""}.${f.earlier ? " This is an earlier submission, which counts because it is your best." : ""}`, f.trouble && ` ${f.trouble}`, f.fatal && h("pre", {class: "q"}, f.fatal), f.fail && h("pre", {class: "q"}, `${f.fail}\n\nYour answer: ${f.error || lit(f.got)}`), !f.untested && !f.trouble && everyTest(i)))),
     r.work && h("div", {class: "sc"}, h("b", {}, "The assistant"), h("div", {}, r.work)),
     r.judged === false && selfReview(r),
     r.ratings.filter(x => r.judged !== false || x.rating).map(x => h("div", {class: "sc"}, h("b", {}, x.area, h("span", {class: "rate"}, RATE[x.rating] || "Not judged")), h("div", {}, inline(x.finding), quote(x)))),
@@ -726,6 +761,22 @@ function drawReport() {
     r.dropped > 0 && h("p", {class: "mut", style: "margin-top:18px"}, `${r.dropped} finding${r.dropped > 1 ? "s were" : " was"} removed because the quote was not in your words.`),
     ui.answer = h("div", {}),
   ].flat(3).filter(Boolean));
+}
+/** All tests of one result, also the ones that were locked. Your code runs again to show what it does with each. */
+function everyTest(n) {
+  const box = h("div", {role: "status"});
+  const draw = d => {
+    const all = d.groups.flatMap(g => g.cases);
+    const items = d.groups.map(g => ({name: g.name, state: g.state, detail: () => {
+      if (g.cases.length === 1) return caseDetail(g.cases[0]);
+      const all = g.cases.map((c, i) => ({...c, n: i + 1})), order = [...all.filter(c => !["passed", "not run"].includes(c.state)), ...all.filter(c => ["passed", "not run"].includes(c.state))];
+      return [h("p", {class: "mut"}, `${all.length} cases, ${all.filter(c => c.state === "passed").length} passed.`), order.map((c, i) => h("details", {class: "case", open: i === 0}, h("summary", {class: "res"}, h("span", {class: ENDED[c.state][0]}, ENDED[c.state][2]), h("span", {}, `Case ${c.n}`)), caseDetail(c)))];
+    }}));
+    box.replaceChildren(...[!d.ran && h("p", {class: "mut"}, "You did not reach this part, so your code was not run."), d.ran && (all.length !== v.finals[n].total || all.filter(c => c.state === "passed").length !== v.finals[n].passed) && h("p", {class: "mut"}, "Your code ran again just now, and this run did not come out exactly like the one that was graded. Your result stays as it was."), d.fatal && h("pre", {class: "fatal"}, d.fatal), testList(items, firstBad(items))].filter(Boolean));
+  };
+  const load = async () => { box.replaceChildren(h("p", {class: "mut"}, "Running your code on every test.")); try { draw(await call(`/api/tests?n=${n}&id=${v.id}`)); } catch (e) { box.replaceChildren(h("p", {class: "mut"}, e.message), btn("Try again", load)); } };
+  let asked = false;
+  return h("details", {class: "every", ontoggle: e => { if (e.target.open && !asked) { asked = true; load(); } }}, h("summary", {}, "See every test, also the locked ones"), box);
 }
 const commented = x => v.comments.filter(c => x.lines.includes(c.line)).map(c => h("div", {class: "q"}, h("b", {}, `Your comment on line ${c.line}. `), c.text));
 /** The points the agent would have judged, for the candidate to tick. */

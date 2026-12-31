@@ -2,10 +2,8 @@
  "id": "feed-recovery",
  "round": "review",
  "title": "Feed gap recovery",
- "topics": [
-  "market data",
-  "risk checks"
- ],
+ "about": "Find out why a feed never recovers after lost messages, then review a change to a risk check.",
+ "topics": ["Debugging", "Code review", "Networking"],
  "entry": {
   "python": "FeedHandler",
   "java_class": "FeedHandler"

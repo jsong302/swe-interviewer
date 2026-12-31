@@ -3,10 +3,8 @@
  "round": "test",
  "level": 1,
  "title": "Quoting duty",
- "topics": [
-  "market making",
-  "time accounting"
- ],
+ "about": "Add up the time during which a set of overlapping conditions was met.",
+ "topics": ["Algorithms", "Performance"],
  "entry": {
   "python": "credit",
   "java_class": "QuotingDuty",

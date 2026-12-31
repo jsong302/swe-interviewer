@@ -34,6 +34,14 @@ def lang_of(name: str) -> str:
 
 
 RANDOM_CASES = 200
+# What a candidate can filter by. Broad on purpose: a topic must not say how to solve a problem.
+TOPICS = (
+    "Data structures", "Algorithms", "Object-oriented design", "Performance", "Concurrency", "Networking", "Databases and storage",
+    "Distributed systems", "System design", "Debugging", "Code review", "Large codebases", "Parsing text", "Numbers and rounding",
+)  # fmt: skip
+USUAL = {"live": "Data structures", "test": "Algorithms", "review": "Debugging", "design": "System design", "assist": "Large codebases"}
+OPEN = 5  # tests of each stage that the candidate can read
+OPEN_SEED = 10**9 + 7  # no session draws its hidden cases with this one
 
 
 class ProblemError(Exception):
@@ -49,6 +57,7 @@ class ProblemError(Exception):
 class Problem:
     path: Path
     _cases: dict[Any, list[dict[str, Any]]] = field(default_factory=dict, repr=False, compare=False)
+    _open: dict[tuple[int, str], list[dict[str, Any]]] = field(default_factory=dict, repr=False, compare=False)
 
     @cached_property
     def data(self) -> dict[str, Any]:
@@ -65,6 +74,11 @@ class Problem:
     @property
     def stages(self) -> list[dict[str, Any]]:
         return self.data.get("stages", [])
+
+    @property
+    def topics(self) -> list[str]:
+        """Programming concepts. A question from before there was a fixed list gets the usual one of its round."""
+        return [t for t in TOPICS if t in (self.data.get("topics") or [])] or [USUAL[self.round]]
 
     @property
     def tol(self) -> float:
@@ -143,7 +157,8 @@ class Problem:
             "id": d["id"],
             "round": d["round"],
             "title": d["title"],
-            "topics": d.get("topics", []),
+            "about": d.get("about") or first_sentence(d["prompt"] if d["round"] == "design" else d["stages"][0]["prompt"]),
+            "topics": self.topics,
             "languages": self.langs,
             "origin": d.get("origin", "shipped"),
             "label": d.get("label", ""),
@@ -154,6 +169,32 @@ class Problem:
         if key not in self._cases:
             self._cases[key] = self._make(*key)
         return self._cases[key]
+
+    def open_cases(self, stage: int, lang: str = "python") -> list[dict[str, Any]]:
+        """What the candidate may read during the interview: the examples, then ordinary cases up to OPEN in all."""
+        if (stage, lang) not in self._open:
+            ex = self.stages[stage]["examples"]
+            more = [] if self.round == "assist" or self.data.get("untested") else self._ordinary(stage, lang, OPEN - len(ex))
+            self._open[stage, lang] = [*ex, *more]
+        return self._open[stage, lang]
+
+    def _ordinary(self, stage: int, lang: str, n: int) -> list[dict[str, Any]]:
+        """Short random cases with different answers. When there is a bug to find, only cases that do not show it."""
+        s = self.stages[stage]
+        try:
+            drawn = self.cases(stage, seed=OPEN_SEED, count=60, large=False)[len(s["examples"]) + len(s.get("edge", [])) :]
+            if self.round == "review":
+                j = runner.judge(lang, self.source("broken", lang), self.data["entry"], drawn, tol=self.tol)
+                drawn = [r["case"] for r in j.cases if r["ok"]]
+        except (ProblemError, OSError):
+            return []
+        size = min(len(str(c)) for c in s["examples"])
+        known, out = {str(c["expected"]) for c in [*s["examples"], *s.get("edge", [])] if "expected" in c}, []
+        for c in sorted(drawn, key=lambda c: (len(str(c)) < size, len(str(c)))):
+            if len(out) < n and str(c["expected"]) not in known:
+                known.add(str(c["expected"]))
+                out.append(c)
+        return out
 
     def _make(self, stage: int, seed: int, count: int, large: bool) -> list[dict[str, Any]]:
         """Examples, then random cases, then a large timed one, each with `expected` from the reference."""
@@ -200,6 +241,11 @@ def make_cases(gen: Path, stage: int, seed: int, count: int, large: bool) -> lis
         return [json.loads(x) for x in out.read_text(encoding="utf-8").split("\n") if x]
 
 
+def first_sentence(text: str) -> str:
+    s = re.split(r"(?<=[.?!])\s", text.strip().replace("`", ""), maxsplit=1)[0]
+    return s if len(s) <= 160 else s[:157].rstrip() + "..."
+
+
 def load_all(*roots: Path) -> dict[str, Problem]:
     found: dict[str, Problem] = {}
     for root in roots:
@@ -207,9 +253,9 @@ def load_all(*roots: Path) -> dict[str, Problem]:
             p = Problem(f.parent)
             try:
                 about = p.public()  # one unreadable problem must not stop the page
-                if all(isinstance(x, str) for x in (about["id"], about["title"], about["label"], *about["topics"])):
+                if all(isinstance(x, str) for x in (about["id"], about["title"], about["label"], about["about"])):
                     found[about["id"]] = p
-            except (ValueError, KeyError, TypeError):
+            except (ValueError, LookupError, TypeError, AttributeError):
                 continue
     return found
 

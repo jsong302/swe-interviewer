@@ -2,10 +2,8 @@
  "id": "position-cost-book",
  "round": "review",
  "title": "Cost of a position",
- "topics": [
-  "positions",
-  "money"
- ],
+ "about": "Find out why two sets of accounts disagree, then review a change to how records are looked up.",
+ "topics": ["Debugging", "Code review", "Numbers and rounding"],
  "entry": {
   "python": "PositionBook",
   "java_class": "PositionBook"

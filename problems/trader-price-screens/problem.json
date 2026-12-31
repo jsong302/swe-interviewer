@@ -2,10 +2,8 @@
  "id": "trader-price-screens",
  "round": "assist",
  "title": "Trader price screens",
- "topics": [
-  "market data",
-  "client delivery"
- ],
+ "about": "Fix, extend and speed up a program that sends live prices to traders' screens.",
+ "topics": ["Large codebases", "Debugging", "Networking", "Performance"],
  "entry": {
   "python": "PriceBoard",
   "python_file": "price_board.py",

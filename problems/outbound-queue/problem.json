@@ -2,10 +2,8 @@
  "id": "outbound-queue",
  "round": "review",
  "title": "Outbound message queue",
- "topics": [
-  "order gateways",
-  "market data"
- ],
+ "about": "Find out why messages wait too long, then review a change to how a feed is read.",
+ "topics": ["Debugging", "Code review", "Data structures", "Parsing text"],
  "entry": {
   "python": "OutboundQueue",
   "java_class": "OutboundQueue"

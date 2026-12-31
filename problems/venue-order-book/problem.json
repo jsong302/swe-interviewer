@@ -2,10 +2,8 @@
  "id": "venue-order-book",
  "round": "live",
  "title": "Venue order book",
- "topics": [
-  "order books",
-  "market data"
- ],
+ "about": "Write a class that keeps all waiting orders and answers questions about the best prices.",
+ "topics": ["Data structures", "Object-oriented design", "Performance"],
  "entry": {
   "python": "VenueBook",
   "java_class": "VenueBook"

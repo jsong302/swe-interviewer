@@ -17,6 +17,8 @@ os.environ.setdefault("FAKE_DELAY", "0.3")
 
 from playwright.sync_api import expect, sync_playwright  # noqa: E402
 
+expect.set_options(timeout=15_000)  # a busy computer is slow, not wrong
+
 from swei import agents, server, store  # noqa: E402
 from swei.problems import SHIPPED, load_all  # noqa: E402
 
@@ -118,7 +120,7 @@ with sync_playwright() as pw:
     elif round_ == "live":
         begin("Start 45-minute")
         p = app.session.problem
-        click("Run examples")
+        click("Run tests")
         expect(pg.locator(".score.bad")).to_be_visible(timeout=60000)
         for i in range(3):
             say(f"Stage {i + 1}: each call only touches the oldest entries, so it is cheap.")
@@ -128,15 +130,14 @@ with sync_playwright() as pw:
                 expect(pg.locator(".hint")).to_have_count(1)
                 type_code(p.source("ref", lang))
                 expect(pg.locator(".tab .mut")).to_have_text("Saved")
-                click("Run examples")
-                n = len(p.stages[0]["examples"])
-                expect(pg.locator(".out .res .ok")).to_have_count(n, timeout=60000)
-                expect(pg.locator(".score")).to_have_text(f"{n} of {n} passed")
-                pg.get_by_role("tab", name="Tests", exact=True).click()
-                expect(pg.locator(".tests .ex")).to_have_count(n)
-                expect(pg.locator(".cm-content")).to_be_hidden()
+                click("Run tests")
+                expect(pg.locator(".score")).to_have_text("5 of 5 open tests passed", timeout=60000)
+                expect(pg.locator(".tname")).to_have_count(10)
+                pg.get_by_role("tab", name="Test 4, passed").click()
+                expect(pg.locator(".tdetail .calls")).to_contain_text(p.open_cases(0)[3]["calls"][0][0])
+                pg.get_by_role("tab", name="Test 7, locked, not run").click()
+                expect(pg.locator(".tdetail")).to_contain_text("This test is locked")
                 shot("live-tests")
-                pg.locator(".tab [role=tab]").first.click()
                 pg.get_by_role("tab", name="Try your own input").click()
                 click("Run it")
                 expect(pg.locator(".own .ex")).to_be_visible()
@@ -179,35 +180,47 @@ with sync_playwright() as pw:
         expect(pg.get_by_role("heading", name=z.data["title"])).to_be_visible()
         assert app.session.d["code"][a.id] == a.source("ref", lang)
         pg.get_by_role("tab").nth(0).click()
+        click("Run tests")
+        expect(pg.locator(".score")).to_have_text("10 of 10 passed", timeout=60000)
         click("Submit")
         expect(pg.get_by_text("Submitted. You can submit again")).to_be_visible(timeout=60000)
         assert "hidden tests." not in pg.inner_text("#app")
         shot("test")
         finish("Finish test")
         expect(pg.locator(".sc .ok")).to_have_count(1)
+        for i, state in ((0, "passed"), (1, "failed|crashed")):  # solved, and never touched
+            pg.get_by_text("See every test, also the locked ones").nth(i).click()
+            every = pg.locator(".every").nth(i)
+            every.get_by_role("tab", name=re.compile(f"^Test 7, ({state})$")).click(timeout=60000)
+            expect(every.locator(".case dl").first).to_contain_text("Expected")
+            shot(f"every-test-{i}")
 
     elif round_ == "review":
         pg.get_by_role("radio", name="Debug and code review", exact=False).click()
         begin("Start 30-minute")
         p = app.session.problem
-        click("Run examples")
+        click("Run tests")
         expect(pg.locator(".score")).to_contain_text("passed", timeout=60000)
         shot("review-run")
-        pg.locator(".res").first.click()
-        opened = pg.locator(".case[open]").count()
+        pg.get_by_role("tab", name=re.compile("^Test 5")).click()
         app.session._say("system", "An update")  # keeps open what was open
         expect(pg.get_by_text("An update")).to_be_visible()
-        assert pg.locator(".case[open]").count() == opened
+        expect(pg.locator(".thead b")).to_have_text("Test 5")
+        click("Submit fix")
+        expect(pg.get_by_text("You submitted: not passed")).to_be_visible(timeout=60000)
+        expect(pg.get_by_role("tab", name=re.compile("locked, (failed|crashed)")).first).to_be_visible()
+        shot("review-locked")
         type_code(p.source("ref", lang))
         expect(pg.get_by_text("This is from before your last change.").first).to_be_visible()
         pg.get_by_role("tab", name="Try your own input").click()
         expect(pg.locator(".score")).to_contain_text("before your last change")
         last = app.session.d["runs"][-1]  # as when the first example never ends
-        app.session.d["runs"].append({**last, "at": last["at"] + 1, "rows": last["rows"][:1]})
+        app.session.d["runs"].append({**last, "at": last["at"] + 1, "rows": last["rows"][:1], "locked": []})
         app.session._say("system", "Another update")
-        expect(pg.locator(".score")).to_contain_text(f"of {len(p.stages[0]['examples'])} passed")
-        pg.get_by_role("tab", name="Examples", exact=True).click()
-        expect(pg.get_by_text("did not run, because your program stopped")).to_be_visible()
+        expect(pg.locator(".score")).to_contain_text("of 5 open tests passed")
+        pg.get_by_role("tab", name="Tests", exact=True).click()
+        pg.get_by_role("tab", name="Test 2, not run").click()
+        expect(pg.get_by_text("Your program stopped before this test.")).to_be_visible()
         click("Submit fix")
         expect(pg.get_by_text("Part 2 of 2")).to_be_visible(timeout=60000)
         for i, text in ((2, "This fails when nothing traded in the window."), (6, "This gets slower through the day.")):
@@ -240,6 +253,23 @@ with sync_playwright() as pw:
         expect(pg.get_by_role("radio", name="Timed online test", exact=False)).to_be_focused()
         expect(pg.get_by_role("radio", name="Timed online test", exact=False)).to_have_attribute("aria-checked", "true")
         pg.get_by_role("radio", name="Live coding", exact=False).click()
+        pg.get_by_role("radio", name="By topic").click()
+        pg.locator("#topic").select_option("Algorithms")
+        every = load_all(SHIPPED)
+        want = [p for p in every.values() if "Algorithms" in p.data["topics"]]
+        expect(pg.locator("section .item")).to_have_count(len(want))
+        expect(pg.locator("section h3").first).to_have_text("Live coding")
+        expect(pg.locator("section")).to_contain_text(every["price-ripple"].data["about"])
+        shot("topics")
+        pg.locator("#topic").select_option("Concurrency")
+        expect(pg.locator("section .item")).to_have_count(2)
+        pg.get_by_role("button", name="Start Open order exposure").click()  # of another round than the one chosen
+        expect(pg.get_by_text("Part 1 of 2")).to_be_visible()
+        assert app.session.problem.id == "open-order-exposure"
+        finish()
+        click("Save and close")
+        pg.get_by_role("radio", name="Live coding", exact=False).click()
+        pg.get_by_role("radio", name="Choose for me").click()
         begin("Start 45-minute")
         pg.get_by_label("Message to the interviewer").fill("half a thought \ud800")
         type_code("# from the first tab")
@@ -311,8 +341,8 @@ with sync_playwright() as pw:
         expect(pg.locator("main table td").first).to_be_visible()
         shot("assist-readme")
         pg.get_by_role("tab", name="Tasks", exact=True).click()
-        click("Run visible tests")
-        expect(pg.locator(".out .res .bad").first).to_be_visible(timeout=60000)
+        click("Run tests")
+        expect(pg.locator(".score.bad")).to_be_visible(timeout=60000)
         names = list(app.session.d["code"])
         pg.get_by_role("tab", name=names[1], exact=True).click()  # each file keeps its own text
         pg.locator(".cm:visible .cm-content").click()

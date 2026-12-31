@@ -2,11 +2,8 @@
  "id": "strategy-launcher",
  "round": "assist",
  "title": "Strategy launcher",
- "topics": [
-  "strategy infrastructure",
-  "scheduling",
-  "reliability"
- ],
+ "about": "Fix, extend and speed up a program that starts, stops and restarts other programs.",
+ "topics": ["Large codebases", "Debugging", "Object-oriented design", "Performance"],
  "entry": {
   "python": "Launcher",
   "python_file": "launcher.py",

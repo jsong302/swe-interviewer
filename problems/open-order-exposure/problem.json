@@ -2,10 +2,8 @@
  "id": "open-order-exposure",
  "round": "review",
  "title": "Open order exposure",
- "topics": [
-  "order management",
-  "databases"
- ],
+ "about": "Find out why a total is too high on busy days, then review a change to how trades are saved.",
+ "topics": ["Debugging", "Code review", "Data structures", "Databases and storage", "Concurrency"],
  "entry": {
   "python": "OrderTable",
   "java_class": "OrderTable"

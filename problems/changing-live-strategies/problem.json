@@ -2,11 +2,8 @@
  "id": "changing-live-strategies",
  "round": "design",
  "title": "Changing live strategies",
- "topics": [
-  "operations",
-  "risk",
-  "reliability"
- ],
+ "about": "Get setting changes to running programs, and stop everything fast when one was a mistake.",
+ "topics": ["System design", "Distributed systems"],
  "prompt": "Our strategies run on settings such as order size, limits and which instruments to trade. People change them many times a day while the market is open, and last month one bad change cost real money. Design how changes reach the strategies, and how we stop things fast when something goes wrong.",
  "opening": "Tell me how you would want last month's bad change to have gone instead.",
  "facts": [

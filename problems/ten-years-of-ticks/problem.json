@@ -2,11 +2,8 @@
  "id": "ten-years-of-ticks",
  "round": "design",
  "title": "Ten years of prices",
- "topics": [
-  "data storage",
-  "market data",
-  "research"
- ],
+ "about": "Store ten years of prices, and answer very different questions about them quickly.",
+ "topics": ["System design", "Databases and storage"],
  "prompt": "Researchers want to ask questions of every price our firm has ever recorded. Today that means copying files around and waiting. Design the store that holds the history and answers their queries.",
  "opening": "What would you ask a researcher before you choose how to store any of this?",
  "facts": [

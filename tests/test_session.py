@@ -329,7 +329,7 @@ def test_a_submission_still_being_judged_counts_when_the_interview_ends(s, monke
 
 
 def test_an_answer_does_not_follow_into_the_next_stage(s, agent):
-    agent.says, agent.delay = "An answer about stage one.", 0.6
+    agent.says, agent.delay = "An answer about stage one.", 3
     s.act({"type": "message", "text": "What about ties?"})
     s.act({"type": "skip"})
     until(lambda: s.pending is None)
@@ -551,3 +551,82 @@ def test_the_code_that_counted_is_the_code_shown(s):
     s.act({"type": "code", "problem": "stale-quotes", "text": "junk"})
     s.d["finals"], s.d["state"] = s._finals(), "done"
     assert s.answers()[0]["mine"] == REF
+
+
+def test_locked_tests_say_only_how_they_ended_until_the_debrief(s):
+    submit(s, REF.replace("<= self.max_age", "< self.max_age"))
+    item = s.view()["problems"][0]
+    shown = [t["name"] for t in item["tests"]]
+    assert len(shown) == 5 and len(item["run"]["rows"]) == 5 and len(item["run"]["locked"]) == 5
+    assert all(set(x) == {"name", "state"} for x in item["run"]["locked"])
+    assert "failed" in {x["state"] for x in item["run"]["locked"]}
+    with pytest.raises(Refused):
+        s.tests(0)
+    p, page = s.problem, json.dumps(s.view())
+    read = {prompts.show_case(p.data["entry"], c, "python", p.answering) for c in p.open_cases(0)}
+    for c in s._hidden(p, 0)[:60]:
+        text = prompts.show_case(p.data["entry"], c, "python", p.answering)
+        assert text in read or json.dumps(text)[1:-1] not in page
+    s.act({"type": "end"})
+    until(lambda: s.d["state"] == "done")
+    every = s.tests(0)
+    assert every["ran"] and [g["name"] for g in every["groups"]][:5] == shown and len(every["groups"]) == 10
+    assert sum(len(g["cases"]) for g in every["groups"]) == s.d["finals"][0]["total"]
+    bad = next(c for g in every["groups"][5:] for c in g["cases"] if c["state"] == "failed")
+    assert bad["expected"] != bad["got"] and bad["call"] and bad["text"]
+    later = s.tests(1)  # a stage they never saw
+    assert not later["ran"] and later["groups"][0]["cases"][0]["state"] == "not run"
+    with pytest.raises(Refused):
+        s.tests(99)
+
+
+def test_running_shows_the_locked_tests_only_in_the_timed_test(s, agent, clock):
+    s.act({"type": "run"})
+    until(lambda: s.d["runs"] and not s.busy)
+    assert s.d["runs"][-1]["locked"] == []
+    p = next(x for x in load_all(SHIPPED).values() if x.round == "test")
+    t = Session.start("test", "python", [p], agent, now=clock)
+    t.act({"type": "code", "problem": p.id, "text": p.source("ref", "python")})
+    t.act({"type": "run"})
+    until(lambda: t.d["runs"] and not t.busy, 60)
+    assert {x["state"] for x in t.d["runs"][-1]["locked"]} == {"passed"}
+
+
+def test_a_program_that_stops_leaves_the_later_tests_undone():
+    rows = [{"ok": True, "late": False, "error": None}]
+    assert session._state(rows, 1) == "passed" and session._state(rows, 2) == "not run"
+    assert session._state([*rows, {"ok": False, "late": False, "error": "Ran out of time."}], 9) == "slow"
+    assert session._state([{"ok": False, "late": False, "error": "KeyError"}], 1) == "crashed"
+
+
+def test_the_special_cases_are_not_all_behind_one_locked_test(agent, clock):
+    p = next(x for x in load_all(SHIPPED).values() if x.round == "live" and len(x.stages[0].get("edge", [])) > 3)
+    s = Session.start("live", "python", [p], agent, now=clock)
+    read, hidden = p.open_cases(0), s._hidden(p, 0)
+    assert not any(all(a.get(k) == b.get(k) for k in ("args", "init", "calls")) for a in read for b in hidden)
+    edge = [str({k: c[k] for k in ("args", "init", "calls") if k in c}) for c in p.stages[0]["edge"]]
+    hidden = [str({k: c[k] for k in ("args", "init", "calls") if k in c}) for c in s._hidden(p, 0)]
+    where = [i for i, c in enumerate(hidden) if c in edge]
+    assert len(where) >= len(edge) and max(where) > len(hidden) // 4
+
+
+def test_a_program_that_breaks_on_a_hidden_case_keeps_the_open_results(s, monkeypatch):
+    real = s._judge
+
+    def judge(p, stage, code, cases):
+        return real(p, stage, code, cases) if len(cases) == 5 else session.runner.Judged(0, len(cases), [], "Your code printed too much.")
+
+    monkeypatch.setattr(s, "_judge", judge)
+    submit(s, REF)
+    run = s.view()["problems"][0]["run"]
+    assert run["fatal"] is None and [r["ok"] for r in run["rows"]] == [True] * 5
+    assert {x["state"] for x in run["locked"]} == {"crashed"}
+    assert not s.d["submits"][-1]["ok"]
+
+
+def test_a_test_that_never_ran_keeps_its_place(s):
+    shown = s._shown(s.problem, 0)
+    assert s._rows(shown, []) == [None] * 5
+    old = {"problem": s.problem.id, "stage": 0, "code": "", "rows": [], "fatal": None, "at": 1}
+    s.d["runs"].append(old)  # from before there were locked tests
+    assert s.view()["problems"][0]["run"] is None

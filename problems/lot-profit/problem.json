@@ -2,10 +2,8 @@
  "id": "lot-profit",
  "round": "live",
  "title": "Profit lot by lot",
- "topics": [
-  "positions and profit",
-  "trade accounting"
- ],
+ "about": "Write a class that works out what each trade earned as shares are bought and sold.",
+ "topics": ["Data structures", "Object-oriented design", "Performance"],
  "entry": {
   "python": "Position",
   "java_class": "Position"

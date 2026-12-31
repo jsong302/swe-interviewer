@@ -5,7 +5,7 @@ from collections import Counter
 
 from swei import codefilter
 from swei.check import check_shape
-from swei.problems import LANGS, ROUNDS, SHIPPED, load_all
+from swei.problems import LANGS, OPEN, ROUNDS, SHIPPED, TOPICS, load_all
 
 
 def test_every_round_has_six_problems_in_every_language():
@@ -39,3 +39,19 @@ def test_the_time_limits_in_the_wording_are_the_real_ones():
                 assert float(n) * 1000 == p.limit_ms(names[name]), (p.id, name)
                 found += 1
     assert found
+
+
+def test_every_stage_has_enough_different_tests_to_read():
+    for p in load_all(SHIPPED).values():
+        for i in range(len(p.stages)) if p.round not in ("design", "assist") else ():
+            shown = p.open_cases(i, "python")
+            assert len(shown) == OPEN == len({str({k: c.get(k) for k in ("init", "calls", "args")}) for c in shown}), (p.id, i)
+
+
+def test_every_problem_has_known_topics_and_a_short_description():
+    found = load_all(SHIPPED).values()
+    for p in found:
+        assert 2 <= len(p.data["topics"]) <= 5 and set(p.data["topics"]) <= set(TOPICS), p.id
+        assert 30 < len(p.data["about"]) <= 110 and p.data["about"].endswith("."), p.id
+    assert len({p.data["about"] for p in found}) == len(found)
+    assert {t for p in found for t in p.data["topics"]} == set(TOPICS)

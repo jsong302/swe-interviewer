@@ -3,10 +3,8 @@
  "round": "test",
  "level": 2,
  "title": "Taking turns",
- "topics": [
-  "order matching",
-  "fairness"
- ],
+ "about": "Work out who gets what when waiting orders take turns.",
+ "topics": ["Algorithms", "Data structures", "Performance"],
  "entry": {
   "python": "fills",
   "java_class": "TakingTurns",

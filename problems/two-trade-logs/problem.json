@@ -3,10 +3,8 @@
  "round": "test",
  "level": 1,
  "title": "Two trade logs",
- "topics": [
-  "trade reporting",
-  "data cleaning"
- ],
+ "about": "Read two logs in different formats and report where they disagree.",
+ "topics": ["Parsing text", "Algorithms", "Numbers and rounding"],
  "entry": {
   "python": "reconcile",
   "java_class": "TwoTradeLogs",

@@ -2,10 +2,8 @@
  "id": "missing-feed-messages",
  "round": "live",
  "title": "Missing feed messages",
- "topics": [
-  "market data",
-  "networking"
- ],
+ "about": "Write a class that tracks which numbered messages have arrived and which are missing.",
+ "topics": ["Data structures", "Networking", "Object-oriented design"],
  "entry": {
   "python": "FeedTracker",
   "java_class": "FeedTracker"

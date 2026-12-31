@@ -2,10 +2,8 @@
  "id": "client-order-desk",
  "round": "assist",
  "title": "Client order desk",
- "topics": [
-  "order management",
-  "risk limits"
- ],
+ "about": "Fix, extend and speed up a program that holds clients' orders and their limits.",
+ "topics": ["Large codebases", "Debugging", "Object-oriented design", "Performance"],
  "entry": {
   "python": "OrderDesk",
   "python_file": "order_desk.py",

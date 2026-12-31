@@ -3,10 +3,8 @@
  "round": "test",
  "level": 1,
  "title": "Swing guard",
- "topics": [
-  "market data",
-  "risk controls"
- ],
+ "about": "Read a stream of prices and find the moments when they move too far, too fast.",
+ "topics": ["Data structures", "Algorithms", "Performance"],
  "entry": {
   "python": "pauses",
   "java_class": "SwingGuard",

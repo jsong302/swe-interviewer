@@ -2,11 +2,8 @@
  "id": "prices-across-the-firm",
  "round": "design",
  "title": "Prices across the firm",
- "topics": [
-  "market data",
-  "networking",
-  "distributed systems"
- ],
+ "about": "Bring live prices from several exchanges to many programs with different needs.",
+ "topics": ["System design", "Networking", "Distributed systems"],
  "prompt": "Our firm receives live prices from several exchanges, and many programs inside the firm need them. Some are trading strategies, some are screens that people watch, and one records everything. Design the system that takes prices from the exchange lines to all of them.",
  "opening": "Who reads these prices, and what would you want to know about each kind of reader before you draw anything?",
  "facts": [

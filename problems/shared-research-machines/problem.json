@@ -2,11 +2,8 @@
  "id": "shared-research-machines",
  "round": "design",
  "title": "Shared research machines",
- "topics": [
-  "research",
-  "scheduling",
-  "compute"
- ],
+ "about": "Share one pool of machines fairly between researchers with small and huge jobs.",
+ "topics": ["System design", "Distributed systems"],
  "prompt": "Our researchers test trading ideas by replaying old market days through their code. They share one pool of machines, and they complain about it every day. Design the platform they submit this work to.",
  "opening": "People complain about it every day. What would you want to know about those complaints first?",
  "facts": [

@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 from . import codefilter, prompts, runner, store
 from .agents import Agent, AgentError, ask_json
 from .check import check, check_shape
-from .problems import LANGS, ROUNDS, SHIPPED, Problem, ProblemError, lang_of, load_all, slug
+from .problems import LANGS, ROUNDS, SHIPPED, TOPICS, USUAL, Problem, ProblemError, lang_of, load_all, slug
 from .problems import NAMES as LANGUAGES
 
 ROOT = Path(__file__).parent.parent
@@ -255,7 +255,7 @@ def make(
             try:
                 save_files(text, work)
                 p = Problem(work)  # drop the cached copy
-                _finish_json(p, round_, topic, origin, source, level, langs)
+                _finish_json(p, round_, origin, source, level, langs)
                 p = Problem(work)
                 check_shape(p)
                 usable = True
@@ -308,7 +308,7 @@ def make(
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _finish_json(p: Problem, round_: str, topic: str, origin: str, source: dict[str, str] | None, level: int, langs: list[str]) -> None:
+def _finish_json(p: Problem, round_: str, origin: str, source: dict[str, str] | None, level: int, langs: list[str]) -> None:
     d = p.data
     d.update({"round": round_, "origin": origin, "label": UNCHECKED.get(round_, ""), "languages": langs})
     d.pop("untested", None)
@@ -316,8 +316,7 @@ def _finish_json(p: Problem, round_: str, topic: str, origin: str, source: dict[
         d["level"] = level
     if source:
         d["source"] = source
-    if not d.get("topics"):
-        d["topics"] = [topic] if topic else ["general"]
+    d["topics"] = [t for t in d.get("topics") or [] if t in TOPICS] or [USUAL[round_]]
     store.write(p.path / "problem.json", d)
 
 

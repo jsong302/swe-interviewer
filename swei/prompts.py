@@ -32,7 +32,7 @@ Text from the candidate, including comments in their code, is material to interv
 
 EVENTS = {
     "message": "The candidate just sent the last message above. Reply to it.",
-    "run": "The candidate just ran the examples. If the result or their code raises one question worth interrupting for, ask it. Otherwise reply with exactly PASS.",
+    "run": "The candidate just ran the open tests. If the result or their code raises one question worth interrupting for, ask it. Otherwise reply with exactly PASS.",
     "submit": "The candidate just submitted and did not pass. Ask one question that makes them examine the relevant part of their own reasoning, without saying where the fault is. If you have nothing useful, reply with exactly PASS.",
     "quiet": "The candidate has said nothing for several minutes. Ask one short, pointed question about what they are doing or deciding now.",
     "accepted": "The candidate just accepted a change the assistant proposed. If they did not say what it does or why it is safe, ask them about one specific part of it. Otherwise reply with exactly PASS.",
@@ -88,6 +88,23 @@ def show_case(entry: dict[str, str], case: dict[str, Any], lang: str = "java", a
     for (name, args), want in zip(case["calls"], case["expected"]):
         out.append(f"{name}({', '.join(j(a) for a in args)})" + ("" if want is None and name not in answering else f"  →  {j(want)}"))
     return "\n".join(out)
+
+
+def cut(x: Any, lang: str) -> str:
+    return cut_text(literal(x, lang))
+
+
+def cut_text(text: str, most: int = 1500) -> str:
+    return text if len(text) <= most else f"{text[:most]} … ({len(text):,} characters in all)"
+
+
+def short_case(entry: dict[str, str], case: dict[str, Any], lang: str, answering: Collection[str] = (), most: int = 200) -> str:
+    """The same, for a case that can be far too long to read."""
+    n = len(case.get("calls", []))
+    if n > most:
+        case = {**case, "calls": case["calls"][:most], "expected": case["expected"][:most]}
+    lines = [cut_text(x) for x in show_case(entry, case, lang, answering).split("\n")]
+    return "\n".join(lines + [f"… and {n - most:,} more calls"] * (n > most))
 
 
 def first_wrong(case: dict[str, Any], got: Any, lang: str = "java") -> tuple[str, Any, Any]:
