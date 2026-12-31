@@ -4,6 +4,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      app_only:
+        description: Only the Mac app
+        type: boolean
 permissions:
   contents: read
 concurrency:
@@ -11,6 +15,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   app:
+    if: ${{ !inputs.app_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -60,6 +65,7 @@ jobs:
           name: shots-mac-app
           path: shots
   safari:  # the engine of Safari and of the Mac app
+    if: ${{ !inputs.app_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -77,6 +83,7 @@ jobs:
       - run: pip install playwright && python -m playwright install webkit
       - run: for r in ${{ matrix.rounds }}; do python tests/browser.py $r || exit 1; done
   problems:
+    if: ${{ !inputs.app_only }}
     strategy:
       fail-fast: false
       matrix:

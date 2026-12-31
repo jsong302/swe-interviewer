@@ -16,15 +16,15 @@ import WebKit
         guard let image = try? await m.web.takeSnapshot(configuration: nil), let tiff = image.tiffRepresentation else { return }
         try? NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name + ".png"))
     }
-    func wait(_ what: String, _ condition: String, seconds: Double = 60) async {
+    func wait(_ what: String, _ condition: String, seconds: Double = 30, needed: Bool = false) async {
         let end = Date().addingTimeInterval(seconds)
         while Date() < end {
             if await js("return !!(\(condition))") as? Bool == true { return note("ok   " + what) }
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
         note("FAIL \(what): \(await js("return document.body.innerText") ?? "no page")")
-        await shot("failed")
-        exit(1)
+        await shot("failed-\(log.count)")
+        if needed { exit(1) }
     }
     func press(_ text: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) {
         for kind in [NSEvent.EventType.keyDown, .keyUp] {
@@ -33,17 +33,29 @@ import WebKit
                 windowNumber: m.window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!)
         }
     }
+    func choose(_ what: Selector) {
+        if !NSApp.sendAction(what, to: nil, from: nil) {
+            note("no window took \(what): active \(NSApp.isActive), key \(m.window.isKeyWindow), first \(String(describing: m.window.firstResponder))")
+            NSApp.sendAction(what, to: m.web, from: nil)
+        }
+    }
+    func paste(_ text: String) async {
+        _ = await js("document.querySelector('.cm-content').focus()")
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        choose(#selector(NSText.paste(_:)))
+    }
     func click(_ name: String) async {
         _ = await js("[...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('\(name)') && b.checkVisibility()).click()")
     }
     let code = "[...document.querySelectorAll('.cm-line')].map(x => x.textContent).join('\\n')"
 
-    await wait("the page opens", "document.querySelector('h1')?.textContent.includes('What are you practising')", seconds: 170)
+    await wait("the page opens", "document.querySelector('h1')?.textContent.includes('What are you practising')", seconds: 170, needed: true)
     await wait("the agent on the user's PATH is found", "document.querySelector('#agent')?.selectedOptions[0].textContent === 'Claude Code'")
     await shot("app-start")
     await click("Python")
     await click("Start 45-minute")
-    await wait("an interview starts", "document.querySelector('.clock') && document.querySelector('.cm-content')")
+    await wait("an interview starts", "document.querySelector('.clock') && document.querySelector('.cm-content')", needed: true)
     _ = await js("document.querySelector('[aria-label=\"Message to the interviewer\"]').focus()")
     m.window.makeFirstResponder(m.web)
     press("h", 4); press("i", 34); press("\r", 36)
@@ -52,7 +64,7 @@ import WebKit
     _ = await js("document.querySelector('.cm-content').focus()")
     m.window.makeFirstResponder(m.web)
     try? await Task.sleep(nanoseconds: 300_000_000)
-    NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil)
+    choose(#selector(NSText.selectAll(_:)))
     await wait("the menu's Select All works", "getSelection().toString().includes('class') && getSelection().toString().includes('pass')")
     try? await Task.sleep(nanoseconds: 300_000_000)  // the editor notices a moment later
     for (text, key, flags) in [
@@ -65,7 +77,7 @@ import WebKit
 
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString("# pasted", forType: .string)
-    NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
+    choose(#selector(NSText.paste(_:)))
     await wait("the menu's Paste works", "\(code).includes('# pasted')")
     await click("Run examples")
     await wait("code runs", "document.querySelector('.out .res')")
@@ -84,12 +96,6 @@ import WebKit
     try? await Task.sleep(nanoseconds: 1_000_000_000)
     note((outside == ["https://example.com/x"] ? "ok   " : "FAIL ") + "links open in the browser: \(outside)")
 
-    func paste(_ text: String) async {
-        _ = await js("document.querySelector('.cm-content').focus()")
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
-    }
     let port = m.page!.port!, key = m.page!.fragment!
     _ = await js("await fetch('/api/quit', {method: 'POST', headers: {'X-Swei-Key': sessionStorage.getItem('swei'), 'Content-Type': 'application/json'}, body: '{}'})")
     try? await Task.sleep(nanoseconds: 7_000_000_000)
