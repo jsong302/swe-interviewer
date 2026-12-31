@@ -268,10 +268,19 @@ with sync_playwright() as pw:
         type_code(p.source("ref", lang))
         click("Submit fix")
         expect(pg.get_by_text("Part 2 of 2")).to_be_visible(timeout=60000)
+        pg.locator(".dl").nth(11).click()
+        pg.locator(".note textarea").fill("a thought about line twelve")
         line = p.data["review"]["issues"][0]["lines"][lang][0]
         pg.locator(".dl").nth(line - 1).click()
+        expect(pg.locator(".note textarea")).to_have_value("" if line != 12 else "a thought about line twelve")
         pg.locator(".note textarea").fill("This one is wrong in the first case.")
         click("Must fix")
+        if line != 12:
+            click("Submit review")
+            click("Go back")
+            pg.locator(".dl").nth(11).click()
+            expect(pg.locator(".note textarea")).to_have_value("a thought about line twelve")
+            click("Cancel")
         click("Submit review")
         finish()
         expect(pg.get_by_role("heading", name="Your own review")).to_be_visible()
@@ -282,6 +291,26 @@ with sync_playwright() as pw:
         shot("offline-debrief")
         click("Show model answer")
         expect(pg.get_by_role("heading", name="Your code")).to_be_visible()
+        for name, start in (
+            ("System design", "Start 45-minute"),
+            ("AI-assisted coding", "Start 60-minute"),
+            ("Timed online test", "Start 75-minute"),
+        ):
+            pg.reload()
+            pg.get_by_role("radio", name=name, exact=False).click()
+            begin(start)
+            if name == "System design":
+                click("Ask for a hint")
+                pg.get_by_text("Answers to your questions").click()
+                pg.locator(".fact summary").first.click()
+                expect(pg.locator(".fact p").first).to_be_visible()
+            elif name == "AI-assisted coding":
+                assert not pg.get_by_role("tab", name="Assistant").count()
+            shot(f"offline-{name[:6].strip()}")
+            finish("Finish test" if name == "Timed online test" else "End interview")
+            expect(pg.get_by_role("button", name="Save my review")).to_be_visible()
+            assert not pg.get_by_label("Your answer").is_visible()
+            shot(f"offline-{name[:6].strip()}-debrief")
         app.use(agents.Custom(command))  # an agent is available again
         pg.reload()
         click("Save and close") if pg.get_by_role("button", name="Save and close").count() else None

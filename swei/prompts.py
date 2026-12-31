@@ -48,6 +48,10 @@ def clock(seconds: float) -> str:
 
 def literal(x: Any, lang: str) -> str:
     """A value as the candidate's language writes it."""
+    if lang == "cpp" and x is None:
+        return "std::nullopt"
+    if lang == "cpp" and isinstance(x, list):
+        return f"[{', '.join(literal(i, lang) for i in x)}]"
     if lang == "python":
         x = json.loads(json.dumps(x))  # tuples and lists look the same to the tests
         if isinstance(x, str):
@@ -72,7 +76,7 @@ def fits(x: Any) -> bool:
     return not isinstance(x, int) or -(2**63) <= x < 2**63
 
 
-def show_case(entry: dict[str, str], case: dict[str, Any], lang: str = "java", nullable: Collection[str] = ()) -> str:
+def show_case(entry: dict[str, str], case: dict[str, Any], lang: str = "java", answering: Collection[str] = ()) -> str:
     """One example as readable text."""
 
     def j(x: Any) -> str:
@@ -82,7 +86,7 @@ def show_case(entry: dict[str, str], case: dict[str, Any], lang: str = "java", n
         return f"{called(entry, lang)}({', '.join(j(a) for a in case['args'])})  →  {j(case['expected'])}"
     out = [f"{'new ' if lang == 'java' else ''}{called(entry, lang)}({', '.join(j(a) for a in case['init'])})"]
     for (name, args), want in zip(case["calls"], case["expected"]):
-        out.append(f"{name}({', '.join(j(a) for a in args)})" + ("" if want is None and name not in nullable else f"  →  {j(want)}"))
+        out.append(f"{name}({', '.join(j(a) for a in args)})" + ("" if want is None and name not in answering else f"  →  {j(want)}"))
     return "\n".join(out)
 
 
@@ -107,7 +111,8 @@ def read_case(entry: dict[str, str], text: str, lang: str = "java") -> dict[str,
         if not m:
             raise ValueError(f"Write one call per line, like the examples. This line is not a call: {line[:80]}")
         try:
-            args = json.loads(f"[{m.group(3)}]")
+            inside = re.sub(r'"(?:[^"\\]|\\.)*"|\b(?:std::)?nullopt\b', lambda x: x[0] if x[0][0] == '"' else "null", m.group(3))
+            args = json.loads(f"[{inside}]")
         except (ValueError, RecursionError):
             try:  # as Python writes them
                 args = json.loads(json.dumps(ast.literal_eval(f"[{m.group(3)}]")))
@@ -138,7 +143,7 @@ def wording(p: Problem, stage: int, lang: str) -> str:
     out = []
     for i, s in enumerate(p.stages[: stage + 1]):
         out.append(f"Stage {i + 1}: {s['title']}\n{p.local(s['prompt'], lang)}\nSignatures: {s.get('signatures', {}).get(lang, '')}")
-        out += ["Example:\n" + show_case(p.data["entry"], c, lang, p.nullable) for c in s["examples"]]
+        out += ["Example:\n" + show_case(p.data["entry"], c, lang, p.answering) for c in s["examples"]]
     return "\n\n".join(out)
 
 
@@ -162,6 +167,8 @@ def transcript(d: dict[str, Any]) -> str:
     who = {"you": "Candidate", "interviewer": "Interviewer", "system": "Event"}
     return "\n".join(f"[{clock(m['at'])}] {who[m['who']]}: {m['text']}" for m in d["chat"]) or "(nothing yet)"
 
+
+ABOUT_ASSISTANT = re.compile(r"assistant|propos(al|ed)|accepted change")
 
 ASSIST_NOTE = """In this round the candidate steers an AI assistant through a small repo. The assistant sees only the files they share and only proposes changes. You are not the assistant, and you do not judge it. Press the candidate on whether they understand the code, ask for something precise, and check what comes back against the README's rules. Copying a request or a proposal back to you is not an explanation."""
 

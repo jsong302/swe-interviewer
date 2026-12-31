@@ -85,17 +85,18 @@ class Problem:
         text = re.sub(r"\bnull \(`None` in Python\)", null, text)
         text = re.sub(r"(`\w+`(?: and `\w+`)*) \((`\w+`(?: and `\w+`)*) in Python\)", r"\2" if lang == "python" else r"\1", text)
         text = re.sub(r"(`[a-z]+(?:_[a-z]+)+`) / (`[a-z]+[A-Z]\w*`)", r"\1" if lang == "python" else r"\2", text)
-        if lang != "python" or self.round == "design":
+        if lang == "java" or self.round == "design":
             return text
-        names = {"true": "True", "false": "False", "null": "None", **self._renamed}
-        return re.sub(r"`[^`\n]+`", lambda m: re.sub(r"\b[a-z]\w*", lambda w: names.get(w[0], w[0]), m[0]), text)
+        names = {"true": "True", "false": "False", "null": "None", **self._renamed} if lang == "python" else {"null": "std::nullopt"}
+        own = lambda m: re.sub(r"\b[a-z]\w*", lambda w: names.get(w[0], w[0]), m[0]) if m[0][0] == "`" else null  # noqa: E731
+        return re.sub(r"`[^`\n]+`|\bnull\b", own, text)
 
     @cached_property
-    def nullable(self) -> set[str]:
-        """The methods for which nothing is an answer. For the others an example shows no result."""
-        given = {m for s in self.stages for m in re.findall(r"(\w+)\([^)]*\) -> [^;]*\| None", s.get("signatures", {}).get("python", ""))}
+    def answering(self) -> set[str]:
+        """The methods that return something. For the others an example shows no result."""
+        given = {m for s in self.stages for m in re.findall(r"(\w+)\([^)]*\) -> (?!None)", s.get("signatures", {}).get("python", ""))}
         code = self.files("repo", "python").get(self.entry_file("python"), "") if self.round == "assist" else ""
-        return given | set(re.findall(r"def (\w+)\([^)]*\) -> [^:\n]*\| None:", code))
+        return given | set(re.findall(r"def (\w+)\([^)]*\) -> (?!None)", code))
 
     @cached_property
     def _renamed(self) -> dict[str, str]:

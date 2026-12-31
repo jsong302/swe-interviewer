@@ -16,7 +16,7 @@
   "cpp": 500
  },
  "starter": {
-  "python": "class PriceHistory:\n    def __init__(self):\n        pass\n\n    def onTrade(self, trade_id, second, price):\n        pass\n\n    def worstFall(self, start, end):\n        pass\n",
+  "python": "class PriceHistory:\n    def __init__(self):\n        pass\n\n    def onTrade(self, id, second, price):\n        pass\n\n    def worstFall(self, start, end):\n        pass\n",
   "java": "import java.util.*;\n\nclass PriceHistory {\n    PriceHistory() {\n    }\n\n    void onTrade(long id, int second, long price) {\n    }\n\n    long worstFall(int start, int end) {\n        return 0;\n    }\n}\n",
   "cpp": "class PriceHistory {\npublic:\n    PriceHistory() {}\n\n    void onTrade(long long id, int second, long long price) {\n    }\n\n    long long worstFall(int start, int end) {\n        return 0;\n    }\n};\n"
  },
@@ -25,7 +25,7 @@
    "title": "The worst moment",
    "prompt": "A researcher wants to know how badly a buyer could have been hurt during part of a trading day. Write a class `PriceHistory` for one stock.\n\n`onTrade(id, second, price)` records one trade from the exchange. `id` is a whole number, and no two trades share one. Ids are in no particular order. `second` is the second of the day in which the trade happened, from 0 to 86399. `price` is a positive whole number of cents. Trades arrive in the order they happened, so `second` never goes down, but many trades can share a second.\n\n`worstFall(start, end)` looks at the trades from second `start` to second `end`, including both. It returns the largest fall, in cents, from the price of one trade to the price of a later trade, where both are in the range. Later means that it arrived later, even within the same second. The two trades need not be next to each other.\n\nReturn 0 if the price never falls in the range, or if the range holds fewer than two trades. `start` is never greater than `end`. The range may reach past the last trade so far. Later calls may then add trades inside a range you have already been asked about.\n\nExpect a few hundred trades and a few dozen questions.",
    "signatures": {
-    "python": "onTrade(trade_id, second, price) -> None; worstFall(start, end) -> int",
+    "python": "onTrade(id, second, price) -> None; worstFall(start, end) -> int",
     "java": "void onTrade(long id, int second, long price); long worstFall(int start, int end)",
     "cpp": "void onTrade(long long id, int second, long long price); long long worstFall(int start, int end)"
    },
@@ -548,7 +548,7 @@
    "title": "The exchange was wrong",
    "prompt": "Sometimes the exchange corrects a trade it sent earlier. It may be from any part of the day. Add two methods.\n\n`correct(id, price)` replaces the price of that trade. The trade keeps its second and its place in the arrival order. `cancel(id)` removes the trade, as if it had never happened.\n\nBoth return true if they changed a trade. Both return false, and change nothing, if no trade with that id has arrived or if it has been cancelled. A cancelled trade never comes back. A trade may be corrected more than once.\n\n`worstFall` always uses the prices as they are known at the time of the call. Trades, corrections and questions are all mixed. Expect up to 60,000 trades, 10,000 corrections and cancels, and 10,000 questions. Trading is uneven: a single second at the open can hold 30,000 trades, and many corrections are for trades in that second.",
    "signatures": {
-    "python": "correct(trade_id, price) -> bool; cancel(trade_id) -> bool",
+    "python": "correct(id, price) -> bool; cancel(id) -> bool",
     "java": "boolean correct(long id, long price); boolean cancel(long id)",
     "cpp": "bool correct(long long id, long long price); bool cancel(long long id)"
    },

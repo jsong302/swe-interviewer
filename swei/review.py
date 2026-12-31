@@ -211,7 +211,7 @@ NOTHING: dict[str, Any] = {
 
 
 def build(d: dict[str, Any], problems: list[Problem], agent: Agent | None, due: list[dict[str, Any]]) -> dict[str, Any]:
-    judged = agent is not None or d["round"] == "test"
+    judged = agent is not None
     if (
         judged
         and d["round"] in ("live", "design", "review")
@@ -222,7 +222,10 @@ def build(d: dict[str, Any], problems: list[Problem], agent: Agent | None, due: 
     ):
         raw: dict[str, Any] = {"summary": "You ended before saying or running anything, so there is nothing to review."}
     elif agent is None:
-        raw = {"summary": "No AI has judged this session, so only the test results are certain."}
+        raw = {
+            "summary": "No AI has judged this session. "
+            + ("Compare your notes with the model design." if d["round"] == "design" else "Only the test results are certain.")
+        }
     else:
         raw = ask_json(agent, prompts.REVIEWER, prompts.review_request(d, problems, result_lines(d), due), effort="medium", timeout=300)
     rep = clean(d, raw, problems)
@@ -232,6 +235,8 @@ def build(d: dict[str, Any], problems: list[Problem], agent: Agent | None, due: 
     if d["round"] == "assist":
         rep["work"] = how_they_worked(d)
     rep["judged"] = judged  # without it, everything the agent would have found counts as missing
-    v = verdict(d, rep) if judged else None
+    if d["round"] == "assist" and not judged and not d["asks"]:  # there was no assistant to lead or to check
+        rep["checklist"] = [c for c in rep["checklist"] if not prompts.ABOUT_ASSISTANT.search(c["point"])]
+    v = verdict(d, rep) if judged or d["round"] == "test" else None  # in the timed test the hidden tests decide alone
     rep["verdict"] = None if v is None else VERDICTS[v]
     return rep

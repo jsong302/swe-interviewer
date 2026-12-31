@@ -7,8 +7,8 @@ from conftest import until
 
 from swei import prompts, review, session, store
 from swei.agents import AgentError
-from swei.problems import Problem
-from swei.session import Refused, Session
+from swei.problems import SHIPPED, Problem, load_all
+from swei.session import Refused, Session, _mark
 
 FIX = Path(__file__).parent / "fixtures" / "stale-quotes"
 REF = (FIX / "ref.py").read_text(encoding="utf-8")
@@ -292,7 +292,7 @@ def test_without_an_agent_only_the_timed_test_gets_a_verdict(clock, round_):
     s.act({"type": "end"})
     until(lambda: s.d["state"] == "done")
     rep = s.d["report"]
-    assert rep["judged"] == (round_ == "test") and (rep["verdict"] in review.VERDICTS if round_ == "test" else rep["verdict"] is None)
+    assert not rep["judged"] and (rep["verdict"] in review.VERDICTS if round_ == "test" else rep["verdict"] is None)
 
 
 def test_own_review_brings_open_points_back_and_the_agent_can_follow(clock, agent):
@@ -495,3 +495,59 @@ def test_a_save_waiting_for_the_lock_does_not_beat_a_new_tab(s):
         s.act({"type": "code", "tab": "two", "problem": "stale-quotes", "text": "new"})
     t.join(5)
     assert out and s.d["code"]["stale-quotes"] == "new"
+
+
+def alone(round_, lang="python"):
+    p = next(p for p in load_all(SHIPPED).values() if p.round == round_)
+    return Session.start(round_, lang, [p], None)
+
+
+def test_a_timed_test_without_an_agent_has_a_verdict_and_no_made_up_marks():
+    s = alone("test")
+    s.d["code"][s.problem.id] = s.problem.source("ref", "python")
+    s.act({"type": "end"})
+    until(lambda: s.d["state"] == "done", 60)
+    rep = s.view()["report"]
+    assert rep["verdict"] == "Yes" and rep["judged"] is False and not s.d["tutor"]
+    assert "Only the test results" in rep["summary"]
+
+
+def test_a_point_ticked_in_a_later_session_is_no_longer_due():
+    for ticked in (False, True):
+        s = alone("design")
+        s.act({"type": "end"})
+        until(lambda s=s: s.d["state"] == "done")
+        n = len(s.d["report"]["checklist"])
+        s.act({"type": "self_review", "marks": [True] * n, "draft": True})
+        assert s.view()["self"] == [True] * n and len(store.due()) == (n if ticked else 0)
+        s.act({"type": "self_review", "marks": [ticked] * n})
+        assert len(store.due()) == (0 if ticked else n)
+
+
+def test_without_an_agent_nothing_talks_about_one():
+    s = alone("design")
+    assert s.view()["problems"][0]["facts"][0]["answer"]
+    for p in (p for p in load_all(SHIPPED).values() if p.round == "assist"):
+        s = Session.start("assist", "python", [p], None)
+        for _ in range(8):
+            s._fallback("message")
+        assert "assistant" not in "".join(said(s)) and said(s)[0][0].isupper()
+        rep = review.build(s.d, [p], None, [])
+        assert len(rep["checklist"]) >= 3 and "assistant" not in json.dumps(rep["checklist"])
+
+
+def test_facts_are_only_shown_when_nobody_can_answer(agent):
+    p = next(p for p in load_all(SHIPPED).values() if p.round == "design")
+    assert "facts" not in Session.start("design", "python", [p], agent).view()["problems"][0]
+
+
+def test_the_code_that_counted_is_the_code_shown(s):
+    s.d["round"] = "test"
+    s.act({"type": "code", "problem": "stale-quotes", "text": REF})
+    s._snapshot("submit")
+    s.d["submits"] = [
+        {"problem": "stale-quotes", "stage": 0, "ok": True, "passed": 9, "total": 9, "slow": False, "fatal": None, "code": _mark(REF)}
+    ]
+    s.act({"type": "code", "problem": "stale-quotes", "text": "junk"})
+    s.d["finals"], s.d["state"] = s._finals(), "done"
+    assert s.answers()[0]["mine"] == REF

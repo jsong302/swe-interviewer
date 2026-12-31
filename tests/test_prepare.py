@@ -153,9 +153,9 @@ def test_python_values_are_shown_and_read_as_python():
 
 def test_an_example_shows_nothing_only_where_nothing_is_an_answer():
     p = load_all(SHIPPED)["open-order-exposure"]
-    assert p.nullable == {"symbolOf"}
-    case = {"init": [2], "calls": [["symbolOf", ["A"]], ["cancel", ["A"]]], "expected": [None, None]}
-    assert prompts.show_case(p.data["entry"], case, "python", p.nullable).splitlines()[1:] == ['symbolOf("A")  →  None', 'cancel("A")']
+    assert "symbolOf" in p.answering
+    case = {"init": [2], "calls": [["symbolOf", ["A"]], ["unknown", ["A"]]], "expected": [None, None]}
+    assert prompts.show_case(p.data["entry"], case, "python", p.answering).splitlines()[1:] == ['symbolOf("A")  →  None', 'unknown("A")']
 
 
 def test_numbers_that_do_not_fit_are_explained():
@@ -192,4 +192,4 @@ def test_the_interviewer_of_an_assisted_round_knows_all_three_tasks():
 
 
 def test_methods_of_a_repo_that_may_answer_nothing_are_known():
-    assert {"find", "value"} <= load_all(SHIPPED)["reference-data-by-time"].nullable
+    assert {"find", "value"} <= load_all(SHIPPED)["reference-data-by-time"].answering

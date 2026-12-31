@@ -98,7 +98,7 @@ function confirmBox(text, yes) {
 }
 // `code`, **bold**, paragraphs, lists, headings and fenced code. Built as nodes, so text stays text.
 function inline(s) {
-  return s.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map(x => x.length > 2 && x[0] === "`" ? h("code", {}, x.slice(1, -1)) : x.startsWith("**") && x.length > 4 ? h("b", {}, inline(x.slice(2, -2))) : x);
+  return s.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s](?:[^*\n]*[^*\s])?\*)/).map(x => /^\*[^*]+\*$/.test(x) ? h("em", {}, x.slice(1, -1)) : x.length > 2 && x[0] === "`" ? h("code", {}, x.slice(1, -1)) : x.startsWith("**") && x.length > 4 ? h("b", {}, inline(x.slice(2, -2))) : x);
 }
 function rich(text) {
   return text.split(/(```[\s\S]*?```)/).flatMap(part => {
@@ -127,8 +127,8 @@ function seg(label, options, value, onpick) {
     h("button", {type: "button", role: "radio", "aria-checked": String(k === value), disabled: !!off, onclick: () => onpick(k)}, text)));
 }
 const ago = t => { const d = Math.floor((Date.now() / 1000 - t) / 86400); return d < 1 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
-const WORDS = {true: "True", false: "False", null: "None"};
-const lit = x => { const s = JSON.stringify(x ?? null); return v.language === "python" ? s.replace(/"(?:[^"\\]|\\.)*"|true|false|null/g, m => WORDS[m] ?? m) : s; };
+const WORDS = {python: {true: "True", false: "False", null: "None"}, cpp: {null: "std::nullopt"}};
+const lit = x => { const s = JSON.stringify(x ?? null); return s.replace(/"(?:[^"\\]|\\.)*"|true|false|null/g, m => WORDS[v.language]?.[m] ?? m); };
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const show = (...kids) => redraw(app, () => app.replaceChildren(...kids.flat().filter(Boolean)));
 
@@ -183,15 +183,16 @@ function drawHome() {
         (!home.java || !home.cpp) && h("p", {class: "mut", style: "margin-top:12px"}, [!home.java && "Java is off because no JDK 17 or newer was found.", !home.cpp && "C++ is off because no C++20 compiler was found.", !home.java && !home.cpp && "New questions, found or pasted, need one of the two as well, because each is tested in two languages."].filter(Boolean).join(" ")),
         set.how === "topic" && h("p", {style: "margin-top:16px"}, h("label", {}, "Topic ", h("select", {onchange: e => set.topic = e.target.value}, topics.map(t => h("option", {selected: t === set.topic}, t))))),
         set.how === "generate" && h("p", {style: "margin-top:16px;max-width:420px"}, h("label", {}, "Topic (or leave blank)", h("input", {value: genTopic, maxLength: 200, oninput: e => genTopic = e.target.value}))),
-        h("p", {class: "mut", style: "margin-top:26px;max-width:70ch"}, set.round === "test" ? "You can run the examples. Hidden test results appear after the test." : set.round === "assist" ? "The assistant sees only the files you share, and you accept or reject each change it proposes. The interviewer watches how you check them." : set.round === "design" ? "The clock pauses while the interviewer replies. Every hint you ask for is recorded." : "You can run your code, but there is no autocomplete. Hints come only when you ask, and each one is recorded."),
+        h("p", {class: "mut", style: "margin-top:26px;max-width:70ch"}, set.round === "test" ? "You can run the examples. Hidden test results appear after the test." : set.round === "assist" && !home.agent ? "Without an assistant you change the files yourself. The tasks, the tests and the hints are the same." : set.round === "assist" ? "The assistant sees only the files you share, and you accept or reject each change it proposes. The interviewer watches how you check them." : set.round === "design" ? "The clock pauses while the interviewer replies. Every hint you ask for is recorded." : "You can run your code, but there is no autocomplete. Hints come only when you ask, and each one is recorded."),
         set.how !== "generate" && left === 0 && h("p", {class: "mut"}, "You have seen every problem in this round. The one you saw longest ago comes first."),
         h("div", {style: "margin-top:8px"}, btn(set.how === "generate" ? "Write a new problem" : `Start ${minutes}-minute ${set.round === "test" ? "test" : "interview"}`, tryTo(go[set.how]), "go big"))),
       h("div", {class: "pad", style: "padding-inline:28px"},
-        home.due.length > 0 && [h("h2", {}, "Due for another look"), home.due.map(m => h("div", {class: "item"}, h("b", {}, m.topic), h("span", {class: "mut"}, `Missed ${ago(m.at)} in ${m.roundName.toLowerCase()}`))), h("div", {style: "height:24px"})],
+        home.due.length > 0 && [h("h2", {}, "Due for another look"), dueList(home.due.slice(0, 6)), home.due.length > 6 && h("details", {}, h("summary", {}, `${home.due.length - 6} more`), dueList(home.due.slice(6))), h("div", {style: "height:24px"})],
         mine.length > 0 && [h("h2", {}, "Your questions"), mine.map(p => h("div", {class: "item x"}, h("div", {}, h("b", {}, p.title), h("span", {class: "mut"}, [p.origin[0].toUpperCase() + p.origin.slice(1), p.round !== "design" && p.languages.map(x => NAMES[x]).join(" or "), p.label, p.seen && "Seen"].filter(Boolean).join(". "))), btn("Start", tryTo(() => begin({problems: [p.id]}))))), h("div", {style: "height:24px"})],
         h("h2", {}, "Recent sessions"),
         home.recent.length ? home.recent.map(s => h("div", {class: "item x"}, h("div", {}, h("b", {}, [s.round, NAMES[s.language]].filter(Boolean).join(", ")), h("span", {class: "mut"}, `${s.result}, ${ago(s.at)}`)), btn(s.result === "Unfinished" ? "Resume" : "Open", tryTo(() => openSession(s.id)), "link"))) : h("p", {class: "mut"}, "Nothing yet. Your first session will appear here."))));
 }
+const dueList = due => due.map(m => h("div", {class: "item"}, h("b", {}, inline(m.topic)), h("span", {class: "mut"}, `Missed ${ago(m.at)} in ${m.roundName.toLowerCase()}`)));
 let genTopic = "";
 
 // Preparing questions -----------------------------------------------------------------------
@@ -358,7 +359,8 @@ function tickClock() {
   ui.clock.className = "clock" + (!v.ticking ? " off" : left < 300 ? " low" : "");
   if (ui.paused) ui.paused.textContent = !v.ticking && !v.over && v.state === "live" ? "Paused" : "";
 }
-const unsent = () => v.part === 2 && ui.open && ui.draftText?.trim() ? `Your comment on line ${ui.open} has not been added yet. ` : "";
+const unsent = () => { const n = v.part === 2 && Object.keys(ui.drafts || {}).find(k => ui.drafts[k].trim()); return n ? `Your comment on line ${n} has not been added yet. ` : ""; };
+const keepDrafts = () => sessionStorage.setItem(`swei-comment-${v.id}`, JSON.stringify([ui.open, ui.drafts]));
 const end = tryTo(async () => {
   await ui.adding;
   if (!v.over && !await confirmBox(`${unsent()}${v.round === "test" ? "Finish the test now? You cannot come back to it." : "End the interview now? Your debrief comes next."}`, v.round === "test" ? "Finish test" : "End interview")) return;
@@ -469,6 +471,7 @@ function sidePanel(hint) {
   };
   ui.sides = h("div", {class: "seg", role: "tablist", "aria-label": "Who you are talking to", style: "margin-bottom:14px"});
   ui.pick("interviewer");
+  if (v.alone && !v.asks.length) ui.sides.hidden = true;
   return h("div", {class: "talk"}, ui.sides, inter, helper);
 }
 const ask = tryTo(async () => {
@@ -520,7 +523,7 @@ function layout() {
     body = h("main", {class: "test"}, h("div", {}, h("div", {class: "seg", role: "tablist", style: "margin-bottom:20px"}, v.problems.map((q, i) => h("button", {type: "button", role: "tab", "aria-selected": String(i === v.current), onclick: tryTo(async () => { await flush(); await act("problem", {index: i}); })}, `Problem ${i + 1}${q.submitted ? ", submitted" : ""}`))), h("h2", {}, p.title), tag, stageText(p.stages[0], 0, false).slice(1)), editorPanel(p));
   } else if (v.round === "design") {
     ui.notes = {};
-    body = h("main", {class: "design"}, h("div", {}, h("h2", {}, p.title), tag, rich(p.prompt), h("div", {class: "notes"}, Object.entries(v.notes).map(([k, text]) => {
+    body = h("main", {class: "design"}, h("div", {}, h("h2", {}, p.title), tag, rich(p.prompt), p.facts && h("details", {style: "margin-bottom:16px"}, h("summary", {}, h("b", {}, "Answers to your questions")), h("p", {class: "mut", style: "margin-top:8px"}, "No AI is here to answer, so write down what you would ask first. Then open the questions you had."), p.facts.map(f => h("details", {class: "fact"}, h("summary", {}, f.ask), h("p", {}, inline(f.answer))))), h("div", {class: "notes"}, Object.entries(v.notes).map(([k, text]) => {
       const t = ui.notes[k] = h("textarea", {oninput: e => { typing(); const value = e.target.value; later("notes:" + k, value, () => act("notes", {section: k, text: value})); }}); t.value = text; cap(t, 20000);
       return h("label", {}, k, t);
     }))), h("div", {class: "talk"}, h("h2", {}, "Interviewer"), talkPanel(), ui.acts = h("div", {class: "below"}, hint())));
@@ -534,15 +537,15 @@ function layout() {
   } else if (v.part === 2) {
     editor?.destroy(); editor = null;
     ui.diff = h("div", {class: "diff"});
-    if (ui.open === undefined) { const [n, ...t] = (sessionStorage.getItem(`swei-comment-${v.id}`) || "").split("\n"); ui.open = +n || null; ui.draftText = t.join("\n"); }
+    if (!ui.drafts) [ui.open, ui.drafts] = JSON.parse(sessionStorage.getItem(`swei-comment-${v.id}`) || "[null, {}]");
     ui.sendReview = btn("Submit review", tryTo(async () => { await ui.adding; if (unsent() && !await confirmBox(`${unsent()}Submit the review without it?`, "Submit without it")) return; if (!v.comments.length && !ui.commented && !await confirmBox("Submit without any comments?", "Submit")) return; await act("send_review"); }), "go");
-    body = h("main", {class: "two"}, h("div", {class: "ed"}, h("div", {style: "padding:16px 22px 6px;flex:none;max-height:32%;overflow:auto;background:#fff;border-bottom:1px solid #dcdde1"}, h("h2", {}, p.review.title), tag, rich(p.review.context)), h("div", {class: "tab"}, h("span", {}, p.review.file), h("span", {class: "mut"}, "A colleague wants to merge this today")), ui.diff, h("div", {class: "act"}, h("span", {style: "color:#5d6068"}, "Click a line to comment. Put the most serious problem first."), h("span", {style: "margin-left:auto"}, ui.sendReview))),
+    body = h("main", {class: "two"}, h("div", {class: "ed"}, h("div", {style: "padding:16px 22px 6px;flex:none;max-height:32%;overflow:auto;background:#fff;border-bottom:1px solid #dcdde1"}, h("h2", {}, p.review.title), tag, rich(p.review.context)), h("div", {class: "tab"}, h("span", {}, p.review.file), h("span", {class: "mut"}, "A colleague wants to merge this today")), ui.diff, h("div", {class: "act"}, ui.howTo = h("span", {style: "color:#5d6068"}), h("span", {style: "margin-left:auto"}, ui.sendReview))),
       h("div", {class: "talk"}, h("h2", {}, "Interviewer"), talkPanel()));
   } else {
     const many = v.round === "live";
     const cur = p.stages[v.stage];
     body = h("main", {class: "live"}, h("div", {}, h("h2", {}, p.title), tag, stageText(cur, v.stage, many), p.stages.slice(0, v.stage).reverse().map((s, i) => h("details", {style: "margin-top:18px"}, h("summary", {class: "mut"}, `Stage ${v.stage - i}, ${v.skipped.includes(v.stage - i - 1) ? "moved on" : "finished"}`), stageText(s, v.stage - i - 1, many)))),
-      editorPanel(p), h("div", {class: "talk"}, h("h2", {}, "Interviewer"), talkPanel(), ui.acts = h("div", {class: "below"}, hint(), !v.finished && btn("I'm stuck, move on", skip))));
+      editorPanel(p), h("div", {class: "talk"}, h("h2", {}, "Interviewer"), talkPanel(), ui.acts = h("div", {class: "below"}, hint(), ui.skip = btn("I'm stuck, move on", skip))));
   }
   show(head, body);
   ui.chatSeen = 0;
@@ -557,8 +560,9 @@ function update() {
   if (v.round !== "test") {
     drawChat(v.chat, v.replying, v.round === "design" ? "Interviewer is replying. Clock paused." : "Interviewer is replying.");
     ui.box.disabled = v.over;
-    ui.warn.replaceChildren(v.trouble ? h("p", {class: "warn"}, `${v.trouble.replace(/[.\s]*$/, "")}. Prepared questions are used until it answers again.`) : "");
+    ui.warn.replaceChildren(v.trouble ? h("p", {class: "warn"}, `${v.trouble.replace(/[.\s]*$/, "")}. Prepared questions are used until it answers again.`) : v.alone ? h("p", {class: "warn"}, "No AI is here to answer you. The interviewer's questions were written in advance, so explain as if somebody listened.") : "");
     ui.acts?.querySelectorAll("button").forEach(b => b.disabled = !idle);
+    if (ui.skip) ui.skip.hidden = v.finished;
   }
   if (v.over && ui.notes) Object.values(ui.notes).forEach(t => t.readOnly = true);
   if (editor) {
@@ -580,24 +584,24 @@ function update() {
 }
 function drawDiff(lines) {
   const locked = v.reviewSent || v.over;
-  ui.sendReview.disabled = locked;
+  ui.sendReview.disabled = locked; ui.howTo.textContent = v.reviewSent ? "Your review is submitted. The interviewer may still ask about it." : "Click a line to comment. Put the most serious problem first.";
   const top = ui.diff.scrollTop, cls = {"+": "add", "-": "del"};
   const toLine = n => ui.diff.querySelectorAll("button.dl")[n - 1]?.focus();
   const at = [...ui.diff.querySelectorAll("button.dl")].indexOf(document.activeElement);
-  const close = n => { ui.open = null; ui.draftText = ""; forget(`comment-${v.id}`); drawDiff(lines); toLine(n); };
+  const close = n => { ui.open = null; delete ui.drafts[n]; keepDrafts(); drawDiff(lines); toLine(n); };
   const form = n => {
-    const t = h("textarea", {"aria-label": `Comment on line ${n}`, oninput: e => { ui.draftText = e.target.value; sessionStorage.setItem(`swei-comment-${v.id}`, `${n}\n${ui.draftText}`); typing(); }, maxLength: 4000, placeholder: "What is wrong, and what does it cost?"});
-    t.value = ui.draftText || "";
+    const t = h("textarea", {"aria-label": `Comment on line ${n}`, oninput: e => { ui.drafts[n] = e.target.value; keepDrafts(); typing(); }, maxLength: 4000, placeholder: "What is wrong, and what does it cost?"});
+    t.value = ui.drafts[n] || "";
     const add = sev => () => {
       const text = t.value; close(n);
-      return ui.adding = act("comment", {line: n, text, severity: sev}).then(() => { ui.commented = true; }, e => { ui.open = n; ui.draftText = text; drawDiff(lines); toast(e); });
+      return ui.adding = act("comment", {line: n, text, severity: sev}).then(() => { ui.commented = true; }, e => { ui.open = n; ui.drafts[n] = text; keepDrafts(); drawDiff(lines); toast(e); });
     };
     return h("div", {class: "note"}, t, h("div", {class: "below"}, btn("Must fix", add("must"), "go"), btn("Should fix", add("should")), btn("Cancel", () => close(n), "link")));
   };
   const focused = ui.diff.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA" ? document.activeElement.selectionStart : null;
   ui.diff.replaceChildren(...lines.flatMap(([m, text], i) => {
     const n = i + 1;
-    return [h("button", {type: "button", class: `dl code ${cls[m] || ""}`, disabled: locked, "aria-label": `Line ${n}, ${m === "+" ? "added" : m === "-" ? "removed" : "unchanged"}: ${text}`, onclick: () => { ui.open = n; drawDiff(lines); ui.diff.querySelector("textarea")?.focus(); }}, h("u", {}, String(n)), h("span", {}, `${m} ${text}`)),
+    return [h("button", {type: "button", class: `dl code ${cls[m] || ""}`, disabled: locked, "aria-label": `Line ${n}, ${m === "+" ? "added" : m === "-" ? "removed" : "unchanged"}: ${text}`, onclick: () => { ui.open = n; keepDrafts(); drawDiff(lines); const t = ui.diff.querySelector("textarea"); t?.parentElement.scrollIntoView({block: "nearest"}); t?.focus({preventScroll: true}); }}, h("u", {}, String(n)), h("span", {}, `${m} ${text}`)),
       ...v.comments.filter(c => c.line === n).map(c => h("div", {class: "note"}, h("b", {}, c.severity === "must" ? "Must fix. " : "Should fix. "), c.text, !locked && [" ", btn("Remove", tryTo(async () => { await act("uncomment", {id: c.id}); toLine(n); }), "link")])),
       ...(ui.open === n && !locked ? [form(n)] : [])];
   }));
@@ -628,12 +632,12 @@ function drawReport() {
   const r = v.report, SEEN = {yes: ["ok", "Yes"], partly: ["", "Partly"], no: ["bad", "No"], unreached: ["mut", "Not reached"]};
   const list = (title, items) => h("details", {style: "margin-top:20px"}, h("summary", {}, h("b", {}, title)), items.map(c => h("div", {class: "sc", style: "grid-template-columns:60px 1fr"}, h("span", {class: SEEN[c.seen][0]}, SEEN[c.seen][1]), h("div", {}, c.point ? inline(c.point) : [h("b", {}, inline(c.title)), ` (line${c.lines.length > 1 ? "s" : ""} ${c.lines.join(", ")}). `, inline(c.why), commented(c)], quote(c)))));
   ui.left.replaceChildren(...[
-    h("div", {style: "display:flex;align-items:baseline;gap:18px;margin-bottom:8px;flex-wrap:wrap"}, h("h1", {}, r.verdict || (r.judged === false ? "Your own review" : "No verdict")), h("span", {class: "mut"}, r.verdict ? "Our own judgement. Firms do not publish their scoring." : r.judged === false ? "No AI has judged this session." : v.tested ? "There was too little to judge." : "This question was not tested, so its model answer is unverified too.")),
+    h("div", {style: "display:flex;align-items:baseline;gap:18px;margin-bottom:8px;flex-wrap:wrap"}, h("h1", {}, r.verdict || (r.judged === false ? "Your own review" : "No verdict")), h("span", {class: "mut"}, r.verdict ? "Our own judgement. Firms do not publish their scoring." : r.judged === false ? "" : v.tested ? "There was too little to judge." : "This question was not tested, so its model answer is unverified too.")),
     h("p", {style: "max-width:74ch"}, inline(r.summary)),
     v.finals.map(f => h("div", {class: "sc"}, h("b", {}, f.label), h("div", {}, h("span", {class: f.ok ? "ok" : f.untested || f.trouble ? "mut" : "bad"}, f.untested ? "Not tested" : f.trouble ? "Could not be tested" : f.ok ? "Passed" : f.reached === false ? "Not reached" : "Not passed"), f.total > 0 && ` ${f.passed} of ${f.total} hidden tests${f.slow ? ", too slow on the large input" : ""}.${f.earlier ? " This is an earlier submission, which counts because it is your best." : ""}`, f.trouble && ` ${f.trouble}`, f.fatal && h("pre", {class: "q"}, f.fatal), f.fail && h("pre", {class: "q"}, `${f.fail}\n\nYour answer: ${f.error || lit(f.got)}`)))),
     r.work && h("div", {class: "sc"}, h("b", {}, "The assistant"), h("div", {}, r.work)),
     r.judged === false && selfReview(r),
-    r.judged !== false && r.ratings.map(x => h("div", {class: "sc"}, h("b", {}, x.area, h("span", {class: "rate"}, RATE[x.rating] || "Not judged")), h("div", {}, inline(x.finding), quote(x)))),
+    r.ratings.filter(x => r.judged !== false || x.rating).map(x => h("div", {class: "sc"}, h("b", {}, x.area, h("span", {class: "rate"}, RATE[x.rating] || "Not judged")), h("div", {}, inline(x.finding), quote(x)))),
     r.misses.length > 0 && [h("h2", {style: "margin-top:24px"}, "Practise next"), r.misses.map(m => h("div", {class: "item"}, h("b", {}, m.topic), inline(m.what)))],
     r.judged !== false && r.issues && list("Problems planted in the change", r.issues),
     r.judged !== false && r.checklist.length > 0 && list("What a strong candidate does", r.checklist),
@@ -648,7 +652,7 @@ function selfReview(r) {
   const boxes = all.map((_, i) => h("input", {type: "checkbox", checked: !!v.self?.[i]}));
   const row = i => h("label", {class: "tick"}, boxes[i], all[i]);
   const said = h("span", {class: "mut", role: "status"}, v.self ? "Saved" : "");
-  boxes.forEach(b => b.onchange = () => said.textContent = "Not saved yet");
+  boxes.forEach(b => b.onchange = () => { said.textContent = "Your ticks are kept. Save when you are finished."; send("self_review", {marks: boxes.map(b => b.checked), draft: true}); });
   const n = r.checklist.length;
   return h("section", {style: "margin-top:20px"}, h("h2", {}, "Tick what you really did"), h("p", {class: "mut"}, "Open the model answer first and compare it with your own work. What you leave open comes back in later sessions."), v.unreached != null && h("p", {class: "mut"}, `You did not reach stage ${v.unreached + 1}, so some of these points may be about work you never saw.`),
     r.checklist.map((_, i) => row(i)), r.issues?.length > 0 && [h("h3", {}, "Problems planted in the change that you found"), r.issues.map((_, i) => row(n + i))],
@@ -659,7 +663,7 @@ const pair = (mine, model) => h("div", {class: "pair"}, h("div", {}, h("h3", {},
 const answers = tryTo(async () => {
   const all = await call("/api/answers");
   ui.answer.replaceChildren(...all.map(a => h("section", {class: "ans"}, h("h2", {}, `Model answer: ${a.title}`), !a.verified && h("p", {class: "warn"}, "Unverified. This answer never passed our checks."), ...(v.round === "design" ? [pair(["Your notes", h("pre", {}, a.mine)], ["Model design", rich(a.text.replace(/^\s*#\s.*\n/, ""))])]
-    : [rich(a.text.replace(/^\s*#\s.*\n/, "")), v.round === "assist" ? pair(["What you changed", a.mine ? diffText(a.mine) : h("p", {class: "mut"}, "Nothing.")], ["What the model changes", diffText(a.code)]) : pair(["Your code", h("pre", {}, a.mine)], ["Model code", h("pre", {}, a.code)])]), a.fixed && [h("h3", {}, "The change, corrected"), h("pre", {}, a.fixed)])));
+    : [rich(a.text.replace(/^\s*#\s.*\n/, "")), v.round === "assist" ? pair(["What you changed", a.mine ? diffText(a.mine) : h("p", {class: "mut"}, "Nothing.")], ["What the model changes", diffText(a.code)]) : pair([v.finals.some(f => f.earlier) ? "Your code that counted" : "Your code", h("pre", {}, a.mine)], ["Model code", h("pre", {}, a.code)])]), a.fixed && [h("h3", {}, "The change, corrected"), h("pre", {}, a.fixed)])));
   ui.show.disabled = true; ui.answer.scrollIntoView({block: "start"});
 });
 

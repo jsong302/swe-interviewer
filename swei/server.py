@@ -191,7 +191,9 @@ class App:
             "rounds": [{"key": k, "name": v, "minutes": MINUTES[k]} for k, v in ROUNDS.items()],
             "topics": {r: sorted({t for p in all_ if p.round == r for t in p.data["topics"]}) for r in ROUNDS},
             "unseen": {r: sum(p.round == r and p.id not in seen for p in all_) for r in ROUNDS},
-            "due": [{"topic": m["topic"], "round": m["round"], "roundName": ROUNDS[m["round"]], "at": m["at"]} for m in store.due()[:6]],
+            "due": [
+                {"topic": m["topic"], "round": m["round"], "roundName": ROUNDS[m["round"]], "at": m["at"]} for m in store.due()[::-1][:60]
+            ],
             "recent": recent,
             "library": [
                 {**p.public(), "seen": p.id in seen, "tested": not p.data.get("untested"), "source": p.data.get("source")}

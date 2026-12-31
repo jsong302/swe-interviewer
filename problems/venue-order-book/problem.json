@@ -16,7 +16,7 @@
   "cpp": 500
  },
  "starter": {
-  "python": "class VenueBook:\n    def __init__(self):\n        pass\n\n    def add(self, order_id, firm, side, price, size):\n        pass\n\n    def cancel(self, order_id):\n        pass\n\n    def cancelFirm(self, firm):\n        pass\n\n    def best(self, side):\n        pass\n",
+  "python": "class VenueBook:\n    def __init__(self):\n        pass\n\n    def add(self, id, firm, side, price, size):\n        pass\n\n    def cancel(self, id):\n        pass\n\n    def cancelFirm(self, firm):\n        pass\n\n    def best(self, side):\n        pass\n",
   "java": "import java.util.*;\n\nclass VenueBook {\n    VenueBook() {\n    }\n\n    void add(long id, String firm, String side, long price, long size) {\n    }\n\n    boolean cancel(long id) {\n        return false;\n    }\n\n    int cancelFirm(String firm) {\n        return 0;\n    }\n\n    long[] best(String side) {\n        return new long[0];\n    }\n}\n",
   "cpp": "#include <string>\n#include <vector>\n\nclass VenueBook {\npublic:\n    VenueBook() {}\n\n    void add(long long id, const std::string& firm, const std::string& side, long long price, long long size) {\n    }\n\n    bool cancel(long long id) {\n        return false;\n    }\n\n    int cancelFirm(const std::string& firm) {\n        return 0;\n    }\n\n    std::vector<long long> best(const std::string& side) {\n        return {};\n    }\n};\n"
  },
@@ -25,7 +25,7 @@
    "title": "Keep the book",
    "prompt": "A trading venue publishes every order its member firms send for one stock. Build the order book, which is the list of orders still waiting to trade.\n\n`add(id, firm, side, price, size)` records an order. `side` is `\"B\"` for a buy or `\"S\"` for a sell. `price` is a whole number of ticks (a tick is the smallest price step), and `size` is a number of shares. Both are at least 1. An id is never used twice, even after a cancel.\n\n`cancel(id)` removes one order. It returns `true` if the order was waiting. It returns `false` if the id was already removed or never seen.\n\n`cancelFirm(firm)` removes every waiting order of that firm, on both sides, and returns how many it removed. This happens when the firm loses its connection. The firm may send new orders afterwards.\n\n`best(side)` returns `[price, size]`. The best buy price is the highest one, and the best sell price is the lowest one. `size` is the total size of all orders waiting on that side at that price. Return an empty list if that side has no orders.\n\nThe book only records orders. It never trades them against each other, so a buy may sit at a higher price than a sell. For now, expect a few hundred orders.",
    "signatures": {
-    "python": "add(order_id, firm, side, price, size) -> None; cancel(order_id) -> bool; cancelFirm(firm) -> int; best(side) -> list[int]",
+    "python": "add(id, firm, side, price, size) -> None; cancel(id) -> bool; cancelFirm(firm) -> int; best(side) -> list[int]",
     "java": "void add(long id, String firm, String side, long price, long size); boolean cancel(long id); int cancelFirm(String firm); long[] best(String side)",
     "cpp": "void add(long long id, const std::string& firm, const std::string& side, long long price, long long size); bool cancel(long long id); int cancelFirm(const std::string& firm); std::vector<long long> best(const std::string& side)"
    },

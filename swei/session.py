@@ -241,7 +241,10 @@ class Session:
                 "opening",
             )
             return
-        self._say("interviewer", p.data["opening"] if p.round in ("design", "assist") else p.stages[self.d["stage"]]["opening"], "opening")
+        said = p.data["opening"] if p.round in ("design", "assist") else p.stages[self.d["stage"]]["opening"]
+        if p.round == "assist" and self.agent is None:
+            said = re.sub(r"^Before you ask the assistant for anything[:,] (.)", lambda m: m[1].upper(), said)
+        self._say("interviewer", said, "opening")
 
     # The interviewer ------------------------------------------------------------------------
 
@@ -318,6 +321,8 @@ class Session:
             return
         p = self.problem
         asked = {m["text"] for m in self.d["chat"]}
+        if self.agent is None and p.round == "assist":  # nor is there an assistant to ask about
+            asked |= {x for x in p.data["probes"] if prompts.ABOUT_ASSISTANT.search(x)}
         pool = (
             [x["ask"] for x in p.data["probes"]]
             if p.round == "design"
@@ -500,7 +505,7 @@ class Session:
             )
             stdout = r.get("stdout", "")
             if not error:
-                shown = prompts.show_case(p.data["entry"], {**case, "expected": r["got"]}, self.d["language"], p.nullable)
+                shown = prompts.show_case(p.data["entry"], {**case, "expected": r["got"]}, self.d["language"], p.answering)
         except Exception as e:
             error = f"The program could not run your code: {e}"
         with self.lock:
@@ -817,10 +822,16 @@ class Session:
             if not isinstance(marks, list) or len(marks) != len(points) + len(issues):
                 raise Refused("The list has changed. Reload the page.")
             self.d["self"] = [m is True for m in marks]
-            open_ = [t for t, m in zip([p["point"] for p in points] + [x["title"] for x in issues], marks) if m is not True]
+            if a.get("draft"):  # ticked, and not saved yet
+                self.save()
+                return
+            names = [p["point"] for p in points] + [x["title"] for x in issues]
+            open_ = [t for t, m in zip(names, marks) if m is not True]
             topics = sorted({t for p in self.problems for t in p.data.get("topics", [])})
-            short = [t if len(t) <= 80 else t[:80].rsplit(" ", 1)[0] + "…" for t in open_]
-            store.record_misses(self.d["id"], self.d["round"], topics, short, [])
+            done = {t.casefold() for t in names if t not in open_}  # also when an older session left it open
+            store.record_misses(
+                self.d["id"], self.d["round"], topics, open_, [m["id"] for m in store.due(self.d["round"]) if m["topic"].casefold() in done]
+            )
             self._touch()
 
     def _finals(self) -> list[dict[str, Any]]:
@@ -936,7 +947,7 @@ class Session:
             out: dict[str, Any] = {
                 "version": self.version, "id": d["id"], "round": d["round"], "roundName": ROUNDS[d["round"]], "language": lang, "minutes": d["minutes"],
                 "state": d["state"], "over": d["over"], "left": max(0, d["minutes"] * 60 - self.elapsed()), "ticking": self.running_since is not None,
-                "chat": d["chat"], "hintsUsed": len(d["hints"]), "busy": self.busy, "trouble": self.trouble, "agent": d["agent"], "tested": d["tested"],
+                "chat": d["chat"], "hintsUsed": len(d["hints"]), "busy": self.busy, "trouble": self.trouble, "agent": d["agent"], "alone": self.agent is None, "tested": d["tested"],
                 "replying": self.pending is not None and self.pending_kind in ("message", "tutor", "finished", "review_done"), "current": d["current"], "stage": d["stage"], "part": d["part"],
                 "tab": self.tab, "skipped": d["skipped"], "notes": d["notes"], "comments": d["comments"], "reviewSent": d["review_sent"], "problems": [],
             }  # fmt: skip
@@ -944,6 +955,8 @@ class Session:
                 item: dict[str, Any] = {"id": p.id, "title": p.data["title"], "label": p.data.get("label", "")}
                 if p.round == "design":
                     item["prompt"] = p.data["prompt"]
+                    if self.agent is None:  # nobody can answer, so the candidate looks an answer up
+                        item["facts"] = [{"ask": f["ask"], "answer": f["answer"]} for f in p.data["facts"]]
                 else:
                     upto = len(p.stages) - 1 if p.round == "assist" else d["stage"] if d["round"] != "test" else 0
                     item["stages"] = [
@@ -951,7 +964,7 @@ class Session:
                             "title": s["title"],
                             "prompt": p.local(s["prompt"], lang),
                             "signature": s.get("signatures", {}).get(lang, ""),
-                            "examples": [prompts.show_case(p.data["entry"], c, lang, p.nullable) for c in s["examples"]],
+                            "examples": [prompts.show_case(p.data["entry"], c, lang, p.answering) for c in s["examples"]],
                         }
                         for s in p.stages[: upto + 1]
                     ]
@@ -964,7 +977,7 @@ class Session:
                     )
                     if p.round == "assist":
                         item["file"] = p.entry_file(lang)
-                        item["readme"], item["files"], item["given"] = p.text("repo/README.md"), d["code"], list(d["given"])
+                        item["readme"], item["files"], item["given"] = p.local(p.text("repo/README.md"), lang), d["code"], list(d["given"])
                         out["asks"] = d["asks"]
                         out["changes"] = {
                             c["id"]: {k: c[k] for k in ("id", "file", "diff", "state")} | {"isNew": not c["base"]} for c in d["changes"]
@@ -1000,7 +1013,7 @@ class Session:
                         | (
                             {
                                 "fail": prompts.show_case(
-                                    (q := self._problem(f["problem"])).data["entry"], f["fail"]["case"], lang, q.nullable
+                                    (q := self._problem(f["problem"])).data["entry"], f["fail"]["case"], lang, q.answering
                                 ),
                                 "got": f["fail"]["got"],
                                 "error": f["fail"]["error"],
@@ -1018,6 +1031,11 @@ class Session:
     def _problem(self, pid: str) -> Problem:
         return next(p for p in self.problems if p.id == pid)
 
+    def _counted(self, p: Problem) -> str:
+        """The code behind the result: the last version, or the earlier submission that did better."""
+        best = next((f.get("code") for f in self.d["finals"] if f["problem"] == p.id and f.get("earlier")), None)
+        return next((x["code"] for x in self.d["snapshots"] if best and _mark(x["code"]) == best), self.d["code"][p.id])
+
     def answers(self) -> list[dict[str, Any]]:
         """The model answers. Refused until the debrief."""
         if self.d["state"] != "done":
@@ -1033,7 +1051,7 @@ class Session:
                 if p.round == "design"
                 else diff_files(self.d["given"], self.d["code"])
                 if p.round == "assist"
-                else self.d["code"][p.id],
+                else self._counted(p),
             }
             if p.round == "review":
                 a["fixed"] = p.source("fixed", lang)

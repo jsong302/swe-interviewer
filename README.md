@@ -60,8 +60,9 @@ publish how they score.
 ## Without an AI
 
 The built-in problems, hidden tests, hints and model answers work with no agent and no internet. The interviewer then uses questions
-written in advance. The timed test still gives a verdict. In the other rounds you compare your work with the model answer and tick a
-checklist yourself, and you can ask for the AI's review later.
+written in advance and cannot react to what you say. In system design you look up the answers to your questions, and in the AI-assisted
+round you do the three tasks by hand. The timed test still gives a verdict. In every round you compare your work with the model answer and
+tick a checklist yourself, and you can ask for the AI's review later.
 
 ## What leaves your computer
 
