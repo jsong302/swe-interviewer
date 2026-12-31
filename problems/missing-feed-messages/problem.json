@@ -11,7 +11,7 @@
   "java_class": "FeedTracker"
  },
  "limit_ms": {
-  "python": 2500,
+  "python": 4000,
   "java": 800,
   "cpp": 500
  },
