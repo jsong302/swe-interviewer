@@ -1,0 +1,1037 @@
+{
+ "id": "order-value-limits",
+ "round": "live",
+ "title": "Order value limits",
+ "topics": [
+  "risk limits",
+  "order entry"
+ ],
+ "entry": {
+  "python": "OrderGate",
+  "java_class": "OrderGate"
+ },
+ "limit_ms": {
+  "python": 2000,
+  "java": 1000
+ },
+ "starter": {
+  "python": "class OrderGate:\n    def __init__(self, window, trader_limit, firm_limit):\n        pass\n\n    def submit(self, time, trader, value):\n        pass\n",
+  "java": "import java.util.*;\n\nclass OrderGate {\n    OrderGate(long window, long traderLimit, long firmLimit) {\n    }\n\n    boolean submit(long time, String trader, long value) {\n        return false;\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Accept or refuse",
+   "prompt": "Every order our traders send passes through a gate before it goes to the exchange. The gate refuses orders that would let too much value out in a short time. The value of an order is its price times its size, in cents.\n\nCreate the gate with `window` (in ms), `traderLimit` and `firmLimit` (both in cents). All three are at least 1, and either limit may be the larger one.\n\n`submit(time, trader, value)` returns `true` and accepts the order if both of these hold, counting this order too:\n\nThe value accepted for this trader within the window is at most `traderLimit`.\n\nThe value accepted for all traders together within the window is at most `firmLimit`.\n\nOtherwise it returns `false`. A refused order counts towards neither limit.\n\nAn order accepted at time `t` counts from `t` up to, but not including, `t + window`. So with a window of 1000, an order accepted at 5000 still counts at 5999 and no longer counts at 6000.\n\n`time` is in ms, 0 or more, and never goes backwards from one call to the next. Many calls may share the same time, and they are decided in the order they arrive. `value` is at least 1. Values and limits may be as large as 1,000,000,000,000 (ten to the power 12). For now, expect a few hundred orders in total.",
+   "signatures": {
+    "python": "OrderGate(window, trader_limit, firm_limit); submit(time, trader, value) -> bool",
+    "java": "OrderGate(long window, long traderLimit, long firmLimit); boolean submit(long time, String trader, long value)"
+   },
+   "examples": [
+    {
+     "init": [
+      1000,
+      500,
+      800
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        300
+       ]
+      ],
+      [
+       "submit",
+       [
+        10,
+        "ann",
+        300
+       ]
+      ],
+      [
+       "submit",
+       [
+        10,
+        "ann",
+        200
+       ]
+      ],
+      [
+       "submit",
+       [
+        20,
+        "bob",
+        400
+       ]
+      ],
+      [
+       "submit",
+       [
+        20,
+        "bob",
+        300
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      false,
+      true,
+      false,
+      true
+     ]
+    },
+    {
+     "init": [
+      1000,
+      500,
+      800
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        5000,
+        "ann",
+        500
+       ]
+      ],
+      [
+       "submit",
+       [
+        5999,
+        "ann",
+        1
+       ]
+      ],
+      [
+       "submit",
+       [
+        6000,
+        "ann",
+        500
+       ]
+      ],
+      [
+       "submit",
+       [
+        6000,
+        "bob",
+        501
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      false,
+      true,
+      false
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [
+      10,
+      1000000000000,
+      1000000000000
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        1000000000000
+       ]
+      ],
+      [
+       "submit",
+       [
+        9,
+        "bob",
+        1
+       ]
+      ],
+      [
+       "submit",
+       [
+        10,
+        "bob",
+        1000000000000
+       ]
+      ],
+      [
+       "submit",
+       [
+        10,
+        "ann",
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      false,
+      true,
+      false
+     ]
+    },
+    {
+     "init": [
+      1000,
+      3000000000,
+      9000000000
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        1500000000
+       ]
+      ],
+      [
+       "submit",
+       [
+        1,
+        "ann",
+        1500000000
+       ]
+      ],
+      [
+       "submit",
+       [
+        2,
+        "ann",
+        1
+       ]
+      ],
+      [
+       "submit",
+       [
+        2,
+        "bob",
+        3000000000
+       ]
+      ],
+      [
+       "submit",
+       [
+        3,
+        "cat",
+        3000000000
+       ]
+      ],
+      [
+       "submit",
+       [
+        4,
+        "dan",
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      false,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "init": [
+      1,
+      5,
+      5
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        5
+       ]
+      ],
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        1
+       ]
+      ],
+      [
+       "submit",
+       [
+        1,
+        "ann",
+        5
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      false,
+      true
+     ]
+    },
+    {
+     "init": [
+      100,
+      10,
+      10
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        6
+       ]
+      ],
+      [
+       "submit",
+       [
+        0,
+        "bob",
+        6
+       ]
+      ],
+      [
+       "submit",
+       [
+        0,
+        "bob",
+        4
+       ]
+      ],
+      [
+       "submit",
+       [
+        100,
+        "bob",
+        10
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      false,
+      true,
+      true
+     ]
+    }
+   ],
+   "opening": "What do you have to remember about past orders, and when can you forget one?",
+   "hints": [
+    "Which facts about an earlier order can still change your answer now?",
+    "Write down the two sums you need for one decision. How do they differ?",
+    "A list of accepted orders with time, trader and value is enough for a first version."
+   ],
+   "probes": [
+    "What has your gate stored after it refuses an order?",
+    "What would you do if a clock correction made time go backwards by a few ms?",
+    "The process restarts in the middle of the day. What should the gate assume?"
+   ]
+  },
+  {
+   "title": "Under load",
+   "prompt": "The gate sits in the path of every order, so its own delay matters. Automated strategies now send hundreds of thousands of orders a day through it, from thousands of trader names. As many as 100,000 accepted orders can be inside the window at once.\n\nThe results do not change. Make `submit` fast, no matter how many orders are inside the window. Orders that no longer count must not fill up the memory.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged"
+   },
+   "examples": [
+    {
+     "init": [
+      100,
+      10,
+      15
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        4
+       ]
+      ],
+      [
+       "submit",
+       [
+        10,
+        "ann",
+        4
+       ]
+      ],
+      [
+       "submit",
+       [
+        20,
+        "ann",
+        4
+       ]
+      ],
+      [
+       "submit",
+       [
+        30,
+        "bob",
+        7
+       ]
+      ],
+      [
+       "submit",
+       [
+        105,
+        "ann",
+        4
+       ]
+      ],
+      [
+       "submit",
+       [
+        110,
+        "bob",
+        4
+       ]
+      ],
+      [
+       "submit",
+       [
+        110,
+        "bob",
+        3
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+     ]
+    },
+    {
+     "init": [
+      10,
+      10,
+      100
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        3
+       ]
+      ],
+      [
+       "submit",
+       [
+        1,
+        "ann",
+        3
+       ]
+      ],
+      [
+       "submit",
+       [
+        2,
+        "ann",
+        3
+       ]
+      ],
+      [
+       "submit",
+       [
+        30,
+        "ann",
+        10
+       ]
+      ],
+      [
+       "submit",
+       [
+        30,
+        "ann",
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      false
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [
+      10,
+      10,
+      10
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        3
+       ]
+      ],
+      [
+       "submit",
+       [
+        0,
+        "bob",
+        3
+       ]
+      ],
+      [
+       "submit",
+       [
+        0,
+        "cat",
+        3
+       ]
+      ],
+      [
+       "submit",
+       [
+        10,
+        "dan",
+        10
+       ]
+      ],
+      [
+       "submit",
+       [
+        19,
+        "ann",
+        1
+       ]
+      ],
+      [
+       "submit",
+       [
+        20,
+        "ann",
+        10
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      false,
+      true
+     ]
+    },
+    {
+     "init": [
+      10,
+      10,
+      12
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        10
+       ]
+      ],
+      [
+       "submit",
+       [
+        1,
+        "bob",
+        3
+       ]
+      ],
+      [
+       "submit",
+       [
+        2,
+        "bob",
+        2
+       ]
+      ],
+      [
+       "submit",
+       [
+        10,
+        "bob",
+        8
+       ]
+      ],
+      [
+       "submit",
+       [
+        10,
+        "ann",
+        3
+       ]
+      ],
+      [
+       "submit",
+       [
+        10,
+        "ann",
+        2
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+     ]
+    }
+   ],
+   "opening": "What does one call cost in your first version, and which part of that work is repeated from the call before?",
+   "hints": [
+    "Between two calls, what actually changed about the sums?",
+    "In what order do accepted orders stop counting? Is it the same for the trader and for the firm?",
+    "If you already had the sum from the last call, what would you need to do to correct it for now?",
+    "Trader and firm need the same behaviour with a different limit. How would you avoid writing it twice?"
+   ],
+   "probes": [
+    "Is every call equally fast now? Which one is the slowest?",
+    "A trader name sends one order in the morning and is never seen again. What stays in memory?",
+    "Two threads call `submit` at the same moment for different traders. What has to be protected?"
+   ]
+  },
+  {
+   "title": "When can I send it?",
+   "prompt": "Strategies react to a refusal by trying again every ms, which floods the gate. Give them a better answer.\n\nAdd `earliest(time, trader, value)`. It returns the smallest time, `time` or later, at which `submit` with the same trader and value would return `true`, if no other order is accepted before then. If it would be accepted right now, return `time`. If it can never be accepted, return `-1`.\n\nThe call only asks. It accepts nothing and counts towards nothing. Its `time` follows the same rule as before: across all calls to `submit` and `earliest`, time never goes backwards. The time it returns is only a prediction and does not move the clock.\n\nIt is called about as often as `submit`, often when both limits are nearly used up and with values large enough that tens of thousands of orders have to stop counting first. It must stay fast then too.",
+   "signatures": {
+    "python": "earliest(time, trader, value) -> int",
+    "java": "long earliest(long time, String trader, long value)"
+   },
+   "examples": [
+    {
+     "init": [
+      1000,
+      500,
+      800
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        300
+       ]
+      ],
+      [
+       "submit",
+       [
+        100,
+        "ann",
+        200
+       ]
+      ],
+      [
+       "earliest",
+       [
+        150,
+        "ann",
+        100
+       ]
+      ],
+      [
+       "earliest",
+       [
+        150,
+        "ann",
+        301
+       ]
+      ],
+      [
+       "earliest",
+       [
+        150,
+        "ann",
+        501
+       ]
+      ],
+      [
+       "earliest",
+       [
+        150,
+        "bob",
+        300
+       ]
+      ],
+      [
+       "submit",
+       [
+        1000,
+        "ann",
+        100
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      1000,
+      1100,
+      -1,
+      150,
+      true
+     ]
+    },
+    {
+     "init": [
+      100,
+      50,
+      60
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        0,
+        "bob",
+        40
+       ]
+      ],
+      [
+       "submit",
+       [
+        30,
+        "ann",
+        20
+       ]
+      ],
+      [
+       "earliest",
+       [
+        40,
+        "ann",
+        30
+       ]
+      ],
+      [
+       "earliest",
+       [
+        40,
+        "cat",
+        41
+       ]
+      ],
+      [
+       "earliest",
+       [
+        40,
+        "cat",
+        40
+       ]
+      ],
+      [
+       "submit",
+       [
+        40,
+        "cat",
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      100,
+      130,
+      100,
+      false
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [
+      10,
+      5,
+      9
+     ],
+     "calls": [
+      [
+       "earliest",
+       [
+        7,
+        "ann",
+        5
+       ]
+      ],
+      [
+       "earliest",
+       [
+        7,
+        "ann",
+        6
+       ]
+      ],
+      [
+       "submit",
+       [
+        7,
+        "ann",
+        5
+       ]
+      ],
+      [
+       "earliest",
+       [
+        7,
+        "ann",
+        1
+       ]
+      ],
+      [
+       "earliest",
+       [
+        16,
+        "ann",
+        5
+       ]
+      ],
+      [
+       "earliest",
+       [
+        17,
+        "ann",
+        5
+       ]
+      ]
+     ],
+     "expected": [
+      7,
+      -1,
+      true,
+      17,
+      17,
+      17
+     ]
+    },
+    {
+     "init": [
+      100,
+      100,
+      20
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        20
+       ]
+      ],
+      [
+       "earliest",
+       [
+        0,
+        "bob",
+        21
+       ]
+      ],
+      [
+       "earliest",
+       [
+        0,
+        "bob",
+        20
+       ]
+      ],
+      [
+       "earliest",
+       [
+        100,
+        "bob",
+        20
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      -1,
+      100,
+      100
+     ]
+    },
+    {
+     "init": [
+      100,
+      10,
+      100
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        5
+       ]
+      ],
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        5
+       ]
+      ],
+      [
+       "earliest",
+       [
+        1,
+        "ann",
+        6
+       ]
+      ],
+      [
+       "earliest",
+       [
+        1,
+        "ann",
+        5
+       ]
+      ],
+      [
+       "earliest",
+       [
+        1,
+        "ann",
+        10
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      100,
+      100,
+      100
+     ]
+    },
+    {
+     "init": [
+      100,
+      10,
+      12
+     ],
+     "calls": [
+      [
+       "submit",
+       [
+        0,
+        "ann",
+        4
+       ]
+      ],
+      [
+       "submit",
+       [
+        20,
+        "bob",
+        6
+       ]
+      ],
+      [
+       "submit",
+       [
+        40,
+        "ann",
+        2
+       ]
+      ],
+      [
+       "earliest",
+       [
+        50,
+        "ann",
+        9
+       ]
+      ],
+      [
+       "earliest",
+       [
+        50,
+        "ann",
+        8
+       ]
+      ],
+      [
+       "earliest",
+       [
+        50,
+        "bob",
+        4
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      140,
+      120,
+      100
+     ]
+    }
+   ],
+   "opening": "In plain words, what has to happen before a refused order fits?",
+   "hints": [
+    "Without any new orders, can the value in use ever go up? What does that say about waiting?",
+    "Suppose you know by how much the order misses the limit. Which orders have to stop counting to free that much?",
+    "What could you store with each accepted order so that you need not add up the same values on every call?",
+    "You have two limits. If you knew the answer for each alone, how would you combine them?"
+   ],
+   "probes": [
+    "Which of your calls would get slower if the window were ten times longer?",
+    "A strategy gets a time back, waits, submits and is refused. How can that happen, and what would you tell its author?",
+    "Suppose the exchange turns down an order that the gate accepted, and its value should be given back. What breaks in your design?"
+   ]
+  }
+ ],
+ "checklist": [
+  "Checks both limits before recording the order in either",
+  "States when an order stops counting, and tests the exact boundary",
+  "Notices that orders expire in the order they arrived, and keeps a running sum instead of adding up",
+  "Writes the trader and the firm logic once and uses it twice",
+  "Says that the clean-up cost is small on average but not on every call",
+  "Uses 64-bit sums in Java",
+  "Handles a value that can never fit before searching for a time",
+  "Explains why the later of the two waiting times is the answer",
+  "Avoids a walk through the window for each waiting-time question"
+ ]
+}

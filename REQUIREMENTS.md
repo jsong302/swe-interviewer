@@ -4,14 +4,14 @@
 |---|---|
 | Screen | One local browser page: problem, editor, tests, clock, interviewer chat |
 | Talking | Typed only. No voice planned. |
-| Improve | Explaining, Java/Python fluency, quant-specific work |
+| Improve | Explaining, Java/Python/C++ fluency, quant-specific work |
 | Rounds | Live coding 45 min, timed online test 75, debug/code review 30, system design 45 |
 | Delivery | All four rounds in one release |
 | Engine | The user's signed-in agent, driven in the background. No API key. |
 | Agents | Any agent, accepting delays |
 | Editor | Syntax colours and indentation only. Running code is allowed. |
 | Problems | 24 checked problems (6 per round) plus a generator whose output must pass checks |
-| Languages | Java and Python |
+| Languages | Java, Python and C++ (C++ added 2026-12-31 by the owner, for this release) |
 | When stuck | A pointed question; real hints only on request, and they count against you |
 | Interrupting | At natural moments (run, submit, stage end, long quiet), never while typing |
 | Afterwards | Verdict, evidence-based review, tutoring on misses, model answer |
@@ -33,3 +33,22 @@
 
 Measured on a Linux box, one-line replies, 3 tries each: Claude Code headless about 2 s (first text
 about 1 s). Codex exec 17-29 s.
+
+## Fifth round, added 2026-12-31 by the owner for this release
+
+**AI-assisted coding, 60 min.** A small multi-file repo with failing tests, an assistant that helps, and an interviewer.
+Everything below is our default, stated to the owner and open to change:
+
+- Three tasks: fix the bugs, add a feature, make it fast without breaking the README's rules.
+- The assistant sees only the files the candidate shares. It proposes diffs; the candidate accepts or rejects each.
+- Hidden tests judge each task. The review rates understanding, leading the assistant, checking its work and explaining.
+- Six problems, so 30 in all.
+- Rubric ideas from `azizu06/ai-coding-interview-practice` (MIT), credited in the README.
+
+## C++, added 2026-12-31 by the owner for this release
+
+A third language for all 24 coding problems, in every coding round. C++20, compiled with `g++` or `clang++`. Java and
+Python keep working on a computer without a C++ compiler. Our defaults, open to change:
+
+- A question written by the agent is prepared in Python plus the language the candidate chose, not in all three.
+- On Windows we support `g++` and `clang++`, not Visual Studio's own compiler.

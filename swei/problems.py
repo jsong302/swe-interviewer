@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import difflib
 import json
 import re
 import sys
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -14,10 +15,24 @@ from typing import Any
 from . import runner
 
 SHIPPED = Path(__file__).parent.parent / "problems"
-ROUNDS = {"live": "Live coding", "test": "Timed online test", "review": "Debug and code review", "design": "System design"}
-MINUTES = {"live": 45, "test": 75, "review": 30, "design": 45}
-LANGS = ("python", "java")
-FILES = {"python": "py", "java": "java"}
+ROUNDS = {
+    "live": "Live coding",
+    "test": "Timed online test",
+    "review": "Debug and code review",
+    "design": "System design",
+    "assist": "AI-assisted coding",
+}
+MINUTES = {"live": 45, "test": 75, "review": 30, "design": 45, "assist": 60}
+LANGS = ("python", "java", "cpp")
+NAMES = {"python": "Python", "java": "Java", "cpp": "C++"}
+FILES = {"python": ("py",), "java": ("java",), "cpp": ("h", "cpp")}
+
+
+def lang_of(name: str) -> str:
+    """The language of a file, or an empty string."""
+    return next((k for k, v in FILES.items() if name.rpartition(".")[2] in v), "")
+
+
 RANDOM_CASES = 200
 
 
@@ -33,6 +48,7 @@ class ProblemError(Exception):
 @dataclass
 class Problem:
     path: Path
+    _cases: dict[Any, list[dict[str, Any]]] = field(default_factory=dict, repr=False, compare=False)
 
     @cached_property
     def data(self) -> dict[str, Any]:
@@ -60,7 +76,26 @@ class Problem:
 
     def source(self, stem: str, lang: str) -> str:
         """ref, simple, slow, broken, change or fixed in a language. Java files are capitalised."""
-        return self.text(f"{stem}.py" if lang == "python" else f"{stem.capitalize()}.java")
+        return self.text(f"{stem.capitalize()}.java" if lang == "java" else f"{stem}.{FILES[lang][-1]}")
+
+    @property
+    def langs(self) -> list[str]:
+        """The languages it can be answered in."""
+        return self.data.get("languages") or [x for x in LANGS if self.round == "design" or self.reference(x)]
+
+    def files(self, folder: str, lang: str) -> dict[str, str]:
+        """The files of a multi-file problem: folder is repo, fixed, or an overlay such as wrong/name."""
+        return {f.name: f.read_text(encoding="utf-8") for f in sorted((self.path / folder / lang).glob("*")) if lang_of(f.name) == lang}
+
+    def changes(self, lang: str) -> str:
+        """What the finished repo changes, as a diff."""
+        old, new = self.files("repo", lang), self.files("fixed", lang)
+        return "\n".join(
+            x for n in sorted(new) for x in difflib.unified_diff(old.get(n, "").splitlines(), new[n].splitlines(), n, n, lineterm="", n=2)
+        )
+
+    def reference(self, lang: str) -> str | dict[str, str]:
+        return self.files("fixed", lang) if self.round == "assist" else self.source("ref", lang)
 
     def limit_ms(self, lang: str) -> float:
         return float(self.data.get("limit_ms", {}).get(lang, 2000))
@@ -73,19 +108,25 @@ class Problem:
             "round": d["round"],
             "title": d["title"],
             "topics": d.get("topics", []),
-            "languages": d.get("languages", list(LANGS)),
+            "languages": self.langs,
             "origin": d.get("origin", "shipped"),
             "label": d.get("label", ""),
         }
 
     def cases(self, stage: int, *, seed: int = 1, count: int = RANDOM_CASES, large: bool = True) -> list[dict[str, Any]]:
+        key = (stage, seed, count, large)
+        if key not in self._cases:
+            self._cases[key] = self._make(*key)
+        return self._cases[key]
+
+    def _make(self, stage: int, seed: int, count: int, large: bool) -> list[dict[str, Any]]:
         """Examples, then random cases, then a large timed one, each with `expected` from the reference."""
         ex = [dict(c, example=True) for c in self.stages[stage]["examples"]]
         edge = [dict(c) for c in self.stages[stage].get("edge", [])]
         drawn = make_cases(self.path / "gen.py", stage + 1, seed, count, False)
         big = [dict(c, large=True) for c in make_cases(self.path / "gen.py", stage + 1, seed, 1, True)] if large else []
         todo = edge + drawn + big
-        out = runner.run_solution("python", self.source("ref", "python"), self.data["entry"], todo, 60)
+        out = runner.run_solution("python", self.reference("python"), self.data["entry"], todo, 60)
         if out.fatal or len(out.results) != len(todo) or any("error" in r for r in out.results):
             raise ProblemError("The reference solution did not finish every test case.")
         for c, r in zip(todo, out.results):
@@ -121,8 +162,8 @@ def load_all(*roots: Path) -> dict[str, Problem]:
         for f in sorted(root.glob("*/problem.json")) if root.exists() else []:
             p = Problem(f.parent)
             try:
-                found[p.id] = p
-            except (ValueError, KeyError):
+                found[p.public()["id"]] = p  # one unreadable problem must not stop the page
+            except (ValueError, KeyError, TypeError):
                 continue
     return found
 

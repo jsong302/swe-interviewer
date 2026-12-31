@@ -1,0 +1,187 @@
+{
+ "id": "follow-the-target",
+ "round": "test",
+ "level": 2,
+ "title": "Follow the target",
+ "topics": [
+  "execution",
+  "trading costs"
+ ],
+ "entry": {
+  "python": "cheapest",
+  "java_class": "FollowTheTarget",
+  "java_method": "cheapest"
+ },
+ "limit_ms": {
+  "python": 5000,
+  "java": 1000
+ },
+ "starter": {
+  "python": "def cheapest(targets, buy, sell, ticket, risk, limit):\n    pass\n",
+  "java": "import java.util.*;\n\nclass FollowTheTarget {\n    static long cheapest(int[] targets, int[] buy, int[] sell, int ticket, int risk, int limit) {\n        return 0;\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Follow the target",
+   "prompt": "A strategy asks for a certain position at every step of the day. A position is a number of lots held. It is negative when lots were sold that are not owned. Every trade costs money, so following each wish exactly may cost more than it is worth. Write `cheapest(targets, buy, sell, ticket, risk, limit)`, which returns the lowest possible total cost for the day. The whole day is known in advance.\n\nThe position starts at 0. At step `i`, two things happen in this order.\n\nFirst, you may make one trade, which moves the position to any whole number from `-limit` to `limit`. Buying costs `buy[i]` for each lot, and selling costs `sell[i]` for each lot. A trade of any size also costs `ticket`, once. Not trading costs nothing.\n\nThen you pay `risk` for every lot between your position and `targets[i]`, in either direction.\n\nAfter the trade of the last step, the position must be 0. The last target still counts for the cost of that step.\n\nA target may be outside `-limit` to `limit`. The position cannot reach it, and you still pay for the full distance. With no steps, the cost is 0. All costs are in cents. They are the only costs: what the lots themselves are worth does not matter here.\n\nIn the first example, it is best never to trade: the two targets of 5 cost 15 each. In the second, the target stays at 5 for longer. It is then best to buy 5 lots for 10 + 10 and to sell them at the last step for 10 + 10.\n\nLimits: `targets`, `buy` and `sell` have the same length, from 0 to 2,000. Targets are from -1,000 to 1,000. `buy[i]`, `sell[i]` and `risk` are from 0 to 1,000. `ticket` is from 0 to 100,000. `limit` is from 1 to 400. The answer can pass 32 bits.",
+   "signatures": {
+    "python": "cheapest(targets, buy, sell, ticket, risk, limit) -> int",
+    "java": "static long cheapest(int[] targets, int[] buy, int[] sell, int ticket, int risk, int limit)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       5,
+       5,
+       0
+      ],
+      [
+       2,
+       2,
+       2
+      ],
+      [
+       2,
+       2,
+       2
+      ],
+      10,
+      3,
+      5
+     ],
+     "expected": 30
+    },
+    {
+     "args": [
+      [
+       5,
+       5,
+       5,
+       5,
+       0
+      ],
+      [
+       2,
+       2,
+       2,
+       2,
+       2
+      ],
+      [
+       2,
+       2,
+       2,
+       2,
+       2
+      ],
+      10,
+      3,
+      5
+     ],
+     "expected": 40
+    },
+    {
+     "args": [
+      [
+       4,
+       2,
+       0
+      ],
+      [
+       1,
+       1,
+       1
+      ],
+      [
+       1,
+       1,
+       1
+      ],
+      1,
+      2,
+      5
+     ],
+     "expected": 10
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      [],
+      [],
+      [],
+      5,
+      5,
+      3
+     ],
+     "expected": 0
+    },
+    {
+     "args": [
+      [
+       3
+      ],
+      [
+       1
+      ],
+      [
+       1
+      ],
+      0,
+      2,
+      5
+     ],
+     "expected": 6
+    },
+    {
+     "args": [
+      [
+       10,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      0,
+      1,
+      2
+     ],
+     "expected": 8
+    },
+    {
+     "args": [
+      [
+       -4,
+       0
+      ],
+      [
+       7,
+       0
+      ],
+      [
+       0,
+       7
+      ],
+      1,
+      5,
+      4
+     ],
+     "expected": 2
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Says what must be remembered from one step to the next, and what may be forgotten",
+  "Works out the cost of the direct version from the limits before writing it",
+  "Charges the ticket once for each trade, whatever its size",
+  "Handles the forced return to 0 and targets outside the limit",
+  "Explains why the best position can lie between the current one and the target"
+ ]
+}

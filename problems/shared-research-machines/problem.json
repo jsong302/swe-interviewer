@@ -1,0 +1,230 @@
+{
+ "id": "shared-research-machines",
+ "round": "design",
+ "title": "Shared research machines",
+ "topics": [
+  "research",
+  "scheduling",
+  "compute"
+ ],
+ "prompt": "Our researchers test trading ideas by replaying old market days through their code. They share one pool of machines, and they complain about it every day. Design the platform they submit this work to.",
+ "opening": "People complain about it every day. What would you want to know about those complaints first?",
+ "facts": [
+  {
+   "ask": "What are the complaints?",
+   "answer": "\"My two-minute test waited three hours behind somebody's huge job\", and \"my overnight job died at 4 a.m. and started again from nothing\"."
+  },
+  {
+   "ask": "What does one piece of work look like?",
+   "answer": "Replaying one trading day for one group of settings takes about 20 seconds on one core and reads a 500 MB file. Those 20 seconds assume the file is already on the machine's own disk."
+  },
+  {
+   "ask": "What do people submit?",
+   "answer": "Two kinds. About 270 quick tests a day: one group of settings over 250 days. About 30 sweeps a day: 200 groups of settings over the same 250 days."
+  },
+  {
+   "ask": "When do they submit?",
+   "answer": "Spread between 09:00 and 18:00. There are 60 researchers."
+  },
+  {
+   "ask": "How soon do they need answers?",
+   "answer": "A quick test within two minutes. A sweep by 09:00 the next morning."
+  },
+  {
+   "ask": "What machines do we have?",
+   "answer": "16 machines with 32 cores each and a 4 TB local disk. Each has a 10 Gb/s network card."
+  },
+  {
+   "ask": "Where is the market data?",
+   "answer": "In central storage that can deliver 5 GB a second in total. The archive is far larger than a local disk, but about 80% of the work reads the same 2 TB."
+  },
+  {
+   "ask": "Can the days be replayed separately?",
+   "answer": "Usually. Most strategies start every day with nothing. About 10% carry holdings or learned values from one day to the next, so their days must run in order."
+  },
+  {
+   "ask": "Can we rent more machines?",
+   "answer": "Yes, at $0.02 per core hour, in a cloud region reached over a 10 Gb/s link. They can be taken back with 30 seconds' notice."
+  },
+  {
+   "ask": "Is demand steady?",
+   "answer": "In the last days of each quarter it doubles."
+  },
+  {
+   "ask": "How reliable is it?",
+   "answer": "One of our own machines fails about once a month. The researchers' own code is much worse: about 5% of submissions crash or use too much memory."
+  },
+  {
+   "ask": "What comes out?",
+   "answer": "For each day and group of settings, a 1 KB summary and about 1 MB of detail. We have 20 TB for results. People look at the detail for only a handful of settings."
+  },
+  {
+   "ask": "Must a run be repeatable?",
+   "answer": "Yes. When an idea goes live, we must be able to run it again a year later and get the same result to the cent."
+  }
+ ],
+ "probes": [
+  {
+   "when": "They run work in the order it arrives",
+   "ask": "It is 10:00. One person submits ten sweeps and a colleague then submits a quick test. When does the colleague get an answer?"
+  },
+  {
+   "when": "They set machines aside for quick tests",
+   "ask": "How many, and what are those machines doing at 3 a.m.?"
+  },
+  {
+   "when": "They stop running work to make room",
+   "ask": "Why not simply let what is running finish? How long would you actually wait?"
+  },
+  {
+   "when": "They fetch the data for each piece of work",
+   "ask": "Multiply that out for a full pool. What is the busiest part of your system now?"
+  },
+  {
+   "when": "They send work to machines that already have the file",
+   "ask": "Everyone is testing the same famous week. What happens to that machine, and to the other fifteen?"
+  },
+  {
+   "when": "They split everything into single days",
+   "ask": "This strategy remembers what it learned yesterday. What do you tell a researcher who expects it in two minutes?"
+  },
+  {
+   "when": "They retry failed work",
+   "ask": "The researcher's code crashes on every single day. How much of the pool have you burned before it stops?"
+  },
+  {
+   "when": "They mark work as lost when a machine goes quiet",
+   "ask": "The machine was only cut off, and it finishes the same work later. What ends up in the results?"
+  },
+  {
+   "when": "They rent machines for the quarter end",
+   "ask": "What crosses the link to those machines, and does it fit?"
+  },
+  {
+   "when": "They keep one scheduler with a database",
+   "ask": "Isn't that a single point of failure? Why not a queue service spread over many machines?"
+  },
+  {
+   "when": "They promise repeatable runs",
+   "ask": "The rerun differs in the last decimal place. Where would you look?"
+  }
+ ],
+ "hints": [
+  "Ask what \"slow\" means for a quick test and for a sweep. They may not be the same problem.",
+  "Count the core hours in a day and compare them with what the pool has.",
+  "How long does a core stay busy before it could be given to someone else?",
+  "Now follow the bytes. Which part of the system runs out first when every core is busy?",
+  "Kill a machine, then a researcher's program. Should you react in the same way?",
+  "What would you have to write down today to run this again next year?"
+ ],
+ "numbers": [
+  {
+   "label": "Core hours in one sweep",
+   "expr": "200 * 250 * 20 / 3600",
+   "value": 277.8,
+   "unit": "core hours"
+  },
+  {
+   "label": "Core hours asked for in a normal day",
+   "expr": "(30 * 200 * 250 + 270 * 250) * 20 / 3600",
+   "value": 8708,
+   "unit": "core hours"
+  },
+  {
+   "label": "Core hours the pool has in a day",
+   "expr": "16 * 32 * 24",
+   "value": 12288,
+   "unit": "core hours"
+  },
+  {
+   "label": "Cores that come free each second",
+   "expr": "16 * 32 / 20",
+   "value": 25.6,
+   "unit": "cores/s"
+  },
+  {
+   "label": "Quick test on 50 cores",
+   "expr": "250 * 20 / 50",
+   "value": 100,
+   "unit": "s"
+  },
+  {
+   "label": "Central storage load if every piece fetches its file",
+   "expr": "16 * 32 / 20 * 0.5",
+   "value": 12.8,
+   "unit": "GB/s"
+  },
+  {
+   "label": "The same when only 20% must be fetched",
+   "expr": "16 * 32 / 20 * 0.5 * 0.20",
+   "value": 2.56,
+   "unit": "GB/s"
+  },
+  {
+   "label": "Result detail written in a normal day",
+   "expr": "(30 * 200 * 250 + 270 * 250) / 1000000",
+   "value": 1.5675,
+   "unit": "TB"
+  },
+  {
+   "label": "Cost of rented cores on a day of double demand",
+   "expr": "(2 * 8708 - 12288) * 0.02",
+   "value": 102.6,
+   "unit": "$/day"
+  }
+ ],
+ "checklist": [
+  {
+   "area": "requirements",
+   "point": "Finds that quick tests and sweeps have different deadlines and treats them differently"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks whether days can be replayed separately, and finds the strategies that cannot"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks what repeatable means, and lists what has to be recorded for it"
+  },
+  {
+   "area": "numbers",
+   "point": "Compares core hours asked for with core hours available, and sees that capacity is not the main problem"
+  },
+  {
+   "area": "numbers",
+   "point": "Finds that central storage, not the processors, runs out first"
+  },
+  {
+   "area": "design",
+   "point": "Shares cores by person, so one large submission cannot hold up everyone else"
+  },
+  {
+   "area": "design",
+   "point": "Gets a quick test running within seconds, with numbers to show it"
+  },
+  {
+   "area": "design",
+   "point": "Prefers machines that already hold the file, but does not wait long for them"
+  },
+  {
+   "area": "failures",
+   "point": "Repeats only the lost pieces, and ends with one result for each piece even if it ran twice"
+  },
+  {
+   "area": "failures",
+   "point": "Tells a failed machine from a faulty program, and stops the faulty program early"
+  },
+  {
+   "area": "failures",
+   "point": "Explains what continues and what waits when the scheduler itself is down"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Weighs fixed reservations or stopping work against waiting for short pieces to finish"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Decides which results to keep and which to compute again, and says what that costs"
+  }
+ ]
+}

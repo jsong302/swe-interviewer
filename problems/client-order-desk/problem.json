@@ -1,0 +1,1796 @@
+{
+ "id": "client-order-desk",
+ "round": "assist",
+ "title": "Client order desk",
+ "topics": [
+  "order management",
+  "risk limits"
+ ],
+ "entry": {
+  "python": "OrderDesk",
+  "python_file": "order_desk.py",
+  "java_class": "OrderDesk"
+ },
+ "limit_ms": {
+  "python": 4000,
+  "java": 1000
+ },
+ "stages": [
+  {
+   "title": "Fix the bugs",
+   "prompt": "The program has been running for a week. Two problems were reported.\n\nThe risk team says that a client ended the day far above its limit. The client had asked us to cancel a large order and had sent another large order right after that. Both orders were filled in the end.\n\nThe evening check says that some of our positions hold fewer shares than the exchange says we traded. The journal misses the same shares. It happened to a few orders that were filled in many pieces on a busy morning, and never to orders filled in one piece.\n\nFind the cause of each problem and fix it. Everything else must keep working as the README describes. Keep the changes small. No method of `OrderDesk` changes its parameters or its return values.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged"
+   },
+   "examples": [
+    {
+     "name": "A quiet order",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        100000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        300
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        1,
+        100
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        1,
+        100
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        2,
+        200
+       ]
+      ],
+      [
+       "position",
+       [
+        "ash",
+        "ACME"
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "working",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "journal",
+       [
+        "ash",
+        10
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      "ACCEPTED",
+      true,
+      false,
+      true,
+      300,
+      30000,
+      [],
+      [
+       "1 SUBMIT A1 BUY 300 ACME",
+       "2 FILL A1 100",
+       "3 FILL A1 200"
+      ]
+     ]
+    },
+    {
+     "name": "A new order right after a cancel request",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        50000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        400
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "A1"
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A2",
+        "ash",
+        "ACME",
+        "BUY",
+        400
+       ]
+      ],
+      [
+       "cancelled",
+       [
+        "A1"
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A3",
+        "ash",
+        "ACME",
+        "BUY",
+        400
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      "ACCEPTED",
+      true,
+      "OVER_LIMIT",
+      true,
+      "ACCEPTED",
+      40000
+     ]
+    },
+    {
+     "name": "A busy morning",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        100000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        300
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        1,
+        50
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        3,
+        100
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        2,
+        150
+       ]
+      ],
+      [
+       "position",
+       [
+        "ash",
+        "ACME"
+       ]
+      ],
+      [
+       "working",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "journal",
+       [
+        "ash",
+        2
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      "ACCEPTED",
+      true,
+      true,
+      true,
+      300,
+      [],
+      [
+       "3 FILL A1 100",
+       "4 FILL A1 150"
+      ]
+     ]
+    },
+    {
+     "name": "Reducing risk above the limit",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        30000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        300
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        1,
+        300
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        150
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A2",
+        "ash",
+        "ACME",
+        "BUY",
+        1
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A3",
+        "ash",
+        "ACME",
+        "SELL",
+        200
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      "ACCEPTED",
+      true,
+      null,
+      "OVER_LIMIT",
+      "ACCEPTED",
+      45000
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "name": "Cancel twice",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        100000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A2",
+        "ash",
+        "ACME",
+        "SELL",
+        50
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "A1"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "A1"
+       ]
+      ],
+      [
+       "working",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "cancelAll",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "cancelAll",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        1,
+        100
+       ]
+      ],
+      [
+       "cancelled",
+       [
+        "A1"
+       ]
+      ],
+      [
+       "cancelled",
+       [
+        "A2"
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "journal",
+       [
+        "ash",
+        100
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      "ACCEPTED",
+      "ACCEPTED",
+      true,
+      false,
+      [
+       "A2"
+      ],
+      [
+       "A2"
+      ],
+      [],
+      10000,
+      true,
+      false,
+      true,
+      10000,
+      [
+       "1 SUBMIT A1 BUY 100 ACME",
+       "2 SUBMIT A2 SELL 50 ACME",
+       "3 CANCEL A1",
+       "4 CANCEL A2",
+       "5 FILL A1 100",
+       "6 CANCELLED A2"
+      ]
+     ]
+    },
+    {
+     "name": "Late, repeated, and from two orders",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        100000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A2",
+        "ash",
+        "ACME",
+        "SELL",
+        100
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        4,
+        10
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A2",
+        4,
+        20
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        2,
+        30
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        4,
+        10
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        2,
+        30
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        1,
+        40
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        3,
+        20
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        3,
+        20
+       ]
+      ],
+      [
+       "position",
+       [
+        "ash",
+        "ACME"
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      "ACCEPTED",
+      "ACCEPTED",
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      false,
+      80,
+      8000
+     ]
+    },
+    {
+     "name": "No limit, no price",
+     "init": [],
+     "calls": [
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        1
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        1
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A2",
+        "ash",
+        "ACME",
+        "BUY",
+        1
+       ]
+      ],
+      [
+       "setLimit",
+       [
+        "ash",
+        1
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A3",
+        "ash",
+        "ACME",
+        "BUY",
+        1
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A4",
+        "ash",
+        "ACME",
+        "SELL",
+        1
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A5",
+        "ash",
+        "ACME",
+        "SELL",
+        1
+       ]
+      ],
+      [
+       "position",
+       [
+        "ash",
+        "BOLT"
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "journal",
+       [
+        "ash",
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      "NO_PRICE",
+      null,
+      "OVER_LIMIT",
+      null,
+      "ACCEPTED",
+      "ACCEPTED",
+      "OVER_LIMIT",
+      0,
+      1,
+      [
+       "2 SUBMIT A4 SELL 1 ACME"
+      ]
+     ]
+    }
+   ],
+   "opening": "Before you ask the assistant for anything: how do these files work together when a client sends an order, and which rules in the README worry you most?",
+   "hints": [
+    "For the client above its limit, write down what the exchange may still do at each moment, from the cancel request to the end. Compare that with what the program believes at the same moments.",
+    "For the missing shares, look at the journal first. If a fill is not there, which lines of code can have turned it away? What do they assume about the messages?",
+    "The failing test with the cancel needs a list of orders that the program does not have yet. Check who else uses the present list before you change what it contains.",
+    "For `replace`, go through the numbered rules one by one and write down what each says about this request. At least four of them say something.",
+    "For the speed, ask what grows during the day: orders, open orders of the large client, journal lines. For each call, say which of these it walks through.",
+    "In rule 1, separate the numbers that change only when one of the client's orders changes from the number that changes all the time. Only the first kind is worth keeping up to date."
+   ],
+   "probes": [
+    "Which files did you share with the assistant for this change, and what could it not know without the others?",
+    "The program restarts at noon. What would you need to rebuild its state, and is the journal enough?",
+    "The assistant's change passes all visible tests. What do you check before you accept it?",
+    "Two threads now call the desk, one for clients and one for exchange messages. What can go wrong first?",
+    "How would you notice in production that an exposure you keep up to date has drifted from the true one?",
+    "An order gets smaller while a fill is on its way to us. What should happen?"
+   ]
+  },
+  {
+   "title": "Change the size of an order",
+   "prompt": "Clients want to change the size of an order without cancelling it. Add `replace(id, newQty)` to `OrderDesk`. `newQty` is the new total size of the order, including the shares that are already filled, and is at least 1. The exchange applies the change at once.\n\nReturn the first of these that applies:\n\n`NOT_WORKING` if the order is unknown, finished, or waiting for the answer to a cancel request.\n\n`TOO_SMALL` if `newQty` is not larger than the number of shares already filled.\n\n`OVER_LIMIT` if the order gets bigger and the rules do not allow the extra shares.\n\n`ACCEPTED` otherwise. The order then has the new size. A `newQty` equal to the present size is accepted too.\n\nAll the rules in the README hold for this request as well. Its journal line gives the old and the new size, for example `12 REPLACE A7 300 200`.",
+   "signatures": {
+    "python": "replace(id: str, newQty: int) -> str",
+    "java": "String replace(String id, long newQty)"
+   },
+   "examples": [
+    {
+     "name": "A bigger order",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        50000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        300
+       ]
+      ],
+      [
+       "replace",
+       [
+        "A1",
+        500
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "replace",
+       [
+        "A1",
+        501
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "journal",
+       [
+        "ash",
+        10
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      "ACCEPTED",
+      "ACCEPTED",
+      50000,
+      "OVER_LIMIT",
+      50000,
+      [
+       "1 SUBMIT A1 BUY 300 ACME",
+       "2 REPLACE A1 300 500"
+      ]
+     ]
+    },
+    {
+     "name": "A smaller order",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        50000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        300
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        1,
+        100
+       ]
+      ],
+      [
+       "replace",
+       [
+        "A1",
+        150
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "replace",
+       [
+        "A1",
+        100
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        2,
+        50
+       ]
+      ],
+      [
+       "replace",
+       [
+        "A1",
+        400
+       ]
+      ],
+      [
+       "working",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "position",
+       [
+        "ash",
+        "ACME"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      "ACCEPTED",
+      true,
+      "ACCEPTED",
+      15000,
+      "TOO_SMALL",
+      true,
+      "NOT_WORKING",
+      [],
+      150
+     ]
+    },
+    {
+     "name": "No longer possible",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        50000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "SELL",
+        300
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "A1"
+       ]
+      ],
+      [
+       "replace",
+       [
+        "A1",
+        200
+       ]
+      ],
+      [
+       "replace",
+       [
+        "B9",
+        200
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      "ACCEPTED",
+      true,
+      "NOT_WORKING",
+      "NOT_WORKING",
+      30000
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "name": "Places in the queue",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        100000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A2",
+        "ash",
+        "ACME",
+        "BUY",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A3",
+        "ash",
+        "ACME",
+        "BUY",
+        100
+       ]
+      ],
+      [
+       "replace",
+       [
+        "A1",
+        90
+       ]
+      ],
+      [
+       "working",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "replace",
+       [
+        "A1",
+        90
+       ]
+      ],
+      [
+       "working",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "replace",
+       [
+        "A1",
+        5000
+       ]
+      ],
+      [
+       "working",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "replace",
+       [
+        "A1",
+        95
+       ]
+      ],
+      [
+       "working",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "journal",
+       [
+        "ash",
+        100
+       ]
+      ],
+      [
+       "cancelAll",
+       [
+        "ash"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      "ACCEPTED",
+      "ACCEPTED",
+      "ACCEPTED",
+      "ACCEPTED",
+      [
+       "A1",
+       "A2",
+       "A3"
+      ],
+      "ACCEPTED",
+      [
+       "A1",
+       "A2",
+       "A3"
+      ],
+      "OVER_LIMIT",
+      [
+       "A1",
+       "A2",
+       "A3"
+      ],
+      "ACCEPTED",
+      [
+       "A2",
+       "A3",
+       "A1"
+      ],
+      [
+       "1 SUBMIT A1 BUY 100 ACME",
+       "2 SUBMIT A2 BUY 100 ACME",
+       "3 SUBMIT A3 BUY 100 ACME",
+       "4 REPLACE A1 100 90",
+       "5 REPLACE A1 90 90",
+       "6 REPLACE A1 90 95"
+      ],
+      [
+       "A2",
+       "A3",
+       "A1"
+      ]
+     ]
+    },
+    {
+     "name": "Growing after fills",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        30000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        200
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        2,
+        150
+       ]
+      ],
+      [
+       "replace",
+       [
+        "A1",
+        300
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        1,
+        150
+       ]
+      ],
+      [
+       "working",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "replace",
+       [
+        "A1",
+        301
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      "ACCEPTED",
+      true,
+      "ACCEPTED",
+      30000,
+      true,
+      [],
+      "NOT_WORKING"
+     ]
+    },
+    {
+     "name": "Growing on the other side",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        30000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        300
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        1,
+        300
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A2",
+        "ash",
+        "ACME",
+        "SELL",
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        200
+       ]
+      ],
+      [
+       "replace",
+       [
+        "A2",
+        600
+       ]
+      ],
+      [
+       "replace",
+       [
+        "A2",
+        601
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      "ACCEPTED",
+      true,
+      "ACCEPTED",
+      null,
+      "ACCEPTED",
+      "OVER_LIMIT",
+      60000
+     ]
+    }
+   ],
+   "opening": "Before you ask the assistant for anything: how do these files work together when a client sends an order, and which rules in the README worry you most?",
+   "hints": [
+    "For the client above its limit, write down what the exchange may still do at each moment, from the cancel request to the end. Compare that with what the program believes at the same moments.",
+    "For the missing shares, look at the journal first. If a fill is not there, which lines of code can have turned it away? What do they assume about the messages?",
+    "The failing test with the cancel needs a list of orders that the program does not have yet. Check who else uses the present list before you change what it contains.",
+    "For `replace`, go through the numbered rules one by one and write down what each says about this request. At least four of them say something.",
+    "For the speed, ask what grows during the day: orders, open orders of the large client, journal lines. For each call, say which of these it walks through.",
+    "In rule 1, separate the numbers that change only when one of the client's orders changes from the number that changes all the time. Only the first kind is worth keeping up to date."
+   ],
+   "probes": [
+    "Which files did you share with the assistant for this change, and what could it not know without the others?",
+    "The program restarts at noon. What would you need to rebuild its state, and is the journal enough?",
+    "The assistant's change passes all visible tests. What do you check before you accept it?",
+    "Two threads now call the desk, one for clients and one for exchange messages. What can go wrong first?",
+    "How would you notice in production that an exposure you keep up to date has drifted from the true one?",
+    "An order gets smaller while a fill is on its way to us. What should happen?"
+   ]
+  },
+  {
+   "title": "A full trading day",
+   "prompt": "The desk has grown and the program no longer keeps up. A day now has 20,000 orders and about 80,000 calls in total. There are 200 clients, and each trades up to 10 of the 500 symbols. One large client sends half of all orders and has thousands of open orders at the same time. Prices change all day, as often as orders arrive. The screens ask for exposures, working orders and the last few journal lines all the time.\n\nMake the program fast enough to handle such a day in 4 seconds in Python or 1 second in Java. All answers must stay exactly the same, and all rules still hold. You may change any file and the methods inside it, but `OrderDesk` keeps its methods.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged"
+   },
+   "examples": [
+    {
+     "name": "Prices move between questions",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        50000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "price",
+       [
+        "BOLT",
+        10
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        300
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A2",
+        "ash",
+        "BOLT",
+        "SELL",
+        500
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "price",
+       [
+        "BOLT",
+        40
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A3",
+        "ash",
+        "ACME",
+        "BUY",
+        1
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        90
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A4",
+        "ash",
+        "ACME",
+        "BUY",
+        1
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      "ACCEPTED",
+      "ACCEPTED",
+      35000,
+      null,
+      50000,
+      "OVER_LIMIT",
+      null,
+      "ACCEPTED",
+      47090
+     ]
+    },
+    {
+     "name": "Two clients in one day",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        50000
+       ]
+      ],
+      [
+       "setLimit",
+       [
+        "birch",
+        50000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "B1",
+        "birch",
+        "ACME",
+        "SELL",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A2",
+        "ash",
+        "ACME",
+        "SELL",
+        200
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        1,
+        100
+       ]
+      ],
+      [
+       "filled",
+       [
+        "B1",
+        1,
+        40
+       ]
+      ],
+      [
+       "cancelAll",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A2",
+        1,
+        200
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "birch"
+       ]
+      ],
+      [
+       "journal",
+       [
+        "ash",
+        3
+       ]
+      ],
+      [
+       "journal",
+       [
+        "birch",
+        3
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      "ACCEPTED",
+      "ACCEPTED",
+      "ACCEPTED",
+      true,
+      true,
+      [
+       "A2"
+      ],
+      true,
+      10000,
+      10000,
+      [
+       "4 FILL A1 100",
+       "6 CANCEL A2",
+       "7 FILL A2 200"
+      ],
+      [
+       "2 SUBMIT B1 SELL 100 ACME",
+       "5 FILL B1 40"
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "name": "Waiting for the answer",
+     "init": [],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ash",
+        50000
+       ]
+      ],
+      [
+       "price",
+       [
+        "ACME",
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A1",
+        "ash",
+        "ACME",
+        "BUY",
+        200
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A2",
+        "ash",
+        "ACME",
+        "BUY",
+        200
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        1,
+        50
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "A1"
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A3",
+        "ash",
+        "ACME",
+        "BUY",
+        101
+       ]
+      ],
+      [
+       "filled",
+       [
+        "A1",
+        2,
+        50
+       ]
+      ],
+      [
+       "cancelled",
+       [
+        "A1"
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A4",
+        "ash",
+        "ACME",
+        "BUY",
+        200
+       ]
+      ],
+      [
+       "submit",
+       [
+        "A5",
+        "ash",
+        "ACME",
+        "BUY",
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      "ACCEPTED",
+      "ACCEPTED",
+      true,
+      true,
+      40000,
+      "OVER_LIMIT",
+      true,
+      true,
+      30000,
+      "ACCEPTED",
+      "OVER_LIMIT"
+     ]
+    }
+   ],
+   "opening": "Before you ask the assistant for anything: how do these files work together when a client sends an order, and which rules in the README worry you most?",
+   "hints": [
+    "For the client above its limit, write down what the exchange may still do at each moment, from the cancel request to the end. Compare that with what the program believes at the same moments.",
+    "For the missing shares, look at the journal first. If a fill is not there, which lines of code can have turned it away? What do they assume about the messages?",
+    "The failing test with the cancel needs a list of orders that the program does not have yet. Check who else uses the present list before you change what it contains.",
+    "For `replace`, go through the numbered rules one by one and write down what each says about this request. At least four of them say something.",
+    "For the speed, ask what grows during the day: orders, open orders of the large client, journal lines. For each call, say which of these it walks through.",
+    "In rule 1, separate the numbers that change only when one of the client's orders changes from the number that changes all the time. Only the first kind is worth keeping up to date."
+   ],
+   "probes": [
+    "Which files did you share with the assistant for this change, and what could it not know without the others?",
+    "The program restarts at noon. What would you need to rebuild its state, and is the journal enough?",
+    "The assistant's change passes all visible tests. What do you check before you accept it?",
+    "Two threads now call the desk, one for clients and one for exchange messages. What can go wrong first?",
+    "How would you notice in production that an exposure you keep up to date has drifted from the true one?",
+    "An order gets smaller while a fill is on its way to us. What should happen?"
+   ]
+  }
+ ],
+ "opening": "Before you ask the assistant for anything: how do these files work together when a client sends an order, and which rules in the README worry you most?",
+ "hints": [
+  "For the client above its limit, write down what the exchange may still do at each moment, from the cancel request to the end. Compare that with what the program believes at the same moments.",
+  "For the missing shares, look at the journal first. If a fill is not there, which lines of code can have turned it away? What do they assume about the messages?",
+  "The failing test with the cancel needs a list of orders that the program does not have yet. Check who else uses the present list before you change what it contains.",
+  "For `replace`, go through the numbered rules one by one and write down what each says about this request. At least four of them say something.",
+  "For the speed, ask what grows during the day: orders, open orders of the large client, journal lines. For each call, say which of these it walks through.",
+  "In rule 1, separate the numbers that change only when one of the client's orders changes from the number that changes all the time. Only the first kind is worth keeping up to date."
+ ],
+ "probes": [
+  "Which files did you share with the assistant for this change, and what could it not know without the others?",
+  "The program restarts at noon. What would you need to rebuild its state, and is the journal enough?",
+  "The assistant's change passes all visible tests. What do you check before you accept it?",
+  "Two threads now call the desk, one for clients and one for exchange messages. What can go wrong first?",
+  "How would you notice in production that an exposure you keep up to date has drifted from the true one?",
+  "An order gets smaller while a fill is on its way to us. What should happen?"
+ ],
+ "checklist": [
+  "Reads the README and follows one order through the files before asking for a change",
+  "Explains each bug as a broken rule, with the messages that trigger it, before fixing it",
+  "Gives the assistant the rule and every file that matters, not only the file to be changed",
+  "Notices that the lists clients see and the shares that count against the limit are different sets of orders",
+  "Checks proposals for `replace` against each rule: extra shares only, place in the queue, one journal line, nothing changed on refusal",
+  "Says which work grows with the day before asking for speed, and finds more than one place",
+  "Rejects a kept exposure total that a price change makes wrong",
+  "Lists every event that changes a kept count, and tests a cancel request followed by a fill",
+  "Runs the tests after each accepted change, not only at the end"
+ ]
+}

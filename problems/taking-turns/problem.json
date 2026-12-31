@@ -1,0 +1,182 @@
+{
+ "id": "taking-turns",
+ "round": "test",
+ "level": 2,
+ "title": "Taking turns",
+ "topics": [
+  "order matching",
+  "fairness"
+ ],
+ "entry": {
+  "python": "fills",
+  "java_class": "TakingTurns",
+  "java_method": "fills"
+ },
+ "limit_ms": {
+  "python": 5000,
+  "java": 1500
+ },
+ "starter": {
+  "python": "def fills(kinds, values):\n    pass\n",
+  "java": "import java.util.*;\n\nclass TakingTurns {\n    static long[] fills(String[] kinds, long[] values) {\n        return null;\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Taking turns",
+   "prompt": "On some venues, orders waiting at the same price share trades by taking turns, so that one very large order cannot keep the small ones waiting. Write `fills(kinds, values)`, which replays the events at one price and returns how many lots each order received. A lot is the smallest amount that can trade.\n\nEvent `i` has a kind and a value:\n\n`ORDER`: a new order for `values[i]` lots arrives. Orders are numbered 1, 2, 3 and so on as they arrive.\n\n`CANCEL`: order number `values[i]` is withdrawn. It keeps the lots it has received. That order has always arrived before, but it may already be complete or cancelled. In that case nothing happens.\n\n`TRADE`: `values[i]` lots are handed out to the open orders, one lot at a time.\n\nAn order is open from its arrival until it has received all its lots or is cancelled. Each single lot goes to the first open order that arrived after the order which got the previous lot. If there is no such order, it goes to the oldest open order. The very first lot of all goes to the oldest open order.\n\nThe previous lot may have been handed out in an earlier trade, and the order that got it may be complete or cancelled by now. The rule stays the same. If no order is open, the rest of the trade is lost.\n\nReturn a list with one number for each order, in order of arrival: the lots it has received after the last event. If there were no orders, return an empty list.\n\nIn the first example, the first trade gives its lots to orders 1, 2, 3 and 1, which completes order 2. The second trade gives its lots to orders 3, 1 and 3.\n\nLimits: 0 to 100,000 events. The lots of one order or one trade are from 1 to 1,000,000,000, so totals can pass 32 bits. Tens of thousands of orders may be open at once.",
+   "signatures": {
+    "python": "fills(kinds, values) -> list[int]",
+    "java": "static long[] fills(String[] kinds, long[] values)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       "ORDER",
+       "ORDER",
+       "ORDER",
+       "TRADE",
+       "TRADE"
+      ],
+      [
+       5,
+       1,
+       5,
+       4,
+       3
+      ]
+     ],
+     "expected": [
+      3,
+      1,
+      3
+     ]
+    },
+    {
+     "args": [
+      [
+       "ORDER",
+       "ORDER",
+       "TRADE",
+       "ORDER",
+       "TRADE",
+       "CANCEL",
+       "TRADE"
+      ],
+      [
+       10,
+       10,
+       1,
+       10,
+       3,
+       1,
+       2
+      ]
+     ],
+     "expected": [
+      2,
+      2,
+      2
+     ]
+    },
+    {
+     "args": [
+      [
+       "ORDER",
+       "TRADE",
+       "ORDER",
+       "TRADE",
+       "CANCEL"
+      ],
+      [
+       2,
+       5,
+       3,
+       1,
+       1
+      ]
+     ],
+     "expected": [
+      2,
+      1
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      [],
+      []
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       "TRADE"
+      ],
+      [
+       5
+      ]
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       "ORDER",
+       "ORDER",
+       "ORDER",
+       "TRADE",
+       "CANCEL",
+       "TRADE"
+      ],
+      [
+       4,
+       4,
+       4,
+       2,
+       2,
+       1
+      ]
+     ],
+     "expected": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "args": [
+      [
+       "ORDER",
+       "ORDER",
+       "TRADE",
+       "ORDER",
+       "TRADE"
+      ],
+      [
+       4,
+       4,
+       2,
+       4,
+       2
+      ]
+     ],
+     "expected": [
+      2,
+      1,
+      1
+     ]
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Sees that handing out single lots cannot finish, and says what can be skipped",
+  "Keeps the turn between trades, also when the order that got the last lot has gone",
+  "Places a new order behind the newest one, not behind the one served last",
+  "Finds the cost of many small trades against many open orders",
+  "Checks the fast answer against a lot-by-lot version, or says that this is how to test it"
+ ]
+}

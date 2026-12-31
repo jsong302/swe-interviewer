@@ -1,0 +1,1003 @@
+{
+ "id": "missing-feed-messages",
+ "round": "live",
+ "title": "Missing feed messages",
+ "topics": [
+  "market data",
+  "networking"
+ ],
+ "entry": {
+  "python": "FeedTracker",
+  "java_class": "FeedTracker"
+ },
+ "limit_ms": {
+  "python": 2500,
+  "java": 1000
+ },
+ "starter": {
+  "python": "class FeedTracker:\n    def __init__(self):\n        pass\n\n    def receive(self, first, last):\n        pass\n\n    def nextNeeded(self):\n        pass\n\n    def missing(self):\n        pass\n",
+  "java": "import java.util.*;\n\nclass FeedTracker {\n    FeedTracker() {\n    }\n\n    long receive(long first, long last) {\n        return 0;\n    }\n\n    long nextNeeded() {\n        return 0;\n    }\n\n    List<long[]> missing() {\n        return null;\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "What has arrived",
+   "prompt": "An exchange numbers its price messages 1, 2, 3 and so on. It sends them in packets, and one packet holds several messages with consecutive numbers. To survive network trouble, it sends everything on two separate lines. Packets can be lost, arrive late, or arrive twice. The two lines also cut the messages into packets differently, so one packet may hold some messages we already have and some we do not.\n\nBuild the tracker that knows which messages have arrived. The messages themselves are stored elsewhere.\n\n`receive(first, last)` records a packet holding the messages `first` to `last`, both included, with 1 <= `first` <= `last`. It returns how many of those messages had not arrived before.\n\n`nextNeeded()` returns the lowest number that has not arrived yet. At the start this is 1.\n\n`missing()` returns every number that has not arrived although a higher number has. Return them as ranges `[from, to]`, both ends included, lowest first. Each range must be as long as possible, so two ranges never sit directly next to each other. Return an empty list if nothing is missing.\n\nFor now, expect a few hundred packets and numbers up to 10,000.",
+   "signatures": {
+    "python": "receive(first, last) -> int; nextNeeded() -> int; missing() -> list[list[int]]",
+    "java": "long receive(long first, long last); long nextNeeded(); List<long[]> missing()"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "receive",
+       [
+        1,
+        3
+       ]
+      ],
+      [
+       "receive",
+       [
+        6,
+        8
+       ]
+      ],
+      [
+       "nextNeeded",
+       []
+      ],
+      [
+       "missing",
+       []
+      ],
+      [
+       "receive",
+       [
+        3,
+        6
+       ]
+      ],
+      [
+       "nextNeeded",
+       []
+      ],
+      [
+       "missing",
+       []
+      ]
+     ],
+     "expected": [
+      3,
+      3,
+      4,
+      [
+       [
+        4,
+        5
+       ]
+      ],
+      2,
+      9,
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "receive",
+       [
+        5,
+        6
+       ]
+      ],
+      [
+       "receive",
+       [
+        10,
+        10
+       ]
+      ],
+      [
+       "missing",
+       []
+      ],
+      [
+       "receive",
+       [
+        8,
+        8
+       ]
+      ],
+      [
+       "missing",
+       []
+      ],
+      [
+       "receive",
+       [
+        5,
+        6
+       ]
+      ],
+      [
+       "nextNeeded",
+       []
+      ]
+     ],
+     "expected": [
+      2,
+      1,
+      [
+       [
+        1,
+        4
+       ],
+       [
+        7,
+        9
+       ]
+      ],
+      1,
+      [
+       [
+        1,
+        4
+       ],
+       [
+        7,
+        7
+       ],
+       [
+        9,
+        9
+       ]
+      ],
+      0,
+      1
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "nextNeeded",
+       []
+      ],
+      [
+       "missing",
+       []
+      ]
+     ],
+     "expected": [
+      1,
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "receive",
+       [
+        1,
+        1
+       ]
+      ],
+      [
+       "nextNeeded",
+       []
+      ],
+      [
+       "missing",
+       []
+      ],
+      [
+       "receive",
+       [
+        1,
+        1
+       ]
+      ],
+      [
+       "nextNeeded",
+       []
+      ]
+     ],
+     "expected": [
+      1,
+      2,
+      [],
+      0,
+      2
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "receive",
+       [
+        4,
+        6
+       ]
+      ],
+      [
+       "receive",
+       [
+        1,
+        3
+       ]
+      ],
+      [
+       "nextNeeded",
+       []
+      ],
+      [
+       "missing",
+       []
+      ]
+     ],
+     "expected": [
+      3,
+      3,
+      7,
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "receive",
+       [
+        2,
+        9
+       ]
+      ],
+      [
+       "receive",
+       [
+        4,
+        5
+       ]
+      ],
+      [
+       "missing",
+       []
+      ],
+      [
+       "receive",
+       [
+        1,
+        20
+       ]
+      ],
+      [
+       "nextNeeded",
+       []
+      ]
+     ],
+     "expected": [
+      8,
+      0,
+      [
+       [
+        1,
+        1
+       ]
+      ],
+      12,
+      21
+     ]
+    }
+   ],
+   "opening": "A packet comes in. What are the different ways it can relate to what you already have?",
+   "hints": [
+    "Make up five packets with a loss, a repeat and a partial repeat, and work out the answers by hand. What did you write down?",
+    "Which facts about the past do all three calls need?",
+    "With numbers up to 10,000, remembering each number that arrived is good enough. The three answers can be worked out from that and the highest number seen."
+   ],
+   "probes": [
+    "Which of the three calls would you expect to be called most often, and is it the cheap one?",
+    "How do you tell a late message from a repeated one?",
+    "What would you do with a packet whose numbers are far beyond anything seen so far?"
+   ]
+  },
+  {
+   "title": "A bad network day",
+   "prompt": "The tracker now runs on the full feed. Numbers go up to 1,000,000,000,000 (ten to the power 12). There are hundreds of thousands of packets a day. Most hold a few messages, but after an outage the exchange sends the whole day again, and one call to `receive` may then cover a billion messages or more. This can happen many times in a day.\n\nOn a bad day, tens of thousands of separate ranges are missing at the same time, and the missing messages arrive in any order.\n\nThe results do not change. `receive` and `nextNeeded` are called for every packet and must be fast. `missing` is called rarely, and may take time in proportion to the number of ranges it returns.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "receive",
+       [
+        1,
+        1000000
+       ]
+      ],
+      [
+       "receive",
+       [
+        2000001,
+        3000000
+       ]
+      ],
+      [
+       "missing",
+       []
+      ],
+      [
+       "receive",
+       [
+        500000,
+        2500000
+       ]
+      ],
+      [
+       "nextNeeded",
+       []
+      ],
+      [
+       "missing",
+       []
+      ]
+     ],
+     "expected": [
+      1000000,
+      1000000,
+      [
+       [
+        1000001,
+        2000000
+       ]
+      ],
+      1000000,
+      3000001,
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "receive",
+       [
+        10,
+        12
+       ]
+      ],
+      [
+       "receive",
+       [
+        20,
+        22
+       ]
+      ],
+      [
+       "receive",
+       [
+        30,
+        32
+       ]
+      ],
+      [
+       "receive",
+       [
+        11,
+        31
+       ]
+      ],
+      [
+       "missing",
+       []
+      ],
+      [
+       "receive",
+       [
+        1,
+        9
+       ]
+      ],
+      [
+       "nextNeeded",
+       []
+      ]
+     ],
+     "expected": [
+      3,
+      3,
+      3,
+      14,
+      [
+       [
+        1,
+        9
+       ]
+      ],
+      9,
+      33
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "receive",
+       [
+        1,
+        2000000
+       ]
+      ],
+      [
+       "receive",
+       [
+        1,
+        2000000
+       ]
+      ],
+      [
+       "receive",
+       [
+        7,
+        7
+       ]
+      ],
+      [
+       "nextNeeded",
+       []
+      ],
+      [
+       "missing",
+       []
+      ]
+     ],
+     "expected": [
+      2000000,
+      0,
+      0,
+      2000001,
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "receive",
+       [
+        2,
+        2
+       ]
+      ],
+      [
+       "receive",
+       [
+        4,
+        4
+       ]
+      ],
+      [
+       "receive",
+       [
+        6,
+        6
+       ]
+      ],
+      [
+       "receive",
+       [
+        8,
+        8
+       ]
+      ],
+      [
+       "receive",
+       [
+        3,
+        7
+       ]
+      ],
+      [
+       "missing",
+       []
+      ],
+      [
+       "receive",
+       [
+        1,
+        8
+       ]
+      ],
+      [
+       "nextNeeded",
+       []
+      ]
+     ],
+     "expected": [
+      1,
+      1,
+      1,
+      1,
+      3,
+      [
+       [
+        1,
+        1
+       ]
+      ],
+      1,
+      9
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "receive",
+       [
+        1,
+        10
+       ]
+      ],
+      [
+       "receive",
+       [
+        12,
+        20
+       ]
+      ],
+      [
+       "receive",
+       [
+        11,
+        11
+       ]
+      ],
+      [
+       "nextNeeded",
+       []
+      ],
+      [
+       "missing",
+       []
+      ]
+     ],
+     "expected": [
+      10,
+      9,
+      1,
+      21,
+      []
+     ]
+    }
+   ],
+   "opening": "What does your first version do with a packet that covers a billion messages?",
+   "hints": [
+    "What decides how much memory you need: the messages, the packets, or something else?",
+    "Look at the examples again. How would you describe to a colleague on the phone what has arrived so far?",
+    "When a packet arrives, which of the things you have stored can it affect? Where are they?",
+    "What should your stored data look like right after a packet fills a hole completely?"
+   ],
+   "probes": [
+    "One packet can touch very many of the things you stored. What does that do to the cost over a whole day?",
+    "What is the worst feed for your memory, and how much would it need?",
+    "Would you choose the same structure if at most ten ranges were ever missing at once?"
+   ]
+  },
+  {
+   "title": "Ask for them again",
+   "prompt": "The exchange has a separate replay connection. We send it ranges of numbers, and it sends those messages again. It limits how many messages we may ask for at a time, and it disconnects clients that ask for the same message twice on one connection.\n\nAdd `request(maxCount)`. It chooses the numbers to ask for now and returns them as ranges in the same form as `missing()`: lowest first, each as long as possible. It takes the lowest numbers that are missing (in the sense of `missing()`) and have not been asked for yet. It takes `maxCount` numbers in total, or all of them if there are fewer. A range may be cut to fit. `maxCount` is from 1 to 1,000,000,000. The numbers returned now count as asked for. Return an empty list if there is nothing to ask for.\n\nAdd `replayLost()`, which returns nothing. The replay connection has dropped, and answers still on their way will not come. Every number asked for so far that is still missing may be asked for again.\n\nNumbers that were asked for remain in `missing()` until they arrive. Messages from a replay come in through `receive` like any others, and may also arrive on the normal lines first.\n\n`request` is called very often with a small `maxCount`, while tens of thousands of ranges are missing and many of them have already been asked for. It must be fast then. `replayLost` happens a few times a day and may take time in proportion to the number of missing ranges.",
+   "signatures": {
+    "python": "request(max_count) -> list[list[int]]; replayLost() -> None",
+    "java": "List<long[]> request(long maxCount); void replayLost()"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "receive",
+       [
+        4,
+        5
+       ]
+      ],
+      [
+       "receive",
+       [
+        10,
+        10
+       ]
+      ],
+      [
+       "request",
+       [
+        5
+       ]
+      ],
+      [
+       "request",
+       [
+        5
+       ]
+      ],
+      [
+       "request",
+       [
+        5
+       ]
+      ],
+      [
+       "missing",
+       []
+      ],
+      [
+       "receive",
+       [
+        1,
+        3
+       ]
+      ],
+      [
+       "replayLost",
+       []
+      ],
+      [
+       "request",
+       [
+        5
+       ]
+      ]
+     ],
+     "expected": [
+      2,
+      1,
+      [
+       [
+        1,
+        3
+       ],
+       [
+        6,
+        7
+       ]
+      ],
+      [
+       [
+        8,
+        9
+       ]
+      ],
+      [],
+      [
+       [
+        1,
+        3
+       ],
+       [
+        6,
+        9
+       ]
+      ],
+      3,
+      null,
+      [
+       [
+        6,
+        9
+       ]
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "receive",
+       [
+        8,
+        8
+       ]
+      ],
+      [
+       "request",
+       [
+        2
+       ]
+      ],
+      [
+       "receive",
+       [
+        4,
+        4
+       ]
+      ],
+      [
+       "request",
+       [
+        2
+       ]
+      ],
+      [
+       "receive",
+       [
+        12,
+        12
+       ]
+      ],
+      [
+       "request",
+       [
+        100
+       ]
+      ],
+      [
+       "nextNeeded",
+       []
+      ]
+     ],
+     "expected": [
+      1,
+      [
+       [
+        1,
+        2
+       ]
+      ],
+      1,
+      [
+       [
+        3,
+        3
+       ],
+       [
+        5,
+        5
+       ]
+      ],
+      1,
+      [
+       [
+        6,
+        7
+       ],
+       [
+        9,
+        11
+       ]
+      ],
+      1
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "request",
+       [
+        5
+       ]
+      ],
+      [
+       "replayLost",
+       []
+      ],
+      [
+       "request",
+       [
+        5
+       ]
+      ],
+      [
+       "receive",
+       [
+        1,
+        5
+       ]
+      ],
+      [
+       "request",
+       [
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      [],
+      null,
+      [],
+      5,
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "receive",
+       [
+        2000000,
+        2000000
+       ]
+      ],
+      [
+       "request",
+       [
+        1000000
+       ]
+      ],
+      [
+       "request",
+       [
+        1
+       ]
+      ],
+      [
+       "replayLost",
+       []
+      ],
+      [
+       "request",
+       [
+        1
+       ]
+      ],
+      [
+       "request",
+       [
+        1000000000
+       ]
+      ]
+     ],
+     "expected": [
+      1,
+      [
+       [
+        1,
+        1000000
+       ]
+      ],
+      [
+       [
+        1000001,
+        1000001
+       ]
+      ],
+      null,
+      [
+       [
+        1,
+        1
+       ]
+      ],
+      [
+       [
+        2,
+        1999999
+       ]
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "receive",
+       [
+        10,
+        10
+       ]
+      ],
+      [
+       "request",
+       [
+        4
+       ]
+      ],
+      [
+       "receive",
+       [
+        2,
+        6
+       ]
+      ],
+      [
+       "replayLost",
+       []
+      ],
+      [
+       "request",
+       [
+        3
+       ]
+      ],
+      [
+       "receive",
+       [
+        1,
+        1
+       ]
+      ],
+      [
+       "replayLost",
+       []
+      ],
+      [
+       "request",
+       [
+        9
+       ]
+      ]
+     ],
+     "expected": [
+      1,
+      [
+       [
+        1,
+        4
+       ]
+      ],
+      5,
+      null,
+      [
+       [
+        1,
+        1
+       ],
+       [
+        7,
+        8
+       ]
+      ],
+      1,
+      null,
+      [
+       [
+        7,
+        9
+       ]
+      ]
+     ]
+    }
+   ],
+   "opening": "Besides what has arrived, what do you now have to know about a number?",
+   "hints": [
+    "When you look for the next number to ask for, which numbers must you be able to skip without looking at each?",
+    "A hole can be partly asked for, and partly filled on the normal lines. Try drawing one such hole. What do you need to store about it?",
+    "Which numbers will you never ask for as things stand? Is that a question you have already solved?",
+    "What should happen to your extra data when a packet arrives, and when the connection drops?"
+   ],
+   "probes": [
+    "What does `request` cost when most holes have already been asked for?",
+    "The replay connection is up, but one answer never comes. What would you add?",
+    "How should a strategy treat its prices while a hole is still open?"
+   ]
+  }
+ ],
+ "checklist": [
+  "Lists the ways a packet can relate to earlier ones before coding: new, repeated, partly repeated, spanning a hole",
+  "Says that memory should follow the number of holes and not the number of messages",
+  "Joins ranges that sit directly next to each other, and tests that case",
+  "Explains why a packet that swallows many ranges is still cheap over the day",
+  "Compares a tree with a sorted array for realistic sizes",
+  "Counts new messages correctly when one packet covers several ranges",
+  "Reuses the stage 2 structure for stage 3 instead of writing a second one",
+  "Handles a hole that is only partly asked for, and one that fills while a request is open",
+  "Avoids going through all missing ranges on each request"
+ ]
+}

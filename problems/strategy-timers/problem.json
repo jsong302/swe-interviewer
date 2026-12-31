@@ -1,0 +1,891 @@
+{
+ "id": "strategy-timers",
+ "round": "live",
+ "title": "Strategy timers",
+ "topics": [
+  "scheduling",
+  "strategy infrastructure"
+ ],
+ "entry": {
+  "python": "Timers",
+  "java_class": "Timers"
+ },
+ "limit_ms": {
+  "python": 2000,
+  "java": 1200
+ },
+ "starter": {
+  "python": "class Timers:\n    def __init__(self):\n        pass\n\n    def start(self, strategy, name, delay):\n        pass\n\n    def advance(self, now):\n        pass\n",
+  "java": "import java.util.*;\n\nclass Timers {\n    Timers() {\n    }\n\n    void start(String strategy, String name, long delay) {\n    }\n\n    List<String> advance(long now) {\n        return List.of();\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Call me later",
+   "prompt": "Trading strategies often ask to be called back after a delay, for example to try an order again. Write a class `Timers` that keeps these requests for all strategies.\n\nThe class never reads a real clock. It has its own clock, in whole milliseconds, which starts at 0 and moves only when `advance` is called.\n\n`start(strategy, name, delay)` starts a timer that is due `delay` ms after the current clock. `delay` is 0 or more. A timer is identified by its strategy and its name together, so two strategies may use the same name. If that timer is already running, the new one replaces it: the old due time is forgotten, and the timer counts as started now.\n\n`advance(now)` moves the clock to `now`. It returns the timers that are due at or before `now`, each written as `\"strategy/name\"`, and removes them. The earliest due time comes first. Timers due at the same time come in the order they were started, across all strategies. If nothing is due, it returns an empty list.\n\n`now` is never earlier than the current clock, but it may be equal to it. `start` itself never fires a timer. One with a delay of 0 fires at the next `advance`, even if the clock does not move. A timer that has fired is gone, and its name may be used again.\n\nStrategy names and timer names contain only letters and digits. Expect a few hundred calls.",
+   "signatures": {
+    "python": "start(strategy, name, delay) -> None; advance(now) -> list[str]",
+    "java": "void start(String strategy, String name, long delay); List<String> advance(long now)"
+   },
+   "opening": "What do you need to remember about each timer to return them in the right order?",
+   "hints": [
+    "Two timers are due at the same moment. What decides which comes first, and do you store it?",
+    "What happens to the first request when the same timer is started again? Trace it through your code.",
+    "Can you get each timer's place in the answer from facts you fix once, when it starts?"
+   ],
+   "probes": [
+    "Why might we pass the time in rather than let the class read the system clock?",
+    "The machine stalls and the next advance jumps ten seconds. What do the strategies see, and is that what you would want?",
+    "What should happen if now goes backwards, given that the caller promised it will not?"
+   ],
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "start",
+       [
+        "mm",
+        "retry",
+        50
+       ]
+      ],
+      [
+       "start",
+       [
+        "arb",
+        "retry",
+        20
+       ]
+      ],
+      [
+       "advance",
+       [
+        19
+       ]
+      ],
+      [
+       "advance",
+       [
+        50
+       ]
+      ],
+      [
+       "advance",
+       [
+        60
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [],
+      [
+       "arb/retry",
+       "mm/retry"
+      ],
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "start",
+       [
+        "mm",
+        "a",
+        30
+       ]
+      ],
+      [
+       "start",
+       [
+        "arb",
+        "b",
+        30
+       ]
+      ],
+      [
+       "start",
+       [
+        "mm",
+        "a",
+        30
+       ]
+      ],
+      [
+       "advance",
+       [
+        30
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       "arb/b",
+       "mm/a"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "start",
+       [
+        "mm",
+        "a",
+        10
+       ]
+      ],
+      [
+       "advance",
+       [
+        5
+       ]
+      ],
+      [
+       "start",
+       [
+        "mm",
+        "a",
+        10
+       ]
+      ],
+      [
+       "advance",
+       [
+        10
+       ]
+      ],
+      [
+       "advance",
+       [
+        15
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      [],
+      null,
+      [],
+      [
+       "mm/a"
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "start",
+       [
+        "mm",
+        "a",
+        0
+       ]
+      ],
+      [
+       "advance",
+       [
+        0
+       ]
+      ],
+      [
+       "advance",
+       [
+        0
+       ]
+      ],
+      [
+       "start",
+       [
+        "mm",
+        "a",
+        0
+       ]
+      ],
+      [
+       "advance",
+       [
+        3
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      [
+       "mm/a"
+      ],
+      [],
+      null,
+      [
+       "mm/a"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "advance",
+       [
+        0
+       ]
+      ],
+      [
+       "advance",
+       [
+        100
+       ]
+      ],
+      [
+       "start",
+       [
+        "z",
+        "z",
+        5
+       ]
+      ],
+      [
+       "start",
+       [
+        "a",
+        "a",
+        5
+       ]
+      ],
+      [
+       "start",
+       [
+        "m",
+        "m",
+        4
+       ]
+      ],
+      [
+       "advance",
+       [
+        105
+       ]
+      ]
+     ],
+     "expected": [
+      [],
+      [],
+      null,
+      null,
+      null,
+      [
+       "m/m",
+       "z/z",
+       "a/a"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Most never fire",
+   "prompt": "In production, almost no timer fires. A strategy starts a timeout with every order, and the exchange's reply nearly always arrives first.\n\nAdd `cancel(strategy, name)`. It removes a running timer and returns true. It returns false if that timer is not running: it was never started, has already fired, or was already cancelled. The name may be started again afterwards.\n\nThe engine calls `advance` after every message it handles, and usually nothing is due. Expect 40,000 timers running at once, and then tens of thousands of cancels, starts, replacements and advances, all mixed together. The rules of `start` and `advance` stay the same.",
+   "signatures": {
+    "python": "cancel(strategy, name) -> bool",
+    "java": "boolean cancel(String strategy, String name)"
+   },
+   "opening": "With 40,000 timers running, what does each method cost in the code you have now?",
+   "hints": [
+    "Which of the three methods is called most often, and what is its usual answer?",
+    "You need to find a timer in two ways: by its name, and by being next. Can one structure do both well?",
+    "If removing a cancelled timer at once is expensive, when is the latest moment you could deal with it? How would you know that it was cancelled and not started again?"
+   ],
+   "probes": [
+    "This process runs all week with one-hour timeouts that are cancelled within a millisecond. What happens to its memory?",
+    "One advance finds 10,000 timers due. Is that a problem for the other strategies?",
+    "Would your choice change if every delay were one of three fixed values?"
+   ],
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "start",
+       [
+        "mm",
+        "t1",
+        10
+       ]
+      ],
+      [
+       "start",
+       [
+        "mm",
+        "t2",
+        20
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "mm",
+        "t1"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "mm",
+        "t1"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "arb",
+        "t2"
+       ]
+      ],
+      [
+       "advance",
+       [
+        30
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "mm",
+        "t2"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      true,
+      false,
+      false,
+      [
+       "mm/t2"
+      ],
+      false
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "start",
+       [
+        "mm",
+        "t1",
+        10
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "mm",
+        "t1"
+       ]
+      ],
+      [
+       "start",
+       [
+        "mm",
+        "t1",
+        25
+       ]
+      ],
+      [
+       "start",
+       [
+        "arb",
+        "x",
+        25
+       ]
+      ],
+      [
+       "advance",
+       [
+        10
+       ]
+      ],
+      [
+       "advance",
+       [
+        25
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      true,
+      null,
+      null,
+      [],
+      [
+       "mm/t1",
+       "arb/x"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Hold everything",
+   "prompt": "A risk check can now pause a strategy.\n\n`pause(strategy)`: from the current clock on, none of that strategy's timers fire, and the time each has left stops running down. `resume(strategy)`: the time left starts to run down again from the current clock. For example, a timer has 30 ms left when its strategy is paused at 100. If the strategy resumes at 500, the timer is due at 530.\n\nWhile a strategy is paused, it may still start, replace and cancel timers. A timer started during a pause has its full delay left when the strategy resumes. Pausing a paused strategy does nothing, and neither does resuming one that is not paused. A strategy with no timers can also be paused, and then timers it starts later are held.\n\n`advance` still returns timers by due time, where a pause moves the due time as described. Timers due at the same time still come in the order they were started. A pause does not change that order. `pause` and `resume` never fire anything themselves.\n\nExpect up to 1,000 strategies. One of them may have over 30,000 timers and be paused and resumed thousands of times.",
+   "signatures": {
+    "python": "pause(strategy) -> None; resume(strategy) -> None",
+    "java": "void pause(String strategy); void resume(String strategy)"
+   },
+   "opening": "A strategy with 30,000 timers is paused and then resumed. What would have to change in the data you keep?",
+   "hints": [
+    "If a pause changes the due time of 30,000 timers by the same amount, what is the least you need to write down?",
+    "What would a strategy's own watch show if someone stopped it during every pause?",
+    "Think of two questions: which timer is next within a strategy, and which strategy is next overall. Which of the two answers can a pause change?"
+   ],
+   "probes": [
+    "A strategy is paused for an hour and then resumed. Should a timeout on a live order really have been held?",
+    "How would you test pause and resume beyond hand-written examples?",
+    "Strategies now run on several threads. Where would you put the boundary?"
+   ],
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "start",
+       [
+        "mm",
+        "a",
+        130
+       ]
+      ],
+      [
+       "start",
+       [
+        "arb",
+        "b",
+        130
+       ]
+      ],
+      [
+       "advance",
+       [
+        100
+       ]
+      ],
+      [
+       "pause",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "advance",
+       [
+        500
+       ]
+      ],
+      [
+       "resume",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "advance",
+       [
+        529
+       ]
+      ],
+      [
+       "advance",
+       [
+        530
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [],
+      null,
+      [
+       "arb/b"
+      ],
+      null,
+      [],
+      [
+       "mm/a"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "pause",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "start",
+       [
+        "mm",
+        "a",
+        10
+       ]
+      ],
+      [
+       "advance",
+       [
+        50
+       ]
+      ],
+      [
+       "start",
+       [
+        "arb",
+        "b",
+        15
+       ]
+      ],
+      [
+       "resume",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "start",
+       [
+        "arb",
+        "c",
+        10
+       ]
+      ],
+      [
+       "advance",
+       [
+        65
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [],
+      null,
+      null,
+      null,
+      [
+       "mm/a",
+       "arb/c",
+       "arb/b"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "start",
+       [
+        "mm",
+        "a",
+        10
+       ]
+      ],
+      [
+       "advance",
+       [
+        4
+       ]
+      ],
+      [
+       "pause",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "advance",
+       [
+        8
+       ]
+      ],
+      [
+       "pause",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "mm",
+        "a"
+       ]
+      ],
+      [
+       "start",
+       [
+        "mm",
+        "b",
+        3
+       ]
+      ],
+      [
+       "advance",
+       [
+        20
+       ]
+      ],
+      [
+       "resume",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "resume",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "advance",
+       [
+        22
+       ]
+      ],
+      [
+       "advance",
+       [
+        23
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      [],
+      null,
+      [],
+      null,
+      true,
+      null,
+      [],
+      null,
+      null,
+      [],
+      [
+       "mm/b"
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "start",
+       [
+        "mm",
+        "a",
+        20
+       ]
+      ],
+      [
+       "start",
+       [
+        "arb",
+        "b",
+        25
+       ]
+      ],
+      [
+       "advance",
+       [
+        10
+       ]
+      ],
+      [
+       "pause",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "advance",
+       [
+        15
+       ]
+      ],
+      [
+       "resume",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "advance",
+       [
+        25
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [],
+      null,
+      [],
+      null,
+      [
+       "mm/a",
+       "arb/b"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "start",
+       [
+        "mm",
+        "a",
+        0
+       ]
+      ],
+      [
+       "pause",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "advance",
+       [
+        0
+       ]
+      ],
+      [
+       "advance",
+       [
+        9
+       ]
+      ],
+      [
+       "resume",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "advance",
+       [
+        9
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [],
+      [],
+      null,
+      [
+       "mm/a"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "resume",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "start",
+       [
+        "mm",
+        "a",
+        5
+       ]
+      ],
+      [
+       "pause",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "resume",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "pause",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "resume",
+       [
+        "mm"
+       ]
+      ],
+      [
+       "advance",
+       [
+        5
+       ]
+      ],
+      [
+       "advance",
+       [
+        6
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       "mm/a"
+      ],
+      []
+     ]
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Asks or states what happens when a running timer is started again, before coding",
+  "Stores the start order explicitly instead of relying on names or on the order of a map",
+  "States the cost of every method with 40,000 timers running, including advance when nothing is due",
+  "Explains how a cancelled timer is told apart from a new one with the same name",
+  "Sees that a pause moves all of a strategy's timers together, and avoids touching each one",
+  "Tests a start during a pause, a second pause, and equal due times across two strategies"
+ ]
+}

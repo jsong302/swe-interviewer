@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, agents, runner, store
+from .problems import NAMES
 
 
 def _state() -> Path:
@@ -66,6 +67,13 @@ def _serve(a: argparse.Namespace) -> int:
 
 
 def cmd_start(a: argparse.Namespace) -> int:
+    question = ""
+    if a.question:
+        try:
+            question = (sys.stdin.read() if a.question == "-" else Path(a.question).read_text(encoding="utf-8")).strip()
+        except (OSError, UnicodeDecodeError) as e:
+            print(f"The question could not be read: {e}", file=sys.stderr)
+            return 1
     info = _running()
     if info and info.get("version") != __version__:
         _call(info, "/api/quit", {})
@@ -98,6 +106,8 @@ def cmd_start(a: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             return 1
+    if question:
+        _call(info, "/api/question", {"text": question})
     url = _address(info)
     opened = False
     if not a.no_open:
@@ -132,14 +142,26 @@ def cmd_doctor(quick: bool) -> int:
     else:
         line(
             None,
-            f"Java {'is too old (' + str(v) + ')' if v else 'was not found'}: install a JDK, version {runner.MIN_JAVA} or newer, for Java rounds and for preparing new questions",
+            f"Java {'is too old (' + str(v) + ')' if v else 'was not found'}: install a JDK, version {runner.MIN_JAVA} or newer, to practise in Java",
         )
+    cpp = runner.find_cpp()
+    how = {"darwin": "run xcode-select --install", "win32": "run winget install BrechtSanders.WinLibs.POSIX.UCRT, then open a new terminal"}
+    line(
+        True if cpp else None,
+        f"C++: {cpp[1]}"
+        if cpp
+        else f"A C++20 compiler was not found. To practise in C++, {how.get(sys.platform, 'install g++ or clang++')}",
+    )
     sample = {"python": "add", "java_class": "Add", "java_method": "add"}
-    code = {"python": "def add(a, b):\n    return a + b\n", "java": "class Add { static int add(int a, int b) { return a + b; } }"}
-    for lang in ("python", "java") if v and v >= runner.MIN_JAVA else ("python",):
+    code = {
+        "python": "def add(a, b):\n    return a + b\n",
+        "java": "class Add { static int add(int a, int b) { return a + b; } }",
+        "cpp": "int add(int a, int b) { return a + b; }",
+    }
+    for lang in ["python", *(["java"] if v and v >= runner.MIN_JAVA else []), *(["cpp"] if cpp else [])]:
         j = runner.judge(lang, code[lang], sample, [{"args": [2, 3], "expected": 5}])
         ok &= j.ok
-        line(j.ok, f"Running {lang.title()} code" + ("" if j.ok else f": {j.fatal or j.cases}"))
+        line(j.ok, f"Running {NAMES[lang]} code" + ("" if j.ok else f": {j.fatal or j.cases}"))
     found = agents.installed()
     if not found:
         ok = False
@@ -188,6 +210,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--agent-command", help="any other agent: a command that reads a request on stdin and prints a reply")
     s.add_argument("--model", help="passed to the agent; leave out for its default")
     s.add_argument("--port", type=int)
+    s.add_argument("--question", metavar="FILE", help="open the page with this question filled in, or - to read it from stdin")
     s.add_argument("--no-open", action="store_true", help="print the address without opening a browser")
     s.add_argument("--foreground", action="store_true", help=argparse.SUPPRESS)
     sub.add_parser("stop", help="stop the program behind the page")

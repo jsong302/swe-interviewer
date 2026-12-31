@@ -1,0 +1,1008 @@
+{
+ "id": "client-trade-updates",
+ "round": "review",
+ "title": "Trade updates for clients",
+ "topics": [
+  "market data",
+  "client delivery"
+ ],
+ "entry": {
+  "python": "TradeFeed",
+  "java_class": "TradeFeed"
+ },
+ "stages": [
+  {
+   "title": "Find out why some clients see too much volume",
+   "prompt": "`TradeFeed` tells client programs about trades. Clients read at their own speed, so the feed sums up what each client has missed and does not send every trade.\n\n`subscribe(client, symbol)` starts updates for one symbol. Trades before that moment are not reported. Subscribing again to the same symbol changes nothing. `unsubscribe(client, symbol)` stops them and drops anything still waiting for that client in that symbol. It does nothing if the client was not subscribed.\n\n`onTrade(symbol, price, venue, qty)` reports one trade: `qty` shares at `price` cents on `venue`, the exchange where it happened.\n\n`poll(client, limit)` returns what is waiting for this client and removes it, for at most `limit` symbols. There is one row per symbol: `[symbol, last, volume, venues]`. `last` is the price of the latest trade. `volume` is the number of shares traded since this client last received a row for the symbol, or since it subscribed. `venues` splits that volume by venue.\n\nRows come in the order in which the symbols started waiting, meaning by the first trade that this client has not yet received. Symbols past the limit keep waiting and keep their place. A client that never subscribed gets an empty list. `limit` and `qty` are at least 1. All calls come from one thread.\n\nWhat was reported: some clients receive a `volume` higher than what really traded. The amount differs from client to client and from day to day, and many rows are right. `last` has never been wrong. The team cannot reproduce it on the test system, where one test client replays the same day's trades. Find the cause and fix it with a small change.",
+   "signatures": {
+    "python": "subscribe(client, symbol); unsubscribe(client, symbol); onTrade(symbol, price, venue, qty); poll(client, limit) -> list[list]",
+    "java": "void subscribe(String client, String symbol); void unsubscribe(String client, String symbol); void onTrade(String symbol, long price, String venue, long qty); List<List<Object>> poll(String client, int limit)"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "subscribe",
+       [
+        "ann",
+        "AB"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "ann",
+        "CD"
+       ]
+      ],
+      [
+       "onTrade",
+       [
+        "CD",
+        500,
+        "X",
+        3
+       ]
+      ],
+      [
+       "onTrade",
+       [
+        "AB",
+        101,
+        "X",
+        10
+       ]
+      ],
+      [
+       "onTrade",
+       [
+        "AB",
+        102,
+        "Y",
+        5
+       ]
+      ],
+      [
+       "poll",
+       [
+        "ann",
+        1
+       ]
+      ],
+      [
+       "poll",
+       [
+        "ann",
+        5
+       ]
+      ],
+      [
+       "poll",
+       [
+        "ann",
+        5
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       [
+        "CD",
+        500,
+        3,
+        {
+         "X": 3
+        }
+       ]
+      ],
+      [
+       [
+        "AB",
+        102,
+        15,
+        {
+         "X": 10,
+         "Y": 5
+        }
+       ]
+      ],
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "subscribe",
+       [
+        "ann",
+        "AB"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "bob",
+        "AB"
+       ]
+      ],
+      [
+       "onTrade",
+       [
+        "AB",
+        101,
+        "X",
+        10
+       ]
+      ],
+      [
+       "poll",
+       [
+        "ann",
+        5
+       ]
+      ],
+      [
+       "onTrade",
+       [
+        "AB",
+        103,
+        "X",
+        20
+       ]
+      ],
+      [
+       "poll",
+       [
+        "bob",
+        5
+       ]
+      ],
+      [
+       "onTrade",
+       [
+        "AB",
+        102,
+        "Y",
+        1
+       ]
+      ],
+      [
+       "onTrade",
+       [
+        "AB",
+        104,
+        "X",
+        2
+       ]
+      ],
+      [
+       "poll",
+       [
+        "ann",
+        5
+       ]
+      ],
+      [
+       "poll",
+       [
+        "bob",
+        5
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       [
+        "AB",
+        101,
+        10,
+        {
+         "X": 10
+        }
+       ]
+      ],
+      null,
+      [
+       [
+        "AB",
+        103,
+        30,
+        {
+         "X": 30
+        }
+       ]
+      ],
+      null,
+      null,
+      [
+       [
+        "AB",
+        104,
+        23,
+        {
+         "X": 22,
+         "Y": 1
+        }
+       ]
+      ],
+      [
+       [
+        "AB",
+        104,
+        3,
+        {
+         "Y": 1,
+         "X": 2
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "subscribe",
+       [
+        "ann",
+        "AB"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "bob",
+        "AB"
+       ]
+      ],
+      [
+       "onTrade",
+       [
+        "AB",
+        101,
+        "X",
+        10
+       ]
+      ],
+      [
+       "onTrade",
+       [
+        "AB",
+        102,
+        "Y",
+        5
+       ]
+      ],
+      [
+       "poll",
+       [
+        "ann",
+        5
+       ]
+      ],
+      [
+       "poll",
+       [
+        "bob",
+        5
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      [
+       [
+        "AB",
+        102,
+        15,
+        {
+         "X": 10,
+         "Y": 5
+        }
+       ]
+      ],
+      [
+       [
+        "AB",
+        102,
+        15,
+        {
+         "X": 10,
+         "Y": 5
+        }
+       ]
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "poll",
+       [
+        "zed",
+        3
+       ]
+      ],
+      [
+       "unsubscribe",
+       [
+        "zed",
+        "AB"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "ann",
+        "AB"
+       ]
+      ],
+      [
+       "onTrade",
+       [
+        "AB",
+        7,
+        "X",
+        1
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "ann",
+        "AB"
+       ]
+      ],
+      [
+       "poll",
+       [
+        "ann",
+        1
+       ]
+      ],
+      [
+       "onTrade",
+       [
+        "AB",
+        7,
+        "X",
+        1
+       ]
+      ],
+      [
+       "unsubscribe",
+       [
+        "ann",
+        "AB"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "ann",
+        "AB"
+       ]
+      ],
+      [
+       "poll",
+       [
+        "ann",
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      [],
+      null,
+      null,
+      null,
+      null,
+      [
+       [
+        "AB",
+        7,
+        1,
+        {
+         "X": 1
+        }
+       ]
+      ],
+      null,
+      null,
+      null,
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "subscribe",
+       [
+        "a",
+        "AB"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "b",
+        "AB"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "c",
+        "AB"
+       ]
+      ],
+      [
+       "onTrade",
+       [
+        "AB",
+        1,
+        "X",
+        1
+       ]
+      ],
+      [
+       "poll",
+       [
+        "b",
+        1
+       ]
+      ],
+      [
+       "onTrade",
+       [
+        "AB",
+        2,
+        "X",
+        1
+       ]
+      ],
+      [
+       "onTrade",
+       [
+        "AB",
+        3,
+        "X",
+        1
+       ]
+      ],
+      [
+       "poll",
+       [
+        "a",
+        1
+       ]
+      ],
+      [
+       "poll",
+       [
+        "b",
+        1
+       ]
+      ],
+      [
+       "poll",
+       [
+        "c",
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      [
+       [
+        "AB",
+        1,
+        1,
+        {
+         "X": 1
+        }
+       ]
+      ],
+      null,
+      null,
+      [
+       [
+        "AB",
+        3,
+        3,
+        {
+         "X": 3
+        }
+       ]
+      ],
+      [
+       [
+        "AB",
+        3,
+        2,
+        {
+         "X": 2
+        }
+       ]
+      ],
+      [
+       [
+        "AB",
+        3,
+        3,
+        {
+         "X": 3
+        }
+       ]
+      ]
+     ]
+    }
+   ],
+   "opening": "`last` is always right and `volume` is not. What does that tell you before you read the code closely?",
+   "hints": [
+    "What is different between production and the test system?",
+    "Find the shortest list of calls that gives a wrong volume. Remove calls from the failing example until it passes.",
+    "In that short case, print what is waiting for every client after each trade.",
+    "For the wrong row, work out how many times each trade was counted, then look for what that number matches."
+   ],
+   "probes": [
+    "What does your fix cost with 500 clients and 100,000 trades a second?",
+    "Which test would have caught this before release?",
+    "The feed now has to run on several threads. What would you protect, and how?",
+    "One client stops polling for an hour. What happens to memory?"
+   ]
+  }
+ ],
+ "review": {
+  "title": "orders/sender: retry when the gateway fails",
+  "context": "`submit` sends one order to a venue (an exchange) through a gateway. Today it sends once and reports the result. This change tries up to four times, because short failures are common.\n\n`send(id, order)` returns normally when the venue has accepted the order, which is then live. Otherwise it raises one of three gateway errors. Refused: the venue said no, and the order is not live. Busy: the gateway did not pass the message on. No reply: nothing came back within 50 ms, and the message may or may not have reached the venue.\n\nThe venue remembers ids. If it gets an id that it has already seen, it does nothing new and repeats its first answer. `new_id` / `newId` returns a number that was never used before.\n\nRules it must keep. One call to `submit` must never lead to two live orders. `REJECTED` means that certainly no order is live, and the strategy then frees the risk limit it had set aside. `UNKNOWN` means that a person must check with the venue. A refused order must not be sent again, because the venue fines repeats. Nothing may be sent at or after the order's `good_until` / `goodUntil` time, because the price is then out of date.\n\nEach strategy has its own sender and its own thread. About 300 strategies share one gateway, which answers busy when too many messages arrive at once, usually just after a market move. The clock gives milliseconds, and `sleep` waits that long.",
+  "file": {
+   "python": "orders/sender.py",
+   "java": "OrderSender.java"
+  },
+  "entry": {
+   "python": "SubmitScript",
+   "java_class": "SubmitScript"
+  },
+  "diff": {
+   "python": [
+    [
+     " ",
+     "class OrderSender:"
+    ],
+    [
+     "-",
+     "    def __init__(self, gateway):"
+    ],
+    [
+     "+",
+     "    def __init__(self, gateway, clock, max_attempts=4):"
+    ],
+    [
+     " ",
+     "        self.gateway = gateway"
+    ],
+    [
+     "+",
+     "        self.clock = clock"
+    ],
+    [
+     "+",
+     "        self.max_attempts = max_attempts"
+    ],
+    [
+     " ",
+     "        self.last_id = 0"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    def submit(self, order):"
+    ],
+    [
+     "-",
+     "        try:"
+    ],
+    [
+     "-",
+     "            self.gateway.send(self.new_id(), order)"
+    ],
+    [
+     "-",
+     "            return \"ACCEPTED\""
+    ],
+    [
+     "-",
+     "        except NoReply:"
+    ],
+    [
+     "-",
+     "            return \"UNKNOWN\""
+    ],
+    [
+     "-",
+     "        except (Refused, Busy):"
+    ],
+    [
+     "-",
+     "            return \"REJECTED\""
+    ],
+    [
+     "+",
+     "        delay_ms = 10"
+    ],
+    [
+     "+",
+     "        for attempt in range(1, self.max_attempts + 1):"
+    ],
+    [
+     "+",
+     "            if attempt > 1:"
+    ],
+    [
+     "+",
+     "                self.clock.sleep(delay_ms)"
+    ],
+    [
+     "+",
+     "                delay_ms *= 2"
+    ],
+    [
+     "+",
+     "            try:"
+    ],
+    [
+     "+",
+     "                self.gateway.send(self.new_id(), order)"
+    ],
+    [
+     "+",
+     "                return \"ACCEPTED\""
+    ],
+    [
+     "+",
+     "            except GatewayError as e:"
+    ],
+    [
+     "+",
+     "                log.warning(\"send failed, attempt %d: %r\", attempt, e)"
+    ],
+    [
+     "+",
+     "        return \"REJECTED\""
+    ]
+   ],
+   "java": [
+    [
+     "+",
+     "    private static final int MAX_ATTEMPTS = 4;"
+    ],
+    [
+     " ",
+     "    private final Gateway gateway;"
+    ],
+    [
+     "+",
+     "    private final Clock clock;"
+    ],
+    [
+     " ",
+     "    private long lastId;"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "-",
+     "    OrderSender(Gateway gateway) {"
+    ],
+    [
+     "+",
+     "    OrderSender(Gateway gateway, Clock clock) {"
+    ],
+    [
+     " ",
+     "        this.gateway = gateway;"
+    ],
+    [
+     "+",
+     "        this.clock = clock;"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    Status submit(Order order) {"
+    ],
+    [
+     "-",
+     "        try {"
+    ],
+    [
+     "-",
+     "            gateway.send(newId(), order);"
+    ],
+    [
+     "-",
+     "            return Status.ACCEPTED;"
+    ],
+    [
+     "-",
+     "        } catch (NoReplyException e) {"
+    ],
+    [
+     "-",
+     "            return Status.UNKNOWN;"
+    ],
+    [
+     "-",
+     "        } catch (GatewayException e) {"
+    ],
+    [
+     "-",
+     "            return Status.REJECTED;"
+    ],
+    [
+     "-",
+     "        }"
+    ],
+    [
+     "+",
+     "        long delayMs = 10;"
+    ],
+    [
+     "+",
+     "        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {"
+    ],
+    [
+     "+",
+     "            if (attempt > 1) {"
+    ],
+    [
+     "+",
+     "                clock.sleep(delayMs);"
+    ],
+    [
+     "+",
+     "                delayMs *= 2;"
+    ],
+    [
+     "+",
+     "            }"
+    ],
+    [
+     "+",
+     "            try {"
+    ],
+    [
+     "+",
+     "                gateway.send(newId(), order);"
+    ],
+    [
+     "+",
+     "                return Status.ACCEPTED;"
+    ],
+    [
+     "+",
+     "            } catch (GatewayException e) {"
+    ],
+    [
+     "+",
+     "                LOG.log(System.Logger.Level.WARNING, \"send failed, attempt \" + attempt, e);"
+    ],
+    [
+     "+",
+     "            }"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     "+",
+     "        return Status.REJECTED;"
+    ],
+    [
+     " ",
+     "    }"
+    ]
+   ]
+  },
+  "issues": [
+   {
+    "title": "One request can become two live orders",
+    "severity": "must",
+    "why": "Each attempt uses a new id. If the first message arrived and only the reply was lost, the venue takes the second as a different order, and the desk buys twice.",
+    "lines": {
+     "python": [
+      23
+     ],
+     "java": [
+      28
+     ]
+    },
+    "case": {
+     "init": [
+      [
+       "live but reply lost",
+       "accepted"
+      ],
+      1000
+     ],
+     "calls": [
+      [
+       "submit",
+       []
+      ],
+      [
+       "liveOrders",
+       []
+      ]
+     ],
+     "expected": [
+      "ACCEPTED",
+      1
+     ]
+    }
+   },
+   {
+    "title": "Reports rejected when the order may be live",
+    "severity": "must",
+    "why": "After four failures the answer is always `REJECTED`, even when some of them were lost replies. The strategy frees its risk limit while an order may still be filled.",
+    "lines": {
+     "python": [
+      27
+     ],
+     "java": [
+      34
+     ]
+    },
+    "case": {
+     "init": [
+      [
+       "live but reply lost"
+      ],
+      1000
+     ],
+     "calls": [
+      [
+       "submit",
+       []
+      ]
+     ],
+     "expected": [
+      "UNKNOWN"
+     ]
+    }
+   },
+   {
+    "title": "Sends orders after their price is out of date",
+    "severity": "must",
+    "why": "Nothing compares the clock with the order's end time. Waits and lost replies add up to more than 200 ms, so a late attempt can trade at an old price.",
+    "lines": {
+     "python": [
+      18,
+      20
+     ],
+     "java": [
+      22,
+      24
+     ]
+    },
+    "case": {
+     "init": [
+      [
+       "busy"
+      ],
+      8
+     ],
+     "calls": [
+      [
+       "submit",
+       []
+      ],
+      [
+       "sentTooLate",
+       []
+      ]
+     ],
+     "expected": [
+      "REJECTED",
+      0
+     ]
+    }
+   },
+   {
+    "title": "Sends a refused order again",
+    "severity": "must",
+    "why": "The handler catches every gateway error, so a final refusal is treated like a short failure and sent three more times. The venue fines each repeat.",
+    "lines": {
+     "python": [
+      25
+     ],
+     "java": [
+      30
+     ]
+    },
+    "case": {
+     "init": [
+      [
+       "refused"
+      ],
+      1000
+     ],
+     "calls": [
+      [
+       "submit",
+       []
+      ],
+      [
+       "messagesSent",
+       []
+      ]
+     ],
+     "expected": [
+      "REJECTED",
+      1
+     ]
+    }
+   },
+   {
+    "title": "All strategies retry at the same moments",
+    "severity": "should",
+    "why": "Every sender waits exactly 10, 20 and 40 ms. Strategies that were turned away together come back together, and keep the gateway busy.",
+    "lines": {
+     "python": [
+      17,
+      20
+     ],
+     "java": [
+      21,
+      24
+     ]
+    },
+    "argument": "After a market move, 300 senders get a busy answer in the same few milliseconds. With equal waits, the second, third and fourth attempts arrive as the same crowd, so retrying adds load exactly when the gateway has none to spare. One sender alone shows nothing wrong. A random part in each wait spreads them out."
+   }
+  ]
+ },
+ "checklist": [
+  "Uses the reported facts (price right, volume wrong, one test client fine) to form a theory before editing",
+  "Reduces the failure to a few calls",
+  "Says which objects more than one client can reach, including the inner map",
+  "Checks the split by venue after the fix, not only the total",
+  "In the review, separates failures where the order may be live from those where it cannot be",
+  "In the review, asks what the venue sees on the second attempt",
+  "In the review, thinks about all senders at once and not only one"
+ ]
+}

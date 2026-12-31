@@ -45,7 +45,11 @@ def test_shipped_problems_would_pass_the_same_filter():
 
     for f in SHIPPED.rglob("*"):
         if f.suffix in (".py", ".java"):
-            assert problems_in(f.name, f.read_text(encoding="utf-8")) == [], f
+            local = {x.stem for x in f.parent.glob("*.py")} if f.parent.name == "python" else set()
+            for base in ("repo", "fixed"):
+                local |= {x.stem for x in (f.parents[1].parent / base / "python").glob("*.py")} if f.parent.name == "python" else set()
+                local |= {x.stem for x in (f.parents[2].parent / base / "python").glob("*.py")} if f.parent.name == "python" else set()
+            assert problems_in(f.name, f.read_text(encoding="utf-8"), local) == [], f
 
 
 def test_logging_is_allowed_but_not_to_files():
@@ -53,3 +57,22 @@ def test_logging_is_allowed_but_not_to_files():
     assert python_problems("import logging\nlogging.FileHandler('x')")
     assert java_problems("import java.util.logging.Logger;\nimport java.io.IOException;\nclass A {}") == []
     assert java_problems("import java.util.logging.*;\nclass A { Object o = new FileHandler(); }")
+
+
+def test_cpp_filter():
+    from swei.codefilter import cpp_problems
+
+    fine = '#pragma once\n#include <map>\n#include "book.h"\nstruct A { std::map<int, int> open; void remove(int k) { open.erase(k); } };  // system("x")\n'
+    assert cpp_problems(fine, {"book.h"}) == []
+    for bad in (
+        "#include <fstream>\n",
+        "#include <unistd.h>\n",
+        '#include "/etc/passwd"\n',
+        "#define A system\n",
+        'int f() { return std::system("ls"); }',
+        'int f() { return std::remove("a.txt"); }',
+        'auto f = fopen("a", "w");',
+        "sys\\\ntem(0);",
+        "extern int x;",
+    ):
+        assert cpp_problems(bad), bad

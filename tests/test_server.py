@@ -62,11 +62,11 @@ def test_bad_requests_are_refused(web):
 
 def test_problem_choice_prefers_unseen_then_oldest(web):
     app = web.app
-    first = app.choose("live", 1)[0]
+    first = app.choose("live", "python", 1)[0]
     from swei.session import Session
 
     Session.start("live", "python", [first], None)
-    assert all(app.choose("live", 1)[0].id != first.id for _ in range(5))
+    assert all(app.choose("live", "python", 1)[0].id != first.id for _ in range(5))
 
 
 def test_custom_command_agent_is_labelled_unverified(fake_command):
@@ -99,3 +99,16 @@ def test_tool_use_is_noticed():
     ):
         r = a.parse(out)
         assert r.text == "hi" and r.tools == [tool]
+
+
+def test_a_question_from_the_chat_waits_for_the_page(web):
+    web("/api/question", {"text": " Return the average. "})
+    assert web("/api/home")[1]["question"] == "Return the average."
+    web("/api/question", {"text": ""})
+    assert web("/api/home")[1]["question"] == ""
+
+
+def test_a_language_without_its_tools_is_refused(web):
+    web.app.cpp = None
+    status, body, _ = web("/api/start", {"round": "live", "language": "cpp"})
+    assert status == 409 and "C++" in body["error"]

@@ -1,0 +1,198 @@
+{
+ "id": "swing-guard",
+ "round": "test",
+ "level": 1,
+ "title": "Swing guard",
+ "topics": [
+  "market data",
+  "risk controls"
+ ],
+ "entry": {
+  "python": "pauses",
+  "java_class": "SwingGuard",
+  "java_method": "pauses"
+ },
+ "limit_ms": {
+  "python": 2000,
+  "java": 1000
+ },
+ "starter": {
+  "python": "def pauses(times, prices, window, limit, cooldown):\n    pass\n",
+  "java": "import java.util.*;\n\nclass SwingGuard {\n    static List<Long> pauses(long[] times, int[] prices, long window, int limit, long cooldown) {\n        return null;\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Swing guard",
+   "prompt": "A strategy must stop trading for a while when the market moves too far, too fast. Write `pauses(times, prices, window, limit, cooldown)`, which reads one symbol's prices and returns the times at which the strategy pauses, in order.\n\nPrice `prices[i]` arrives at `times[i]`. It is in force from that moment until just before the next price arrives. Prices are in ticks (a tick is the smallest price step). `times`, `window` and `cooldown` are in ms.\n\nWhen a price arrives at time `t`, take every price that was in force at any moment from `t - window` to `t`, both ends included. The new price counts. So does a price that arrived before `t - window`, if it was still in force at `t - window`. If the highest of these prices minus the lowest is `limit` or more, the strategy pauses at `t`.\n\nAfter a pause at `t`, the strategy forgets every price so far, including the one that caused the pause. It ignores prices that arrive before `t + cooldown`. Prices are used again from the first one that arrives at or after `t + cooldown`. That price starts with no history: no earlier price counts from then on, not even one that was still in force.\n\nIn the first example, the price falls from 103 to 98 and the strategy pauses at 200. The price at 900 is ignored. The price at 1300 starts afresh, and the fall to 104 causes a second pause at 1400.\n\nLimits: `times` and `prices` have the same length, from 0 to 200,000. Times are strictly increasing, from 0 to 1,000,000,000. Prices are from 1 to 1,000,000. `window` and `limit` are at least 1, `cooldown` is at least 0, and none is above 1,000,000,000. A window may hold most of the prices.",
+   "signatures": {
+    "python": "pauses(times, prices, window, limit, cooldown) -> list[int]",
+    "java": "static List<Long> pauses(long[] times, int[] prices, long window, int limit, long cooldown)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       0,
+       100,
+       200,
+       900,
+       1300,
+       1400
+      ],
+      [
+       100,
+       103,
+       98,
+       150,
+       110,
+       104
+      ],
+      500,
+      5,
+      1000
+     ],
+     "expected": [
+      200,
+      1400
+     ]
+    },
+    {
+     "args": [
+      [
+       0,
+       10000
+      ],
+      [
+       100,
+       110
+      ],
+      500,
+      10,
+      0
+     ],
+     "expected": [
+      10000
+     ]
+    },
+    {
+     "args": [
+      [
+       0,
+       400,
+       900
+      ],
+      [
+       100,
+       103,
+       106
+      ],
+      500,
+      5,
+      1000
+     ],
+     "expected": []
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      [],
+      [],
+      10,
+      1,
+      0
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       7
+      ],
+      [
+       50
+      ],
+      10,
+      1,
+      0
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       0,
+       1,
+       5,
+       20
+      ],
+      [
+       10,
+       20,
+       50,
+       30
+      ],
+      10,
+      10,
+      10
+     ],
+     "expected": [
+      1
+     ]
+    },
+    {
+     "args": [
+      [
+       0,
+       1,
+       11,
+       12
+      ],
+      [
+       10,
+       20,
+       50,
+       30
+      ],
+      10,
+      10,
+      10
+     ],
+     "expected": [
+      1,
+      12
+     ]
+    },
+    {
+     "args": [
+      [
+       0,
+       1,
+       2,
+       3
+      ],
+      [
+       10,
+       20,
+       10,
+       20
+      ],
+      10,
+      10,
+      0
+     ],
+     "expected": [
+      1,
+      3
+     ]
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Works out the cost of a steady one-way market, not only of a flat one",
+  "Handles a price that is older than the window but still in force",
+  "Starts with no history after a pause, including the prices that were ignored",
+  "Tests each boundary: `t - window`, exactly `limit`, and `t + cooldown`"
+ ]
+}

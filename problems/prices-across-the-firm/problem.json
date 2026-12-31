@@ -1,0 +1,214 @@
+{
+ "id": "prices-across-the-firm",
+ "round": "design",
+ "title": "Prices across the firm",
+ "topics": [
+  "market data",
+  "networking",
+  "distributed systems"
+ ],
+ "prompt": "Our firm receives live prices from several exchanges, and many programs inside the firm need them. Some are trading strategies, some are screens that people watch, and one records everything. Design the system that takes prices from the exchange lines to all of them.",
+ "opening": "Who reads these prices, and what would you want to know about each kind of reader before you draw anything?",
+ "facts": [
+  {
+   "ask": "How many exchanges, and how much data?",
+   "answer": "Four exchanges. Together about 400,000 messages a second in a busy minute, and bursts of 3,000,000 a second for a second or two at the open or on big news."
+  },
+  {
+   "ask": "How large is a message?",
+   "answer": "64 bytes in our own common format, not counting network headers. Updates sent to screens are the same size."
+  },
+  {
+   "ask": "How many instruments?",
+   "answer": "20,000. The full current state of one instrument, with every price level we keep, is about 2 KB."
+  },
+  {
+   "ask": "Who are the readers?",
+   "answer": "60 strategy processes on 15 servers, 500 screens, and one recorder that stores every message."
+  },
+  {
+   "ask": "What does a strategy need?",
+   "answer": "Every update, in order, for the 200 to 2,000 instruments it follows. It reacts to individual changes, so the latest value alone is not enough."
+  },
+  {
+   "ask": "What does a screen need?",
+   "answer": "The current picture of up to 100 instruments: best prices, last trade, and the day's high, low and total volume. People cannot read more than a few changes a second."
+  },
+  {
+   "ask": "How fast must it be?",
+   "answer": "For strategies, 20 microseconds at the 99th percentile, from the message reaching our building to the strategy being able to read it. For screens, 250 ms. The recorder may be seconds behind."
+  },
+  {
+   "ask": "How do the exchanges send data?",
+   "answer": "Each exchange splits its instruments over 10 channels, 40 in all. Each channel numbers its messages 1, 2, 3 and so on. Each is sent as multicast, where one send reaches every listener, and twice over, on two separate lines. Nothing is resent automatically."
+  },
+  {
+   "ask": "What if we miss a message on both lines?",
+   "answer": "You can ask the exchange to replay a range, which takes about 50 ms and is limited to a few requests a second. It also sends the full state of each channel every 500 ms, marked with the message number it is correct up to."
+  },
+  {
+   "ask": "Is the load even across channels?",
+   "answer": "No. The busiest channel carries 10% of the messages in a burst."
+  },
+  {
+   "ask": "Where is everything?",
+   "answer": "Strategy servers and exchange lines are in one data centre, with a 10 Gb/s network. Its cards take about 2 microseconds to move a packet between the wire and a program. Screens are in an office 10 ms away, over a link where we may use 200 Mb/s."
+  },
+  {
+   "ask": "What if a strategy's view is wrong for a moment?",
+   "answer": "Trading on a wrong view is the worst outcome. A strategy must know at once that its view is incomplete, and it must be whole again within one second."
+  },
+  {
+   "ask": "Are there rules on who may see prices?",
+   "answer": "Yes. One exchange charges for each person who can see its prices, and audits us once a year."
+  }
+ ],
+ "probes": [
+  {
+   "when": "They send each reader its own copy over its own connection",
+   "ask": "What does the sending machine have to push out in the worst second, and can it?"
+  },
+  {
+   "when": "They use multicast inside the building",
+   "ask": "Nothing tells you a packet was lost. How does a strategy find out, and what does it do in the meantime?"
+  },
+  {
+   "when": "They run two publishers for safety",
+   "ask": "One is slightly ahead of the other and then dies. What exactly does a strategy see at that moment?"
+  },
+  {
+   "when": "They keep one shared stream per server",
+   "ask": "One strategy stops for three seconds and then carries on. What happens to it, and to the three others on that server?"
+  },
+  {
+   "when": "They send screens only the latest values",
+   "ask": "A trade prints at a new high and the price falls back 30 ms later. What does the trader's screen say the day's high is?"
+  },
+  {
+   "when": "They put a separate path in for screens",
+   "ask": "Why not simply give everyone the same fast feed and let the screens drop what they do not need?"
+  },
+  {
+   "when": "They recover missing messages by asking for them again",
+   "ask": "The loss was caused by a burst, and all 15 servers lost something. What does your recovery do to the network in the next second?"
+  },
+  {
+   "when": "They mark data as uncertain after a gap",
+   "ask": "You know that message 5,001 is missing but not which instrument it was for. Which strategies do you warn?"
+  },
+  {
+   "when": "They hold later messages until the missing one arrives",
+   "ask": "A strategy owner says 50 ms is forever and wants the later messages now. What do you offer them?"
+  },
+  {
+   "when": "They translate exchange formats in a central service",
+   "ask": "Why not simply let every strategy server read the exchange lines itself? You would save a hop."
+  }
+ ],
+ "hints": [
+  "Before drawing, ask each kind of reader two things: can it miss an update, and how late may it be?",
+  "Work out the bytes in the worst second, then multiply by the number of places they have to go.",
+  "Think about what happens to everybody else when one reader falls behind.",
+  "Every message has a channel and a number. How far through your system should those survive?",
+  "Walk through one lost message, step by step, until every strategy is whole again.",
+  "Now do the office link. What is the most it ever needs to carry, however many screens there are?"
+ ],
+ "numbers": [
+  {
+   "label": "Whole feed in a burst",
+   "expr": "3000000 * 64 * 8 / 1000000000",
+   "value": 1.536,
+   "unit": "Gb/s"
+  },
+  {
+   "label": "One copy per strategy server from one publisher",
+   "expr": "3000000 * 64 * 8 * 15 / 1000000000",
+   "value": 23.04,
+   "unit": "Gb/s"
+  },
+  {
+   "label": "Time per message on the busiest channel",
+   "expr": "1000000 / (3000000 * 0.10)",
+   "value": 3.333,
+   "unit": "µs"
+  },
+  {
+   "label": "Burst held by a 1 GB buffer",
+   "expr": "1000000000 / (3000000 * 64)",
+   "value": 5.208,
+   "unit": "s"
+  },
+  {
+   "label": "Office link, one copy per screen, 10 updates a second",
+   "expr": "500 * 100 * 10 * 64 * 8 / 1000000",
+   "value": 256,
+   "unit": "Mb/s"
+  },
+  {
+   "label": "Office link, one copy of every instrument, 10 updates a second",
+   "expr": "20000 * 10 * 64 * 8 / 1000000",
+   "value": 102.4,
+   "unit": "Mb/s"
+  },
+  {
+   "label": "Full state to all 15 servers from one machine",
+   "expr": "15 * 20000 * 2000 * 8 / 10000000000",
+   "value": 0.48,
+   "unit": "s"
+  }
+ ],
+ "checklist": [
+  {
+   "area": "requirements",
+   "point": "Separates readers who need every update from readers who need only the current picture"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks how late each reader may be, and what a strategy should do when its view is incomplete"
+  },
+  {
+   "area": "requirements",
+   "point": "Finds out that one exchange limits and audits who may see its prices"
+  },
+  {
+   "area": "numbers",
+   "point": "Sizes the burst, not the average, and shows whether one copy per reader fits the network"
+  },
+  {
+   "area": "numbers",
+   "point": "Sizes the office link and shows what it carries when the number of screens grows"
+  },
+  {
+   "area": "design",
+   "point": "Splits work by channel, so order is kept where it matters and no single core carries the burst"
+  },
+  {
+   "area": "design",
+   "point": "Uses the message numbers to join the two lines and to find gaps all the way to the strategy"
+  },
+  {
+   "area": "design",
+   "point": "Gives screens a separate path that sends whole current values, including high, low and volume"
+  },
+  {
+   "area": "failures",
+   "point": "Makes sure a slow reader can lose only its own data and finds out that it did"
+  },
+  {
+   "area": "failures",
+   "point": "Walks through a gap from detection to warning to repair, inside one second"
+  },
+  {
+   "area": "failures",
+   "point": "Explains what readers see when a publisher dies, without a pause or a repeated update"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Weighs a central translation service against reading the exchange lines on every server"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Says what screens lose by not getting every update, and why that is acceptable"
+  }
+ ]
+}

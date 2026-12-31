@@ -1,0 +1,234 @@
+{
+ "id": "ten-years-of-ticks",
+ "round": "design",
+ "title": "Ten years of prices",
+ "topics": [
+  "data storage",
+  "market data",
+  "research"
+ ],
+ "prompt": "Researchers want to ask questions of every price our firm has ever recorded. Today that means copying files around and waiting. Design the store that holds the history and answers their queries.",
+ "opening": "What would you ask a researcher before you choose how to store any of this?",
+ "facts": [
+  {
+   "ask": "How much data is there?",
+   "answer": "5 billion events a day across 50,000 instruments, for a 6.5 hour session. We want ten years, at 252 trading days a year."
+  },
+  {
+   "ask": "How large is an event?",
+   "answer": "60 bytes as recorded. In tests, storing each field together and compressing gives about 12 bytes, if events for one instrument or one short period sit next to each other."
+  },
+  {
+   "ask": "Is activity even?",
+   "answer": "Far from it. The 100 busiest instruments make half of all events, and the busiest alone makes 4%. Many have under 1,000 events a day. The first minute of the day is about ten times the average minute."
+  },
+  {
+   "ask": "What do people ask?",
+   "answer": "Two shapes. 60% want one to five instruments over months or years. 40% want every instrument for a minute or so on one day, often \"what was the last price of everything at 10:31\"."
+  },
+  {
+   "ask": "How many queries?",
+   "answer": "2,000 in the busiest hour, from 100 researchers. On top of that, about ten large jobs a day, such as the 100 busiest instruments over five years."
+  },
+  {
+   "ask": "How fast should answers be?",
+   "answer": "Under 10 seconds for a normal query. A minute is fine for a full year of the busiest instrument. Large jobs may run overnight."
+  },
+  {
+   "ask": "How much does a query read?",
+   "answer": "Queries need about half of the stored bytes of the events they touch, because they use only some fields. After that, the average query of the first shape needs 4 GB."
+  },
+  {
+   "ask": "When must a day be available?",
+   "answer": "By 06:00 the next morning. Nobody needs today's data from this system."
+  },
+  {
+   "ask": "Does history ever change?",
+   "answer": "Yes. About 0.01% of events are corrected or cancelled by the exchange, up to five days later. About once a month a supplier replaces a whole day because the recording had a hole."
+  },
+  {
+   "ask": "If I rerun last year's study, what should I get?",
+   "answer": "Exactly the rows it read last year. By default, new work should see the corrected data."
+  },
+  {
+   "ask": "What time is on an event?",
+   "answer": "Two times: when the exchange says it happened, and when we received it. A strategy could only have acted on the second."
+  },
+  {
+   "ask": "Do instrument names stay the same?",
+   "answer": "No. Names change, and an old name may be given to a different company. Another team keeps a table of permanent ids with the dates each name was valid."
+  },
+  {
+   "ask": "What does storage cost?",
+   "answer": "Bulk storage is $25 per TB a month, already copied for safety. It takes about 50 ms to begin a read and allows many reads at once. Fast disks are $100 per TB a month for each copy. The storage budget is $10,000 a month."
+  },
+  {
+   "ask": "What can one machine do?",
+   "answer": "A query machine reads and decodes about 1 GB of stored data a second and costs $1,500 a month. For loading, one core sorts and compresses about 50 MB of recorded data a second. Another team keeps the original recordings."
+  }
+ ],
+ "probes": [
+  {
+   "when": "They store each instrument separately",
+   "ask": "How many files is that after ten years, and what does \"everything at 10:31\" have to open?"
+  },
+  {
+   "when": "They order the data by time",
+   "ask": "A researcher wants one quiet instrument for ten years. How much do you read to find it?"
+  },
+  {
+   "when": "They keep the data twice in different orders",
+   "ask": "You have doubled the bill. Why not simply add more query machines?"
+  },
+  {
+   "when": "They look up the last price at a moment",
+   "ask": "This instrument last traded two hours earlier. Where does your answer come from, and how much did you read?"
+  },
+  {
+   "when": "They fix corrected events in place",
+   "ask": "Someone's study from March no longer gives the same result. How do they prove what changed?"
+  },
+  {
+   "when": "They keep versions of the data",
+   "ask": "A study ran on Tuesday, and a correction to Monday arrives on Wednesday. Show me what the rerun reads."
+  },
+  {
+   "when": "They keep both times on each event",
+   "ask": "Which one do you sort by, and what goes wrong for a strategy test if you choose the other?"
+  },
+  {
+   "when": "They suggest a large database cluster on fast disks",
+   "ask": "What does it cost for ten years with three copies?"
+  },
+  {
+   "when": "They load each day as a batch",
+   "ask": "The load dies halfway through. What does a researcher who starts at that moment see?"
+  },
+  {
+   "when": "They share machines between all queries",
+   "ask": "At 10:00 someone starts five years of the 100 busiest instruments. What happens to everybody else's 10 seconds?"
+  },
+  {
+   "when": "They look instruments up by name",
+   "ask": "A ten-year query crosses the day the name changed hands. What comes back?"
+  }
+ ],
+ "hints": [
+  "Collect a few real queries first. How do the shapes differ in what they need to be close together?",
+  "Work out the bytes for a day and for ten years, and price them on each kind of storage.",
+  "Take each query shape in turn and count the bytes and the separate reads.",
+  "The sizes of instruments differ hugely. What does that do to any scheme that treats them alike?",
+  "Now let yesterday's data change. Who should notice, and who must not?",
+  "Finish with the busiest hour. How many machines, and what stops one person from using all of them?"
+ ],
+ "numbers": [
+  {
+   "label": "Stored size of one day",
+   "expr": "5000000000 * 12 / 1000000000",
+   "value": 60,
+   "unit": "GB"
+  },
+  {
+   "label": "Ten years, one copy",
+   "expr": "5000000000 * 12 * 252 * 10 / 1000000000000",
+   "value": 151.2,
+   "unit": "TB"
+  },
+  {
+   "label": "Ten years in two orders, bulk storage",
+   "expr": "2 * 151.2 * 25",
+   "value": 7560,
+   "unit": "$/month"
+  },
+  {
+   "label": "Files with one per instrument per day",
+   "expr": "50000 * 252 * 10 / 1000000",
+   "value": 126,
+   "unit": "million"
+  },
+  {
+   "label": "Reading whole days for the second query shape",
+   "expr": "2000 * 0.40 * 60 * 0.5 / 3600",
+   "value": 6.67,
+   "unit": "GB/s"
+  },
+  {
+   "label": "Average minute, all instruments",
+   "expr": "60000 / (6.5 * 60)",
+   "value": 153.8,
+   "unit": "MB"
+  },
+  {
+   "label": "Load at the busiest hour for the first query shape",
+   "expr": "2000 * 0.60 * 4 / 3600",
+   "value": 1.333,
+   "unit": "GB/s"
+  },
+  {
+   "label": "Corrections to one day",
+   "expr": "5000000000 * 0.0001 * 12 / 1000000",
+   "value": 6,
+   "unit": "MB"
+  },
+  {
+   "label": "Sorting and compressing one day, both orders, on 64 cores",
+   "expr": "2 * 5000000000 * 60 / 50000000 / 64",
+   "value": 187.5,
+   "unit": "s"
+  }
+ ],
+ "checklist": [
+  {
+   "area": "requirements",
+   "point": "Asks for real queries and finds two shapes that want opposite layouts"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks whether history changes, and what a rerun of an old study must return"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks which of the two times a strategy could have acted on"
+  },
+  {
+   "area": "numbers",
+   "point": "Sizes one day and ten years, and prices them on both kinds of storage against the budget"
+  },
+  {
+   "area": "numbers",
+   "point": "Counts bytes read per query for each shape and turns the busiest hour into a machine count"
+  },
+  {
+   "area": "design",
+   "point": "Chooses a layout for each query shape, and shows how few bytes each has to read"
+  },
+  {
+   "area": "design",
+   "point": "Handles very busy and very quiet instruments without millions of tiny files"
+  },
+  {
+   "area": "design",
+   "point": "Finds the last value of a quiet instrument without searching backwards through the day"
+  },
+  {
+   "area": "design",
+   "point": "Never changes data in place, and lets a query name exactly the version it reads"
+  },
+  {
+   "area": "failures",
+   "point": "Makes a new day or a correction appear all at once, or not at all"
+  },
+  {
+   "area": "failures",
+   "point": "Stops large jobs from slowing normal queries"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Compares the cost of a second copy with the cost of reading more, using numbers"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Says what the design does badly, such as today's data or very small lookups"
+  }
+ ]
+}

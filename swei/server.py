@@ -35,7 +35,10 @@ class App:
         self.lock = threading.Lock()
         self.last_seen = time.time()
         self.stopping = threading.Event()
-        self.java = runner.java_version()
+        self.question = ""
+        v = runner.java_version()
+        self.java = v if v and v >= runner.MIN_JAVA else None
+        self.cpp = runner.find_cpp()
         threading.Thread(target=self._clock, daemon=True).start()
 
     def _clock(self) -> None:
@@ -53,10 +56,14 @@ class App:
     def problems(self) -> dict[str, Problem]:
         return {**load_all(SHIPPED), **prepare.library()}
 
-    def choose(self, round_: str, count: int, topic: str = "", exclude: tuple[str, ...] = ()) -> list[Problem]:
+    def choose(self, round_: str, lang: str, count: int, topic: str = "", exclude: tuple[str, ...] = ()) -> list[Problem]:
         """Unseen first, then the ones seen longest ago. Topics of past misses are preferred."""
         seen, weak = store.seen(), {t for m in store.due(round_) for t in m["topics"]}
-        pool = [p for p in self.problems().values() if p.round == round_ and p.id not in exclude and not p.data.get("untested")]
+        pool = [
+            p
+            for p in self.problems().values()
+            if p.round == round_ and lang in p.langs and p.id not in exclude and not p.data.get("untested")
+        ]
         if topic:
             pool = [p for p in pool if topic in p.data["topics"]]
         random.shuffle(pool)
@@ -67,12 +74,18 @@ class App:
             pool = sorted(first + other[:1], key=lambda p: p.data.get("level", 1))
         return pool[:count]
 
+    def has(self, lang: str) -> None:
+        if lang == "java" and not self.java:
+            raise Refused(f"Java {runner.MIN_JAVA} or newer is not installed. Install a JDK, or choose another language.")
+        if lang == "cpp" and not self.cpp:
+            raise Refused("No C++20 compiler was found. Install one, or choose another language.")
+
     def start(self, b: dict[str, Any]) -> dict[str, Any]:
         round_, lang = b.get("round"), b.get("language")
         if round_ not in ROUNDS or lang not in LANGS:
             raise Refused("Choose a round and a language.")
-        if lang == "java" and not self.java and round_ != "design":
-            raise Refused(f"Java {runner.MIN_JAVA} or newer is not installed. Install a JDK, or choose Python.")
+        if round_ != "design":
+            self.has(lang)
         if self.session and self.session.d["state"] == "live":
             raise Refused("An interview is already running.")
         need = 2 if round_ == "test" else 1
@@ -81,9 +94,9 @@ class App:
             raise Refused("That question belongs to another round.")
         got = mine[:need]
         if len(got) < need:
-            got += self.choose(round_, need - len(got), "" if mine else str(b.get("topic") or ""), tuple(p.id for p in got))
+            got += self.choose(round_, lang, need - len(got), "" if mine else str(b.get("topic") or ""), tuple(p.id for p in got))
         if len(got) < need and b.get("topic"):
-            got += self.choose(round_, need - len(got), "", tuple(p.id for p in got))
+            got += self.choose(round_, lang, need - len(got), "", tuple(p.id for p in got))
         if len(got) < need:
             raise Refused("There is no problem for this choice.")
         minutes = b.get("minutes")
@@ -136,7 +149,8 @@ class App:
             "agent": self.agent
             and {"key": self.agent.key, "label": self.agent.label, "checked": self.agent.checked, "search": self.agent.can_search},
             "agents": [{"key": a.key, "label": a.label} for a in agents.installed()],
-            "java": self.java if self.java and self.java >= runner.MIN_JAVA else None,
+            "java": bool(self.java),
+            "cpp": bool(self.cpp),
             "rounds": [{"key": k, "name": v, "minutes": MINUTES[k]} for k, v in ROUNDS.items()],
             "topics": {r: sorted({t for p in all_ if p.round == r for t in p.data["topics"]}) for r in ROUNDS},
             "unseen": {r: sum(p.round == r and p.id not in seen for p in all_) for r in ROUNDS},
@@ -147,6 +161,7 @@ class App:
                 for p in prepare.library().values()
             ],
             "live": live,
+            "question": self.question,
             "folder": str(store.home()),
         }
 
@@ -176,14 +191,17 @@ class App:
                 round_, wording, source = q["round"], q["_wording"], q["source"]
             if round_ not in ROUNDS or lang not in LANGS or kind not in ("generate", "paste", "found"):
                 raise Refused("Choose a round and a language.")
-            if lang == "java" and not self.java or not self.java and round_ != "design":
-                raise Refused("Checking a new problem needs Java, because both languages are tested. Install a JDK first.")
+            if round_ != "design":
+                self.has(lang)
+                if not self.java and not self.cpp:
+                    raise Refused("A new problem is tested in two languages. Install a JDK or a C++ compiler first.")
             if kind != "generate" and len(wording) < 30:
                 raise Refused("Paste the whole question first.")
             j = prepare.Job(kind)
             kw = {
                 "round_": round_,
                 "lang": lang,
+                "partner": lang if lang != "python" else "java" if self.java else "cpp",
                 "topic": str(b.get("topic") or "")[:200],
                 "wording": wording,
                 "vary": bool(b.get("vary")),
@@ -258,6 +276,9 @@ class App:
             if b.get("key") in agents.KNOWN:
                 self.agent = agents.pick(b["key"])
             return self.home()
+        if path == "/api/question":  # from the chat with the agent that opened the page
+            self.question = str(b.get("text") or "").strip()[:20_000]
+            return {"ok": True}
         raise KeyError(path)
 
 

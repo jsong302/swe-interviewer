@@ -1,0 +1,1019 @@
+{
+ "id": "order-end-times",
+ "round": "review",
+ "title": "Orders with an end time",
+ "topics": [
+  "order management",
+  "time"
+ ],
+ "entry": {
+  "python": "OrderDesk",
+  "java_class": "OrderDesk"
+ },
+ "limit_ms": {
+  "python": 1500,
+  "java": 800
+ },
+ "stages": [
+  {
+   "title": "Find out why some cancels go out late",
+   "prompt": "`OrderDesk` keeps orders that should stop by themselves at a given time. The exchange does not know that time, so the desk must cancel them itself. All times are in milliseconds, and `now` never goes backwards from one call to the next.\n\nAn order is live from the moment it is placed until just before its end time. At its end time it is no longer live, even if `expire` has not run yet. An order also stops being live when it is cancelled or completely filled.\n\n`place(id, qty, endsAt, now)` adds an order. It returns false and does nothing if `endsAt` is not after `now`. An id is never used twice.\n\n`amend(id, endsAt, now)` gives a live order a new end time, earlier or later than before. It returns false and changes nothing if the order is not live or the new time is not after `now`.\n\n`fill(id, qty, now)` records that `qty` was traded. It returns how much was filled: at most what is left of the order, and 0 if the order is not live. `cancel(id, now)` returns whether the order was live.\n\n`expire(now)` returns the ids of all orders whose end time is at or before `now` and that were not cancelled, filled or returned earlier. They are ordered by end time, and orders with the same end time by when they were placed. The service calls it every millisecond, with up to 40,000 orders open, and sends a cancel to the exchange for each id. It has to stay cheap.\n\n`openQuantity()` returns the total quantity left on all orders that were not cancelled, filled or returned by `expire`.\n\nWhat was reported: the exchange's log shows that a few cancels each day went out seconds or even hours after the order's end time. No cancel went out early, and by the evening none was missing. The service was not busy, and `expire` was called on time. Find the cause and fix it with a small change.",
+   "signatures": {
+    "python": "place(id, qty, ends_at, now) -> bool; amend(id, ends_at, now) -> bool; fill(id, qty, now) -> int; cancel(id, now) -> bool; expire(now) -> list[str]; openQuantity() -> int",
+    "java": "boolean place(String id, long qty, long endsAt, long now); boolean amend(String id, long endsAt, long now); long fill(String id, long qty, long now); boolean cancel(String id, long now); List<String> expire(long now); long openQuantity()"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "place",
+       [
+        "a",
+        5,
+        100,
+        0
+       ]
+      ],
+      [
+       "place",
+       [
+        "b",
+        3,
+        50,
+        0
+       ]
+      ],
+      [
+       "amend",
+       [
+        "b",
+        120,
+        10
+       ]
+      ],
+      [
+       "fill",
+       [
+        "a",
+        2,
+        20
+       ]
+      ],
+      [
+       "expire",
+       [
+        99
+       ]
+      ],
+      [
+       "expire",
+       [
+        100
+       ]
+      ],
+      [
+       "openQuantity",
+       []
+      ],
+      [
+       "expire",
+       [
+        130
+       ]
+      ],
+      [
+       "openQuantity",
+       []
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      2,
+      [],
+      [
+       "a"
+      ],
+      3,
+      [
+       "b"
+      ],
+      0
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "place",
+       [
+        "a",
+        5,
+        100,
+        0
+       ]
+      ],
+      [
+       "place",
+       [
+        "b",
+        4,
+        60,
+        0
+       ]
+      ],
+      [
+       "place",
+       [
+        "c",
+        2,
+        80,
+        5
+       ]
+      ],
+      [
+       "amend",
+       [
+        "b",
+        90,
+        10
+       ]
+      ],
+      [
+       "amend",
+       [
+        "a",
+        40,
+        20
+       ]
+      ],
+      [
+       "fill",
+       [
+        "c",
+        1,
+        30
+       ]
+      ],
+      [
+       "expire",
+       [
+        50
+       ]
+      ],
+      [
+       "openQuantity",
+       []
+      ],
+      [
+       "cancel",
+       [
+        "c",
+        70
+       ]
+      ],
+      [
+       "expire",
+       [
+        95
+       ]
+      ],
+      [
+       "expire",
+       [
+        100
+       ]
+      ],
+      [
+       "openQuantity",
+       []
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      1,
+      [
+       "a"
+      ],
+      5,
+      true,
+      [
+       "b"
+      ],
+      [],
+      0
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "place",
+       [
+        "a",
+        5,
+        10,
+        10
+       ]
+      ],
+      [
+       "place",
+       [
+        "b",
+        5,
+        20,
+        10
+       ]
+      ],
+      [
+       "amend",
+       [
+        "b",
+        30,
+        20
+       ]
+      ],
+      [
+       "fill",
+       [
+        "b",
+        1,
+        20
+       ]
+      ],
+      [
+       "openQuantity",
+       []
+      ],
+      [
+       "expire",
+       [
+        20
+       ]
+      ],
+      [
+       "openQuantity",
+       []
+      ]
+     ],
+     "expected": [
+      false,
+      true,
+      false,
+      0,
+      5,
+      [
+       "b"
+      ],
+      0
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "place",
+       [
+        "a",
+        1,
+        100,
+        0
+       ]
+      ],
+      [
+       "place",
+       [
+        "b",
+        1,
+        30,
+        0
+       ]
+      ],
+      [
+       "amend",
+       [
+        "a",
+        30,
+        1
+       ]
+      ],
+      [
+       "expire",
+       [
+        30
+       ]
+      ],
+      [
+       "expire",
+       [
+        100
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      [
+       "a",
+       "b"
+      ],
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "place",
+       [
+        "a",
+        1,
+        100,
+        0
+       ]
+      ],
+      [
+       "amend",
+       [
+        "a",
+        20,
+        1
+       ]
+      ],
+      [
+       "amend",
+       [
+        "a",
+        60,
+        2
+       ]
+      ],
+      [
+       "expire",
+       [
+        20
+       ]
+      ],
+      [
+       "expire",
+       [
+        59
+       ]
+      ],
+      [
+       "expire",
+       [
+        60
+       ]
+      ],
+      [
+       "expire",
+       [
+        100
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      [],
+      [],
+      [
+       "a"
+      ],
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "place",
+       [
+        "a",
+        1,
+        10,
+        0
+       ]
+      ],
+      [
+       "place",
+       [
+        "b",
+        1,
+        20,
+        0
+       ]
+      ],
+      [
+       "amend",
+       [
+        "a",
+        30,
+        1
+       ]
+      ],
+      [
+       "expire",
+       [
+        50
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      [
+       "b",
+       "a"
+      ]
+     ]
+    }
+   ],
+   "opening": "Most orders end on time and a few end late, yet none is ever lost. What must be true inside the program for that to happen?",
+   "hints": [
+    "Say in one sentence what has to happen inside the program for one order to be returned by `expire`.",
+    "Follow the late order in the failing example. After each call, write down its end time and what is in `timers`.",
+    "Which statement about `timers` has to hold after every call for `expire` to be on time?",
+    "Go through the methods that touch an order one by one. Does each leave that statement true?"
+   ],
+   "probes": [
+    "What does each call cost after your fix?",
+    "Can the memory used keep growing through a busy day? What would you do about it?",
+    "How would you notice a late cancel in production without waiting for the exchange's log?",
+    "The clock on the machine is moved back by a second. What happens?"
+   ]
+  }
+ ],
+ "review": {
+  "title": "journal/fills: save fills in batches",
+  "context": "A fill is a report that part of an order has traded. Eight threads, one per exchange connection, pass each fill to `add`, which saves it to a file. After a crash the desk rebuilds its positions from that file. Today every `add` waits for the disk.\n\nThe file has two calls. `write` puts a line in memory. `flush` saves everything written since the last flush, and takes about 5 ms however many lines there are. If `flush` raises an error, none of those lines was saved and they are gone from the file's memory. Errors are rare and usually pass, for example when a disk is briefly full.\n\nWith this change `add` only puts the fill in a list. One background thread calls `run`, which saves the list about every 10 ms. The service calls `close` once, from another thread, before it stops.\n\nRules it must keep. When `add` returns true the fill is accepted, and only a crash of the process may lose it. That includes the time when the service is stopping: when `close` returns, every accepted fill must be in the file, and if that is not possible `close` must raise an error. When 10,000 fills are waiting, `add` returns false, and the connection stops reading until there is room. Busy minutes bring 2,000 fills a second.",
+  "file": {
+   "python": "journal/fills.py",
+   "java": "FillJournal.java"
+  },
+  "entry": {
+   "python": "JournalScript",
+   "java_class": "JournalScript"
+  },
+  "diff": {
+   "python": [
+    [
+     " ",
+     "class FillJournal:"
+    ],
+    [
+     "-",
+     "    def __init__(self, file):"
+    ],
+    [
+     "+",
+     "    def __init__(self, file, capacity=10_000):"
+    ],
+    [
+     " ",
+     "        self.file = file"
+    ],
+    [
+     "-",
+     "        self.lock = threading.Lock()"
+    ],
+    [
+     "+",
+     "        self.capacity = capacity"
+    ],
+    [
+     "+",
+     "        self.pending = []"
+    ],
+    [
+     "+",
+     "        self.waiting = 0"
+    ],
+    [
+     "+",
+     "        self.closed = False"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    def add(self, fill):"
+    ],
+    [
+     "-",
+     "        with self.lock:"
+    ],
+    [
+     "-",
+     "            self.file.write(fill)"
+    ],
+    [
+     "-",
+     "            self.file.flush()"
+    ],
+    [
+     "+",
+     "        if self.closed or self.waiting >= self.capacity:"
+    ],
+    [
+     "+",
+     "            return False"
+    ],
+    [
+     "+",
+     "        self.waiting += 1"
+    ],
+    [
+     "+",
+     "        self.pending.append(fill)"
+    ],
+    [
+     "+",
+     "        return True"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    def run(self):"
+    ],
+    [
+     "+",
+     "        while not self.closed:"
+    ],
+    [
+     "+",
+     "            self.drain()"
+    ],
+    [
+     "+",
+     "            time.sleep(0.01)"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    def drain(self):"
+    ],
+    [
+     "+",
+     "        batch = self.pending"
+    ],
+    [
+     "+",
+     "        self.pending = []"
+    ],
+    [
+     "+",
+     "        try:"
+    ],
+    [
+     "+",
+     "            for fill in batch:"
+    ],
+    [
+     "+",
+     "                self.file.write(fill)"
+    ],
+    [
+     "+",
+     "                self.file.flush()"
+    ],
+    [
+     "+",
+     "        except OSError as e:"
+    ],
+    [
+     "+",
+     "            log.error(\"journal write failed: %s\", e)"
+    ],
+    [
+     "+",
+     "        self.waiting -= len(batch)"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    def close(self):"
+    ],
+    [
+     "+",
+     "        self.closed = True"
+    ]
+   ],
+   "java": [
+    [
+     " ",
+     "    private final JournalFile file;"
+    ],
+    [
+     "+",
+     "    private final int capacity;"
+    ],
+    [
+     "+",
+     "    private volatile List<String> pending = new ArrayList<>();"
+    ],
+    [
+     "+",
+     "    private volatile int waiting;"
+    ],
+    [
+     "+",
+     "    private volatile boolean closed;"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "-",
+     "    synchronized void add(String fill) throws IOException {"
+    ],
+    [
+     "-",
+     "        file.write(fill);"
+    ],
+    [
+     "-",
+     "        file.flush();"
+    ],
+    [
+     "+",
+     "    boolean add(String fill) {"
+    ],
+    [
+     "+",
+     "        if (closed || waiting >= capacity) return false;"
+    ],
+    [
+     "+",
+     "        waiting++;"
+    ],
+    [
+     "+",
+     "        pending.add(fill);"
+    ],
+    [
+     "+",
+     "        return true;"
+    ],
+    [
+     "+",
+     "    }"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    void run() throws InterruptedException {"
+    ],
+    [
+     "+",
+     "        while (!closed) {"
+    ],
+    [
+     "+",
+     "            drain();"
+    ],
+    [
+     "+",
+     "            Thread.sleep(10);"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     "+",
+     "    }"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    void drain() {"
+    ],
+    [
+     "+",
+     "        List<String> batch = pending;"
+    ],
+    [
+     "+",
+     "        pending = new ArrayList<>();"
+    ],
+    [
+     "+",
+     "        try {"
+    ],
+    [
+     "+",
+     "            for (String fill : batch) {"
+    ],
+    [
+     "+",
+     "                file.write(fill);"
+    ],
+    [
+     "+",
+     "                file.flush();"
+    ],
+    [
+     "+",
+     "            }"
+    ],
+    [
+     "+",
+     "        } catch (IOException e) {"
+    ],
+    [
+     "+",
+     "            LOG.log(System.Logger.Level.ERROR, \"journal write failed\", e);"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     "+",
+     "        waiting -= batch.size();"
+    ],
+    [
+     "+",
+     "    }"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    void close() {"
+    ],
+    [
+     "+",
+     "        closed = true;"
+    ],
+    [
+     " ",
+     "    }"
+    ]
+   ]
+  },
+  "issues": [
+   {
+    "title": "A failed flush loses fills that were accepted",
+    "severity": "must",
+    "why": "The batch leaves the list before it is saved. When a flush fails, the code writes a log line and forgets the fills, so positions are wrong after the next restart.",
+    "lines": {
+     "python": [
+      28,
+      33,
+      34
+     ],
+     "java": [
+      26,
+      32,
+      33
+     ]
+    },
+    "case": {
+     "init": [
+      100
+     ],
+     "calls": [
+      [
+       "add",
+       [
+        "f1"
+       ]
+      ],
+      [
+       "add",
+       [
+        "f2"
+       ]
+      ],
+      [
+       "failFlushes",
+       [
+        1
+       ]
+      ],
+      [
+       "drain",
+       []
+      ],
+      [
+       "drain",
+       []
+      ],
+      [
+       "saved",
+       []
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      null,
+      null,
+      null,
+      [
+       "f1",
+       "f2"
+      ]
+     ]
+    }
+   },
+   {
+    "title": "Fills can be lost while the list is swapped",
+    "severity": "must",
+    "why": "`add` and `drain` run on different threads with nothing to keep them apart. A fill can be added to the old list after `drain` has already gone through it.",
+    "lines": {
+     "python": [
+      18,
+      27,
+      28
+     ],
+     "java": [
+      13,
+      25,
+      26
+     ]
+    },
+    "argument": "Thread A fetches the list and is paused before it adds. The background thread swaps the list and saves the old one. Thread A then adds to a list that nobody will read again, and has told its caller that the fill is accepted. Several threads adding to one Java `ArrayList` can also overwrite each other or fail. It needs unlucky timing, so tests on one thread always pass."
+   },
+   {
+    "title": "Stopping the service drops the last fills",
+    "severity": "must",
+    "why": "`close` only sets a flag. The loop ends, and whatever was added since the last drain is never saved.",
+    "lines": {
+     "python": [
+      22,
+      38
+     ],
+     "java": [
+      18,
+      39
+     ]
+    },
+    "case": {
+     "init": [
+      100
+     ],
+     "calls": [
+      [
+       "add",
+       [
+        "f1"
+       ]
+      ],
+      [
+       "drain",
+       []
+      ],
+      [
+       "add",
+       [
+        "f2"
+       ]
+      ],
+      [
+       "close",
+       []
+      ],
+      [
+       "saved",
+       []
+      ]
+     ],
+     "expected": [
+      true,
+      null,
+      true,
+      null,
+      [
+       "f1",
+       "f2"
+      ]
+     ]
+    }
+   },
+   {
+    "title": "The number of waiting fills drifts away from the truth",
+    "severity": "should",
+    "why": "Changing `waiting` is a read followed by a write, done by nine threads with no lock. Lost updates never heal, so the limit of 10,000 slowly becomes a different limit.",
+    "lines": {
+     "python": [
+      17,
+      35
+     ],
+     "java": [
+      12,
+      35
+     ]
+    },
+    "argument": "Two threads can read the same value and both write back that value plus one. If additions are lost, more than 10,000 fills may wait. If a subtraction is lost, up to a whole batch stays counted for ever, and in the end `add` refuses fills although nothing is waiting. In Java, `volatile` makes the value visible to other threads but does not make the change a single step."
+   },
+   {
+    "title": "Still waits for the disk once per fill",
+    "severity": "should",
+    "why": "The flush is inside the loop. At 5 ms each, one thread saves 200 fills a second, while a busy minute brings 2,000. The list fills up and the connections stop reading.",
+    "lines": {
+     "python": [
+      30,
+      32
+     ],
+     "java": [
+      28,
+      30
+     ]
+    },
+    "case": {
+     "init": [
+      100
+     ],
+     "calls": [
+      [
+       "add",
+       [
+        "f1"
+       ]
+      ],
+      [
+       "add",
+       [
+        "f2"
+       ]
+      ],
+      [
+       "add",
+       [
+        "f3"
+       ]
+      ],
+      [
+       "drain",
+       []
+      ],
+      [
+       "saved",
+       []
+      ],
+      [
+       "flushes",
+       []
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      null,
+      [
+       "f1",
+       "f2",
+       "f3"
+      ],
+      1
+     ]
+    }
+   }
+  ]
+ },
+ "checklist": [
+  "Puts into words what must always hold between the orders and the timers",
+  "Uses the reported facts (late, never early, never lost) to rule out causes",
+  "Checks the fix with an order whose end time is changed more than once",
+  "Keeps the work in expire small and says what each call costs",
+  "In the review, follows an accepted fill along every path to the disk",
+  "In the review, describes one exact order of steps between two threads that goes wrong",
+  "In the review, compares the time per flush with the number of fills per second"
+ ]
+}

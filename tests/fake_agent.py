@@ -5,7 +5,9 @@ import os
 import re
 import sys
 import time
+from pathlib import Path
 
+sys.stdout.reconfigure(encoding="utf-8")
 text = sys.stdin.read()
 log = os.environ.get("FAKE_LOG")
 if log:
@@ -33,6 +35,10 @@ if text.startswith("You review a finished"):
             }
         )
     )
+elif text.startswith("You are the AI coding assistant"):  # proposes the files in a folder
+    print("Here is the change. I have not run it.\n")
+    for f in sorted(Path(os.environ["FAKE_FILES"]).iterdir()):
+        print(f"=== FILE {f.name} ===\n{f.read_text(encoding='utf-8')}=== END ===\n")
 elif text.startswith("You are the tutor"):
     print("Let's go back to that point. What did you assume?")
 else:

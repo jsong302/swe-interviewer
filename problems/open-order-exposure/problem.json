@@ -1,0 +1,940 @@
+{
+ "id": "open-order-exposure",
+ "round": "review",
+ "title": "Open order exposure",
+ "topics": [
+  "order management",
+  "databases"
+ ],
+ "entry": {
+  "python": "OrderTable",
+  "java_class": "OrderTable"
+ },
+ "stages": [
+  {
+   "title": "Find out why exposure is too high",
+   "prompt": "`OrderTable` holds the open orders of one trading desk. The risk screen asks it for the exposure of a symbol: for each open order in that symbol, the shares still open times the price in cents, added up.\n\n`add(id, symbol, qty, price)` adds an order and returns true. It changes nothing and returns false if an order with that id is open, or if the table already holds `capacity` open orders. `qty` and `price` are whole numbers above zero.\n\n`fill(id, qty)` records that some shares were traded and returns how many are still open. If `qty` is at least what is still open, the order is finished and the answer is 0. `cancel(id)` finishes an order and returns true. For an id that is not open, `fill` returns -1 and `cancel` returns false. The id of a finished order may be used again.\n\n`exposure(symbol)` returns 0 when the symbol has no open orders. `orders(symbol)` returns the ids of its open orders, in the order they were added. `symbolOf(id)` returns the symbol of an open order, or null (`None` in Python).\n\nWhat was reported: on busy days the risk screen shows too much exposure for some symbols, now and then even for a symbol with no open orders. After a restart, with the same open orders loaded again, the numbers are right. Find the cause and fix it with a small change.",
+   "signatures": {
+    "python": "OrderTable(capacity); add(id, symbol, qty, price) -> bool; fill(id, qty) -> int; cancel(id) -> bool; symbolOf(id) -> str | None; exposure(symbol) -> int; orders(symbol) -> list[str]",
+    "java": "OrderTable(int capacity); boolean add(String id, String symbol, long shares, long cents); long fill(String id, long shares); boolean cancel(String id); String symbolOf(String id); long exposure(String symbol); List<String> orders(String symbol)"
+   },
+   "examples": [
+    {
+     "init": [
+      4
+     ],
+     "calls": [
+      [
+       "add",
+       [
+        "A1",
+        "ABC",
+        100,
+        50
+       ]
+      ],
+      [
+       "add",
+       [
+        "A2",
+        "ABC",
+        10,
+        60
+       ]
+      ],
+      [
+       "add",
+       [
+        "A3",
+        "XYZ",
+        5,
+        200
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ABC"
+       ]
+      ],
+      [
+       "fill",
+       [
+        "A1",
+        40
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ABC"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "A1"
+       ]
+      ],
+      [
+       "orders",
+       [
+        "ABC"
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ABC"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      5600,
+      60,
+      3600,
+      true,
+      [
+       "A2"
+      ],
+      600
+     ]
+    },
+    {
+     "init": [
+      4
+     ],
+     "calls": [
+      [
+       "add",
+       [
+        "A1",
+        "ABC",
+        100,
+        50
+       ]
+      ],
+      [
+       "add",
+       [
+        "A2",
+        "ABC",
+        10,
+        60
+       ]
+      ],
+      [
+       "fill",
+       [
+        "A1",
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        "A3",
+        "XYZ",
+        5,
+        200
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "XYZ"
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ABC"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      0,
+      true,
+      1000,
+      600
+     ]
+    },
+    {
+     "init": [
+      1
+     ],
+     "calls": [
+      [
+       "add",
+       [
+        "A1",
+        "ABC",
+        100,
+        50
+       ]
+      ],
+      [
+       "add",
+       [
+        "A2",
+        "XYZ",
+        10,
+        60
+       ]
+      ],
+      [
+       "fill",
+       [
+        "A2",
+        5
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "A1"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "A1"
+       ]
+      ],
+      [
+       "symbolOf",
+       [
+        "A1"
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ABC"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      false,
+      -1,
+      true,
+      false,
+      null,
+      0
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [
+      2
+     ],
+     "calls": [
+      [
+       "add",
+       [
+        "A1",
+        "ABC",
+        1,
+        10
+       ]
+      ],
+      [
+       "add",
+       [
+        "A2",
+        "ABC",
+        2,
+        10
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "A1"
+       ]
+      ],
+      [
+       "add",
+       [
+        "A3",
+        "ABC",
+        4,
+        10
+       ]
+      ],
+      [
+       "orders",
+       [
+        "ABC"
+       ]
+      ],
+      [
+       "exposure",
+       [
+        "ABC"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      [
+       "A2",
+       "A3"
+      ],
+      60
+     ]
+    },
+    {
+     "init": [
+      3
+     ],
+     "calls": [
+      [
+       "add",
+       [
+        "A1",
+        "ABC",
+        1,
+        10
+       ]
+      ],
+      [
+       "fill",
+       [
+        "A1",
+        9
+       ]
+      ],
+      [
+       "add",
+       [
+        "A1",
+        "XYZ",
+        3,
+        10
+       ]
+      ],
+      [
+       "symbolOf",
+       [
+        "A1"
+       ]
+      ],
+      [
+       "orders",
+       [
+        "ABC"
+       ]
+      ],
+      [
+       "orders",
+       [
+        "XYZ"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      0,
+      true,
+      "XYZ",
+      [],
+      [
+       "A1"
+      ]
+     ]
+    }
+   ],
+   "opening": "A restart cures it. What does that tell you, and where would you look first?",
+   "hints": [
+    "Two examples pass and one fails. Which calls happen in the failing one that never happen in that order in the others?",
+    "Draw all the arrays, maps and lists after each call of the failing example.",
+    "For each thing you drew, ask which method keeps it correct, and at what moment. Is that moment always early enough?"
+   ],
+   "probes": [
+    "Why was nobody able to show this with only one or two orders open?",
+    "What does finishing an order cost with your fix, if one symbol has 20,000 open orders?",
+    "Which check could the program run on itself in production to notice this?",
+    "Is keeping the orders in arrays worth it here?"
+   ]
+  }
+ ],
+ "review": {
+  "title": "fills/writer: write fills in batches",
+  "context": "A fill is a report that some of our shares were traded. `FillWriter` stores every fill in a database. Today it makes one insert per fill, and the trading thread waits for it. An insert usually takes 1 to 3 ms, and up to 2 seconds when the database is busy. This change exists so that the trading thread no longer waits for the database.\n\nWhat must hold: every fill ends up in the database exactly once, in the order `onFill` (`on_fill` in Python) was called. While the database works, a fill is written at the first timer call at which it has waited `maxWait` ms or more, or earlier. One insert may hold at most `maxRows` rows, because the database refuses more.\n\n`insert` either stores all its rows or raises an error and stores none. This happens a few times a month, when the database is away for up to a minute.\n\nThreads: `onFill` is called by the trading thread. `onTimer` is called by another thread every 10 ms. `close` is called once at the end of the day, after the last fill and after the timer has stopped. `now` is the time in ms and never goes down.",
+  "file": {
+   "python": "fills/writer.py",
+   "java": "FillWriter.java"
+  },
+  "entry": {
+   "python": "Harness",
+   "java_class": "Harness"
+  },
+  "diff": {
+   "python": [
+    [
+     " ",
+     "class FillWriter:"
+    ],
+    [
+     "-",
+     "    def __init__(self, db):"
+    ],
+    [
+     "+",
+     "    def __init__(self, db, max_rows, max_wait):"
+    ],
+    [
+     " ",
+     "        self.db = db"
+    ],
+    [
+     "+",
+     "        self.max_rows = max_rows"
+    ],
+    [
+     "+",
+     "        self.max_wait = max_wait"
+    ],
+    [
+     "+",
+     "        self.lock = Lock()"
+    ],
+    [
+     "+",
+     "        self.pending = []"
+    ],
+    [
+     "+",
+     "        self.last_fill = 0"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "-",
+     "    def on_fill(self, fill):"
+    ],
+    [
+     "-",
+     "        self.db.insert([fill])"
+    ],
+    [
+     "+",
+     "    def on_fill(self, fill, now):"
+    ],
+    [
+     "+",
+     "        with self.lock:"
+    ],
+    [
+     "+",
+     "            self.pending.append(fill)"
+    ],
+    [
+     "+",
+     "            self.last_fill = now"
+    ],
+    [
+     "+",
+     "            if len(self.pending) == self.max_rows:"
+    ],
+    [
+     "+",
+     "                self.flush()"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    def on_timer(self, now):"
+    ],
+    [
+     "+",
+     "        with self.lock:"
+    ],
+    [
+     "+",
+     "            if self.pending and now - self.last_fill >= self.max_wait:"
+    ],
+    [
+     "+",
+     "                self.flush()"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    def flush(self):"
+    ],
+    [
+     "+",
+     "        rows, self.pending = self.pending, []"
+    ],
+    [
+     "+",
+     "        try:"
+    ],
+    [
+     "+",
+     "            self.db.insert(rows)"
+    ],
+    [
+     "+",
+     "        except DbError as e:"
+    ],
+    [
+     "+",
+     "            log.warning(\"insert of %d fills failed: %s\", len(rows), e)"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    def close(self):"
+    ],
+    [
+     " ",
+     "        self.db.close()"
+    ]
+   ],
+   "java": [
+    [
+     " ",
+     "    private final Db db;"
+    ],
+    [
+     "+",
+     "    private final int maxRows;"
+    ],
+    [
+     "+",
+     "    private final long maxWait;"
+    ],
+    [
+     "+",
+     "    private List<Long> pending = new ArrayList<>();"
+    ],
+    [
+     "+",
+     "    private long lastFill;"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "-",
+     "    FillWriter(Db db) {"
+    ],
+    [
+     "+",
+     "    FillWriter(Db db, int maxRows, long maxWait) {"
+    ],
+    [
+     " ",
+     "        this.db = db;"
+    ],
+    [
+     "+",
+     "        this.maxRows = maxRows;"
+    ],
+    [
+     "+",
+     "        this.maxWait = maxWait;"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "-",
+     "    void onFill(long fill) throws DbException {"
+    ],
+    [
+     "-",
+     "        db.insert(List.of(fill));"
+    ],
+    [
+     "+",
+     "    synchronized void onFill(long fill, long now) {"
+    ],
+    [
+     "+",
+     "        pending.add(fill);"
+    ],
+    [
+     "+",
+     "        lastFill = now;"
+    ],
+    [
+     "+",
+     "        if (pending.size() == maxRows) flush();"
+    ],
+    [
+     "+",
+     "    }"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    synchronized void onTimer(long now) {"
+    ],
+    [
+     "+",
+     "        if (!pending.isEmpty() && now - lastFill >= maxWait) flush();"
+    ],
+    [
+     "+",
+     "    }"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    private void flush() {"
+    ],
+    [
+     "+",
+     "        List<Long> rows = pending;"
+    ],
+    [
+     "+",
+     "        pending = new ArrayList<>();"
+    ],
+    [
+     "+",
+     "        try {"
+    ],
+    [
+     "+",
+     "            db.insert(rows);"
+    ],
+    [
+     "+",
+     "        } catch (DbException e) {"
+    ],
+    [
+     "+",
+     "            log.warning(\"insert of \" + rows.size() + \" fills failed: \" + e.getMessage());"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    void close() {"
+    ],
+    [
+     " ",
+     "        db.close();"
+    ],
+    [
+     " ",
+     "    }"
+    ]
+   ]
+  },
+  "issues": [
+   {
+    "title": "A failed insert loses the whole batch",
+    "severity": "must",
+    "why": "The waiting list is emptied before the insert. When the insert fails, the rows exist only in a local variable, and the log line does not even say which fills they were.",
+    "lines": {
+     "python": [
+      26,
+      29
+     ],
+     "java": [
+      28,
+      31
+     ]
+    },
+    "case": {
+     "init": [
+      100,
+      50
+     ],
+     "calls": [
+      [
+       "failInserts",
+       [
+        1
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        0
+       ]
+      ],
+      [
+       "fill",
+       [
+        2,
+        0
+       ]
+      ],
+      [
+       "timer",
+       [
+        50
+       ]
+      ],
+      [
+       "stored",
+       []
+      ],
+      [
+       "timer",
+       [
+        60
+       ]
+      ],
+      [
+       "timer",
+       [
+        120
+       ]
+      ],
+      [
+       "stored",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      [],
+      null,
+      null,
+      [
+       1,
+       2
+      ]
+     ]
+    }
+   },
+   {
+    "title": "Closing forgets the fills that still wait",
+    "severity": "must",
+    "why": "`close` was correct when nothing waited, and the change does not touch it. Now the last fills of every day are lost.",
+    "lines": {
+     "python": [
+      32,
+      33
+     ],
+     "java": [
+      36,
+      37
+     ]
+    },
+    "case": {
+     "init": [
+      100,
+      50
+     ],
+     "calls": [
+      [
+       "fill",
+       [
+        1,
+        0
+       ]
+      ],
+      [
+       "timer",
+       [
+        10
+       ]
+      ],
+      [
+       "fill",
+       [
+        2,
+        15
+       ]
+      ],
+      [
+       "close",
+       []
+      ],
+      [
+       "stored",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      [
+       1,
+       2
+      ]
+     ]
+    }
+   },
+   {
+    "title": "The trading thread still waits for the database",
+    "severity": "must",
+    "why": "The fill that completes a batch runs the insert on the trading thread. The timer also holds the lock during its insert, so any fill arriving then waits as well.",
+    "lines": {
+     "python": [
+      17,
+      20,
+      22
+     ],
+     "java": [
+      19,
+      22,
+      23
+     ]
+    },
+    "argument": "The change is meant to take the database off the trading thread, but `onFill` can still wait up to 2 seconds, now less often and so harder to notice. Let `onFill` only add to the list. Let the timer thread copy a batch under the lock, let go of the lock, insert, and take the lock again to remove what was stored."
+   },
+   {
+    "title": "A steady trickle is never written on time",
+    "severity": "should",
+    "why": "The wait is measured from the newest fill, not the oldest. With a fill every 30 ms and a limit of 50 ms, nothing is written until the batch is full.",
+    "lines": {
+     "python": [
+      16,
+      22
+     ],
+     "java": [
+      18,
+      23
+     ]
+    },
+    "case": {
+     "init": [
+      100,
+      50
+     ],
+     "calls": [
+      [
+       "fill",
+       [
+        1,
+        0
+       ]
+      ],
+      [
+       "timer",
+       [
+        30
+       ]
+      ],
+      [
+       "fill",
+       [
+        2,
+        30
+       ]
+      ],
+      [
+       "timer",
+       [
+        60
+       ]
+      ],
+      [
+       "stored",
+       []
+      ],
+      [
+       "fill",
+       [
+        3,
+        65
+       ]
+      ],
+      [
+       "timer",
+       [
+        90
+       ]
+      ],
+      [
+       "timer",
+       [
+        115
+       ]
+      ],
+      [
+       "stored",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      [
+       1,
+       2
+      ],
+      null,
+      null,
+      null,
+      [
+       1,
+       2,
+       3
+      ]
+     ]
+    }
+   }
+  ]
+ },
+ "checklist": [
+  "Uses the clue that a restart cures it to say what kind of fault it is",
+  "Lists every structure that knows about an order and which method keeps each one correct",
+  "Explains why reading the exposure at the right moment hides the fault",
+  "Checks the fix for both ways an order can finish, and for the same symbol twice",
+  "In the review, asks what happens to the rows when the insert fails",
+  "In the review, reads the unchanged code next to the change",
+  "In the review, follows each thread and says what it can end up waiting for"
+ ]
+}

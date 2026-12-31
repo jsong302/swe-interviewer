@@ -1,6 +1,6 @@
 """Drives the real page with a fake agent, one round per process:
 
-    uv run --with playwright python tests/browser.py live|test|review|design|paste [screenshot folder]
+    uv run --with playwright python tests/browser.py live|test|review|design|assist|paste [screenshot folder]
 
 Set CHROME to a browser binary if Playwright's own is not installed."""
 
@@ -60,7 +60,7 @@ with sync_playwright() as pw:
         pg.locator("dialog").get_by_role("button", name=name, exact=True).click()
         expect(pg.get_by_role("button", name="Show model answer")).to_be_visible(timeout=60000)
 
-    lang = "java" if app.java and round_ in ("live", "review") else "python"
+    lang = "java" if app.java and round_ in ("live", "review", "assist") else "python"
     known = {p.round: p for p in load_all(SHIPPED).values()}
     pg.goto(url)
     expect(pg.get_by_role("heading", name="What are you practising today?")).to_be_visible()
@@ -160,6 +160,59 @@ with sync_playwright() as pw:
         assert app.session.d["notes"]["Requirements"] == "Every client gets every message"
         shot("design")
         finish()
+
+    elif round_ == "assist":
+        pg.get_by_role("radio", name="AI-assisted coding", exact=False).click()
+        begin("Start 60-minute")
+        p = app.session.problem
+        os.environ["FAKE_FILES"] = str(p.path / "fixed" / lang)
+        pg.get_by_role("tab", name="README", exact=True).click()
+        expect(pg.get_by_role("tab", name="README", exact=True)).to_have_attribute("aria-selected", "true")
+        shot("assist-readme")
+        pg.get_by_role("tab", name="Tasks", exact=True).click()
+        click("Run visible tests")
+        expect(pg.locator(".out .res .bad").first).to_be_visible(timeout=60000)
+        names = list(app.session.d["code"])
+        pg.get_by_role("tab", name=names[1], exact=True).click()  # each file keeps its own text
+        pg.locator(".cm:visible .cm-content").click()
+        pg.keyboard.press("ControlOrMeta+End")
+        pg.keyboard.insert_text("\n// my note\n" if lang == "java" else "\n# my note\n")
+        pg.get_by_role("tab", name=names[0], exact=True).click()
+        expect(pg.locator(".tab .mut").last).to_have_text("Saved")
+        assert "my note" in app.session.d["code"][names[1]] and "my note" not in app.session.d["code"][names[0]]
+        pg.get_by_role("tab", name="Assistant", exact=True).click()
+        for n in ["README.md", *names]:
+            pg.locator(".chips").get_by_role("button", name=n, exact=True).click()
+        app.session._say("interviewer", "Which file will you read first?")
+        expect(pg.get_by_role("tab", name="Interviewer, 1 new")).to_be_visible()
+        pg.get_by_label("Message to the assistant").fill("Do the three tasks and keep every rule in the README.")
+        pg.keyboard.press("Enter")
+        pg.locator(".card").first.wait_for(timeout=30000)
+        count = pg.locator(".card").count()
+        shot("assist-proposal")
+        for i in range(count):
+            pg.locator(".card").nth(i).get_by_role("button", name="Review").click()
+            if i == 0:
+                shot("assist-diff")
+            click("Accept")
+            expect(pg.locator(".card").nth(i).get_by_text("Accepted")).to_be_visible()
+        changed = next(c for c in app.session.d["changes"])
+        pg.get_by_role("tab", name=changed["file"], exact=True).click()
+        assert changed["text"].splitlines()[0] in pg.locator(".cm:visible .cm-content").inner_text()
+        assert not pg.get_by_text("my note").count(), "the accepted file should replace the open editor's text"
+        click("Submit")
+        expect(pg.get_by_text("3 of 3 tasks passed")).to_be_visible(timeout=120000)
+        pg.reload()
+        expect(pg.locator(".card")).to_have_count(count)
+        pg.get_by_role("tab", name="Interviewer", exact=False).click()
+        say("The limit rule lives in two files, so I checked both.")
+        expect(pg.locator(".chat .y").first).to_be_visible()
+        shot("assist")
+        finish()
+        expect(pg.get_by_text("1 request to the assistant")).to_be_visible()
+        click("Show model answer")
+        expect(pg.get_by_role("heading", name="What changes in the repo")).to_be_visible()
+        shot("assist-debrief")
 
     elif round_ == "paste":
         pg.get_by_role("radio", name="Paste my own").click()

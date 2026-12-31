@@ -4,7 +4,7 @@ One folder per problem: `problems/<id>/`, holding `problem.json` and the files b
 only offered once every check passes:
 
 ```
-python -m swei check problems/<id>          # about 20 seconds
+python -m swei check problems/<id>          # one to two minutes
 ```
 
 `tests/fixtures/stale-quotes/` is a complete live-coding example. Read it first.
@@ -27,7 +27,7 @@ python -m swei check problems/<id>          # about 20 seconds
 | Field | Meaning |
 |---|---|
 | `id` | Same as the folder name, lowercase with hyphens |
-| `round` | `live`, `test`, `review` or `design` |
+| `round` | `live`, `test`, `review`, `design` or `assist` |
 | `title` | Two to five words, sentence case |
 | `topics` | Two or three broad areas a candidate may filter by, such as "market data" or "concurrency" |
 | `checklist` | At least three things a strong candidate does. Shown only at the debrief. Each is one observable behaviour. For `design`, see below. |
@@ -36,16 +36,16 @@ python -m swei check problems/<id>          # about 20 seconds
 a strong candidate would say out loud. 200 to 500 words, plain Markdown. Do not paste the reference
 code, because the page shows it next to the text.
 
-## Coding rounds (`live`, `test`, `review`)
+## Coding rounds (`live`, `test`, `review`, `assist`)
 
 More `problem.json` fields:
 
 | Field | Meaning |
 |---|---|
-| `entry` | `{"python": name, "java_class": Name}` for a class, plus `"java_method": name` for a function (a static method). Method names are camelCase in both languages, so one test case drives both. |
-| `limit_ms` | `{"python": n, "java": n}`: how long the one large test may take. References must finish in half of it. Leave it out when no stage is about speed. Keep limits at 1000 ms or more for Python and 500 ms or more for Java, so a slower laptop still passes. |
+| `entry` | `{"python": name, "java_class": Name}` for a class, plus `"java_method": name` for a function: a static method in Java, a free function in C++. C++ uses the same class, method and function names as Java. Method names are camelCase in every language, so one test case drives them all. |
+| `limit_ms` | `{"python": n, "java": n, "cpp": n}`: how long the one large test may take. References must finish in half of it. Leave it out when no stage is about speed. Keep limits at 1000 ms or more for Python and 500 ms or more for Java and C++, so a slower laptop still passes. Compile time does not count. |
 | `tol` | Tolerance for decimals. Leave it out for exact answers. Prefer whole numbers (ticks, cents). |
-| `starter` | `{"python": code, "java": code}`: signatures only, and it must compile. A signature for stage 1 only. |
+| `starter` | `{"python": code, "java": code, "cpp": code}`: signatures only, and it must compile. A signature for stage 1 only. |
 | `stages` | A list, described next |
 
 Each stage:
@@ -53,7 +53,7 @@ Each stage:
 | Field | Meaning |
 |---|---|
 | `title`, `prompt` | The wording. Include limits on input size when speed matters. |
-| `signatures` | `{"python": "...", "java": "..."}`: what this stage adds |
+| `signatures` | `{"python": "...", "java": "...", "cpp": "..."}`: what this stage adds |
 | `examples` | At least two cases with `expected`. Their run is visible to the candidate. |
 | `edge` | Optional hidden fixed cases with `expected`, for boundaries random tests rarely hit |
 | `opening` | The interviewer's first question for this stage. It starts the candidate explaining. |
@@ -74,10 +74,10 @@ Files:
 | File | Meaning |
 |---|---|
 | `gen.py` | `gen(stage, rng)` returns one small random case (stage counts from 1). `large(stage, rng)` returns one big case, or `None` when that stage is not about speed. Use only `rng` for randomness and import only the standard library. Random cases must reach every rule. |
-| `ref.py`, `Ref.java` | The reference solutions. **One solution covers all stages**: later stages add methods or input size, and never change what an earlier call returns. |
+| `ref.py`, `Ref.java`, `ref.cpp` | The reference solutions. **One solution covers all stages**: later stages add methods or input size, and never change what an earlier call returns. |
 | `simple.py` | Slow, obviously correct, and written with a different idea from the reference, so that both are unlikely to share a mistake |
-| `slow.py`, `Slow.java` | Correct but too slow. First line `# stage: N` or `// stage: N`, the stage whose large test it must fail. Several are allowed: `slow2.py`. Not used for `review`. |
-| `wrong/*.py`, `wrong/*.java` | At least three plausible mistakes a good candidate makes. First line `# stage: N` or `// stage: N`, the stage whose tests must catch it, without the large case. |
+| `slow.py`, `Slow.java`, `slow.cpp` | Correct but too slow, one in every language when there is a time limit. First line `# stage: N` or `// stage: N`, the stage whose large test it must fail. Several are allowed: `slow2.py`. Not used for `review`. |
+| `wrong/*.py`, `wrong/*.java`, `wrong/*.cpp` | At least three plausible mistakes a good candidate makes. First line `# stage: N` or `// stage: N`, the stage whose tests must catch it, without the large case. |
 
 The page shows the reference at the debrief, so write it as good, readable, idiomatic code.
 
@@ -95,10 +95,10 @@ answer stops being good enough. Stage 3 adds a requirement that tests the struct
 The single stage is the debugging part, about 12 minutes. Its `prompt` says what the program should do
 and what was reported, as a symptom and never as a cause.
 
-- `broken.py`, `Broken.java`: 40 to 90 lines of realistic code with **one** bug. At least one visible example fails and
-  others pass. The bug needs understanding, not proofreading. The two languages should have the same bug, or an
+- `broken.py`, `Broken.java`, `broken.cpp`: 40 to 90 lines of realistic code with **one** bug. At least one visible example fails and
+  others pass. The bug needs understanding, not proofreading. Every language should have the same bug, or an
   equally hard one natural to the language. `starter` is not needed.
-- `ref.py`, `Ref.java`: the same program, fixed with a small edit.
+- `ref.py`, `Ref.java`, `ref.cpp`: the same program, fixed with a small edit.
 - `simple.py` and `wrong/` as above. Include a tempting patch that hides the symptom only.
 
 `review` in `problem.json` is a separate change that a colleague wants to merge, about 15 minutes:
@@ -107,12 +107,12 @@ and what was reported, as a symptom and never as a cause.
 "review": {
   "title": "pricing/vwap: average over a window",
   "context": "What the change is for, and the rules it must keep. Everything needed to judge it.",
-  "file": {"python": "pricing/vwap.py", "java": "Vwap.java"},
+  "file": {"python": "pricing/vwap.py", "java": "Vwap.java", "cpp": "vwap.h"},
   "entry": {"python": "vwap", "java_class": "Vwap", "java_method": "vwap"},
-  "diff": {"python": [[" ", "def vwap(...):"], ["-", "    old"], ["+", "    new"]], "java": [...]},
+  "diff": {"python": [[" ", "def vwap(...):"], ["-", "    old"], ["+", "    new"]], "java": [...], "cpp": [...]},
   "issues": [
     {"title": "Divides by zero in a quiet window", "severity": "must", "why": "One or two sentences on the effect.",
-     "lines": {"python": [5, 6], "java": [7]},
+     "lines": {"python": [5, 6], "java": [7], "cpp": [6]},
      "case": {"args": [[], 0, 10], "expected": null}},
     {"title": "...", "severity": "should", "why": "...", "lines": {...}, "argument": "Why it matters, when no test can show it"}
   ]
@@ -120,12 +120,55 @@ and what was reported, as a symptom and never as a cause.
 ```
 
 - `diff` is 15 to 45 lines, marked `" "`, `"-"` or `"+"`. `lines` count from 1 through all of them.
-- `change.py`, `Change.java`: runnable code containing every line on screen except the `-` ones. Extra
+- `change.py`, `Change.java`, `change.cpp`: runnable code containing every line on screen except the `-` ones. Extra
   scaffolding is fine.
-- `fixed.py`, `Fixed.java`: the corrected version.
+- `fixed.py`, `Fixed.java`, `fixed.cpp`: the corrected version.
 - Three to five `issues`, most serious first, mixing correctness, cost and operations. At least two need a `case` that
-  `fixed` passes and `change` fails in both languages. The others need an `argument`. No style nits.
+  `fixed` passes and `change` fails in every language. The others need an `argument`. No style nits.
 - Do not plant an issue the reader cannot judge from the diff and `context`.
+
+### AI-assisted coding: a small repo and three tasks
+
+The candidate has 60 minutes, sees the README and all files, and steers an AI assistant that sees **only the files they
+share with it**. We test whether they understand the code, ask for precise changes and check what comes back. So the repo
+must reward reading: its rules live in the README and in how the files fit together, and a change that looks right in
+one file can break a rule kept in another.
+
+| File | Meaning |
+|---|---|
+| `repo/README.md` | What the program does, what each file is for (by name without extension), and four to six numbered **rules** it must always keep. All rules the tests rely on are here or in a task. |
+| `repo/python/*.py`, `repo/java/*.java`, `repo/cpp/*.h`, `*.cpp` | Five to nine files (up to 14 in C++, where headers count), 200 to 450 lines in total per language, no file over 120. Flat: no folders, no packages. Python files must not share a name with a standard module. One class is the entry, and it works in memory. |
+| `fixed/python/`, `fixed/java/`, `fixed/cpp/` | The complete program with all three tasks done |
+| `wrong/<name>/stage`, `wrong/<name>/python/`, `java/`, `cpp/` | At least three plausible mistakes, with every language used at least once: `stage` holds the task number whose tests must catch it, and the folders hold only the files that differ from `fixed`. One language per mistake is enough. Make them mistakes an AI assistant would make when it was not shown a file or a rule. |
+| `slow/<name>/` | The same layout: correct but too slow for a task's large test, in every language |
+| `simple.py` | One file, slow and obviously correct, written with a different idea |
+| `gen.py` | As above, where `stage` is the task |
+
+`entry` is `{"python": "OrderDesk", "python_file": "desk.py", "java_class": "OrderDesk", "cpp_file": "order_desk.h"}`, always a class.
+
+`stages` are the three tasks, all visible from the start. Later tasks may add methods but never change what an earlier call
+returns. Each has `title`, `prompt`, `signatures` and `examples`, as above. The examples are the repo's visible tests, so give each a
+short `name` such as "Cancel frees the limit".
+
+1. **Fix the bugs.** The repo has two separate bugs in different files. At least two visible tests fail and at least one passes. The
+   prompt reports symptoms only. The task's tests use only what already works or should work.
+2. **Add a feature** that must respect rules kept in other files. Its examples fail in `repo`.
+3. **Make it fast** without breaking a rule. State the size and the time limit. The large test needs a better idea in more than one place,
+   or the obvious speed-up breaks a rule.
+
+`opening`, `hints` (at least four, in the order of the tasks) and `probes` (at least four) sit at the top level of `problem.json`. `starter` is not needed.
+`checklist` covers understanding the code before changing it, precise requests, checking proposals against the rules, and the traps of this repo.
+
+## C++
+
+- C++20, standard library only, one that both `g++` 12 and Apple's `clang++` accept: no `std::format`, `std::jthread`, `std::expected`,
+  `std::generator`, or floating-point `from_chars`. No macros except `#pragma once`, and no `#include <bits/stdc++.h>`.
+- Write `long long`, never `long`, which is 32 bits on Windows. Pass `const std::string&` and `const std::vector<...>&`.
+- File names are lowercase (`ref.cpp`, `wrong/off_by_one.cpp`). A single-file solution includes what it uses and has no `main`.
+- JSON values map to `int`, `long long`, `double`, `bool`, `std::string`, `std::vector`, `std::array`, `std::pair`, `std::tuple` (for lists of mixed
+  types), `std::map` or `std::unordered_map`, and `std::optional` (for `null`). Do not overload a method the tests call.
+- Write what a strong C++ developer would write today: values and containers rather than `new`, `const` where it is true, no Java in disguise.
+- When the point of a problem depends on the language (reference copies, object lifetime, map iteration order), use the C++ form of the same trap.
 
 ## System design
 

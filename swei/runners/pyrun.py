@@ -3,8 +3,10 @@
 One JSON line is written per case, so a hang still shows which cases finished."""
 
 import contextlib
+import importlib
 import io
 import json
+import os
 import sys
 import time
 import traceback
@@ -31,15 +33,21 @@ def call(ns, entry, case):
     return [plain(getattr(obj, name)(*args)) for name, args in case["calls"]]
 
 
+REPO = ""
+
+
 def describe(exc):
-    line = None
+    where = ""
     for f in traceback.extract_tb(exc.__traceback__):
         if f.filename == "solution.py":
-            line = f.lineno
-    return f"{type(exc).__name__}: {exc}" + (f" (line {line})" if line else "")
+            where = f" (line {f.lineno})"
+        elif REPO and f.filename.startswith(REPO):
+            where = f" ({os.path.basename(f.filename)}, line {f.lineno})"
+    return f"{type(exc).__name__}: {exc}{where}"
 
 
 def main():
+    global REPO
     with open(sys.argv[1], encoding="utf-8") as f:
         job = json.load(f)
     with open(sys.argv[2], "w", encoding="utf-8") as out:
@@ -51,9 +59,15 @@ def main():
         ns = {"__name__": "solution"}
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                exec(compile(job["source"], "solution.py", "exec"), ns)
+                if "repo" in job:
+                    REPO = job["repo"]
+                    sys.path.insert(0, REPO)
+                    ns = vars(importlib.import_module(job["module"]))
+                else:
+                    exec(compile(job["source"], "solution.py", "exec"), ns)
         except SyntaxError as e:
-            return emit({"fatal": f"{type(e).__name__}: {e.msg} (line {e.lineno})"})
+            name = f"{os.path.basename(e.filename)}, " if REPO and e.filename else ""
+            return emit({"fatal": f"{type(e).__name__}: {e.msg} ({name}line {e.lineno})"})
         except Exception as e:
             return emit({"fatal": describe(e)})
         if job["entry"] not in ns:

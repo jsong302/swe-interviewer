@@ -1,0 +1,226 @@
+{
+ "id": "changing-live-strategies",
+ "round": "design",
+ "title": "Changing live strategies",
+ "topics": [
+  "operations",
+  "risk",
+  "reliability"
+ ],
+ "prompt": "Our strategies run on settings such as order size, limits and which instruments to trade. People change them many times a day while the market is open, and last month one bad change cost real money. Design how changes reach the strategies, and how we stop things fast when something goes wrong.",
+ "opening": "Tell me how you would want last month's bad change to have gone instead.",
+ "facts": [
+  {
+   "ask": "What happened last month?",
+   "answer": "Someone typed a size of 10,000 instead of 1,000. All 120 processes of our largest strategy loaded it within a second. It took two minutes for a person to notice and shut it down. We lost $600,000."
+  },
+  {
+   "ask": "How many processes are there?",
+   "answer": "400 strategy processes on 50 servers in three data centres. The largest strategy has 120, each trading a different group of instruments."
+  },
+  {
+   "ask": "How do orders leave the firm?",
+   "answer": "Through six order gateways, two in each data centre. You may change them. A gateway knows every strategy's position and open orders."
+  },
+  {
+   "ask": "How often do settings change?",
+   "answer": "About 100 times a day, by 30 people. One strategy's settings are about 20 KB."
+  },
+  {
+   "ask": "How quickly must a change apply?",
+   "answer": "Most can wait 15 minutes. When the market turns, a trader needs to cut size within 30 seconds."
+  },
+  {
+   "ask": "How quickly must a stop work?",
+   "answer": "No new orders from the stopped strategy one second after the button is pressed. That has to hold on a bad day too, with some of our own systems down."
+  },
+  {
+   "ask": "What should a stop do to open orders and positions?",
+   "answer": "Cancel open orders and refuse new ones. Keep the positions. Whether to sell them is for a person to decide. There may be 12,000 open orders in total, spread evenly, and each gateway can send 1,000 cancels a second."
+  },
+  {
+   "ask": "Who can stop what?",
+   "answer": "Any trader can stop their own strategies. Five people on the risk team can stop anything. They are in different offices."
+  },
+  {
+   "ask": "Is stopping always safe?",
+   "answer": "Not always. Ten pairs of strategies work together: one takes a position and the other holds the opposite to limit the risk. Stopping only one of them can leave us worse off."
+  },
+  {
+   "ask": "Can processes of one strategy run with different settings for a while?",
+   "answer": "Usually yes. Not between the two halves of a pair, which must match. Both halves are split into the same groups of instruments."
+  },
+  {
+   "ask": "How good is the network between data centres?",
+   "answer": "Up to 40 ms one way between any two of our sites, offices included. The links between data centres break for a few seconds most weeks. The longest last year was 8 seconds, except for one of 20 minutes that cut off a whole data centre."
+  },
+  {
+   "ask": "What does it cost to stop by mistake?",
+   "answer": "About $200,000 an hour if everything is stopped, spread evenly over the three data centres."
+  },
+  {
+   "ask": "What can we measure?",
+   "answer": "For each process, every second: orders sent, orders refused, position and profit."
+  }
+ ],
+ "probes": [
+  {
+   "when": "They roll changes out in steps",
+   "ask": "The market is falling and a trader needs smaller size now. Do they wait for your steps?"
+  },
+  {
+   "when": "They let safer changes skip the steps",
+   "ask": "Who decides that a change is safer? Give me one that looks safer and is not."
+  },
+  {
+   "when": "They watch the first process before going on",
+   "ask": "One process, five minutes, a quiet market. What bad change gets past you?"
+  },
+  {
+   "when": "They tell strategies to stop themselves",
+   "ask": "The strategy is stuck in a loop sending orders. Who is listening?"
+  },
+  {
+   "when": "They send the stop to the gateways",
+   "ask": "One gateway did not get the message. How long until you know, and what does the person at the button see?"
+  },
+  {
+   "when": "They put the stop in the settings service",
+   "ask": "Why not? It already reaches everything, and it would be one system instead of two."
+  },
+  {
+   "when": "They stop trading when a gateway loses contact",
+   "ask": "The network breaks for a few seconds most weeks. How long do you wait, and what does each choice cost?"
+  },
+  {
+   "when": "They keep trading when a gateway loses contact",
+   "ask": "The bad change is running in the data centre that was cut off. What can you do from here?"
+  },
+  {
+   "when": "They require agreement between several machines for a stop",
+   "ask": "Two of the three are unreachable and I am pressing the button. What happens?"
+  },
+  {
+   "when": "They let any machine record a stop",
+   "ask": "Now someone wants to start again. What stops a machine that missed the news from turning trading back on, or off again?"
+  },
+  {
+   "when": "They put a pair of strategies through a rollout",
+   "ask": "One half has the new settings and the other half's process has just crashed. What is running?"
+  },
+  {
+   "when": "They go back to the old settings after a problem",
+   "ask": "A process restarts during all this. Which settings does it load?"
+  }
+ ],
+ "hints": [
+  "Replay last month's mistake on a timeline. Where could it have been caught, and for how much money?",
+  "Not all changes carry the same danger. How would the path differ?",
+  "List what has to be working for a stop to work. Make that list as short as you can.",
+  "Where can you stop a program that has stopped listening?",
+  "Cut the network between two data centres, and then press the button.",
+  "Stopping and starting again are different. Which one should be easy?"
+ ],
+ "numbers": [
+  {
+   "label": "Loss rate last month",
+   "expr": "600000 / (2 * 60)",
+   "value": 5000,
+   "unit": "$/s"
+  },
+  {
+   "label": "The same mistake on one process of 120 for five minutes",
+   "expr": "5000 / 120 * 300",
+   "value": 12500,
+   "unit": "$"
+  },
+  {
+   "label": "Slowest stop with two repeats lost: button, node, two repeats",
+   "expr": "40 + 40 + 2 * 200",
+   "value": 480,
+   "unit": "ms"
+  },
+  {
+   "label": "Time to cancel every open order",
+   "expr": "12000 / (6 * 1000)",
+   "value": 2,
+   "unit": "s"
+  },
+  {
+   "label": "Bad change running for 20 minutes where we cannot reach it",
+   "expr": "5000 * 20 * 60",
+   "value": 6000000,
+   "unit": "$"
+  },
+  {
+   "label": "One data centre stopped by mistake for 20 minutes",
+   "expr": "200000 / 3 * 20 / 60",
+   "value": 22222,
+   "unit": "$"
+  },
+  {
+   "label": "Settings sent if every process reloads",
+   "expr": "400 * 20 / 1000",
+   "value": 8,
+   "unit": "MB"
+  }
+ ],
+ "checklist": [
+  {
+   "area": "requirements",
+   "point": "Treats changing settings and stopping trading as two problems with different needs"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks what a stop means for open orders, for positions and for strategies that depend on each other"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks which changes are urgent, and gives them a path"
+  },
+  {
+   "area": "numbers",
+   "point": "Turns last month's loss into a rate, and uses it to choose the size and length of each step"
+  },
+  {
+   "area": "numbers",
+   "point": "Adds up the time from button to gateway, including lost messages, against one second"
+  },
+  {
+   "area": "design",
+   "point": "Checks a change against bounds and the current value before anything loads it"
+  },
+  {
+   "area": "design",
+   "point": "Rolls out in steps that halt by themselves on measured signs, and shows which version each process runs"
+  },
+  {
+   "area": "design",
+   "point": "Enforces a stop outside the strategies, on a path that does not need the settings system"
+  },
+  {
+   "area": "design",
+   "point": "Makes a stop easy for one person, and starting again deliberate"
+  },
+  {
+   "area": "failures",
+   "point": "Says what a gateway does when it hears from nobody, after how long, and why"
+  },
+  {
+   "area": "failures",
+   "point": "Shows the person at the button which gateways have confirmed, and gives a next step for the rest"
+  },
+  {
+   "area": "failures",
+   "point": "Says what a restarted process or gateway trusts before it trades"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Compares the cost of a false stop with the cost of trading out of control, using numbers"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Admits what a small first step cannot catch, and names what else protects the firm"
+  }
+ ]
+}

@@ -1,0 +1,921 @@
+{
+ "id": "feed-recovery",
+ "round": "review",
+ "title": "Feed gap recovery",
+ "topics": [
+  "market data",
+  "risk checks"
+ ],
+ "entry": {
+  "python": "FeedHandler",
+  "java_class": "FeedHandler"
+ },
+ "stages": [
+  {
+   "title": "Find out why it stays in recovery",
+   "prompt": "A feed sends updates numbered 1, 2, 3 and so on. Each one adds `change` to the quantity of one symbol. The network may lose an update, deliver it twice, or deliver it late. `FeedHandler` must apply every update exactly once and in number order.\n\n`onUpdate(number, symbol, change)` is called for each update that arrives. An update that was already applied, or already covered by a snapshot, is ignored. If an earlier number is missing, the update is kept until it can be applied.\n\n`onSnapshot(number, quantities)` is called now and then. It gives the correct quantity of every symbol after update `number`. Symbols not in it have quantity 0. If `number` is higher than the last update applied, the snapshot replaces all quantities, and the handler goes on from there with the updates it kept. Otherwise it is ignored.\n\nThe handler is live when no update is known to be missing: it has not received any number that it cannot apply yet. Otherwise it is recovering. It becomes live again as soon as the missing updates, or a snapshot that covers them, have arrived.\n\n`isLive()` returns whether it is live. `quantity(symbol)` returns the quantity, 0 for a symbol never seen, or null (`None` in Python) while recovering. `lastApplied()` returns the number of the last update included in the quantities, 0 at the start. `gaps()` returns how many times the handler has gone from live to recovering.\n\nWhat was reported: after a few bad minutes on the network, the handler sometimes stays in recovery for the rest of the day, although good snapshots keep arriving. Other days it recovers at once. Find the cause and fix it with a small change.",
+   "signatures": {
+    "python": "onUpdate(number, symbol, change) -> None; onSnapshot(number, quantities) -> None; isLive() -> bool; quantity(symbol) -> int | None; lastApplied() -> int; gaps() -> int",
+    "java": "void onUpdate(long number, String symbol, long change); void onSnapshot(long number, Map<String, Long> snapshot); boolean isLive(); Long quantity(String symbol); long lastApplied(); long gaps()"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "onUpdate",
+       [
+        1,
+        "ABC",
+        10
+       ]
+      ],
+      [
+       "onUpdate",
+       [
+        3,
+        "ABC",
+        5
+       ]
+      ],
+      [
+       "quantity",
+       [
+        "ABC"
+       ]
+      ],
+      [
+       "onUpdate",
+       [
+        4,
+        "XYZ",
+        7
+       ]
+      ],
+      [
+       "onUpdate",
+       [
+        2,
+        "ABC",
+        -4
+       ]
+      ],
+      [
+       "isLive",
+       []
+      ],
+      [
+       "quantity",
+       [
+        "ABC"
+       ]
+      ],
+      [
+       "quantity",
+       [
+        "XYZ"
+       ]
+      ],
+      [
+       "lastApplied",
+       []
+      ],
+      [
+       "gaps",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      true,
+      11,
+      7,
+      4,
+      1
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "onUpdate",
+       [
+        1,
+        "ABC",
+        10
+       ]
+      ],
+      [
+       "onUpdate",
+       [
+        4,
+        "ABC",
+        5
+       ]
+      ],
+      [
+       "isLive",
+       []
+      ],
+      [
+       "onSnapshot",
+       [
+        3,
+        {
+         "ABC": 20,
+         "XYZ": 8
+        }
+       ]
+      ],
+      [
+       "isLive",
+       []
+      ],
+      [
+       "quantity",
+       [
+        "ABC"
+       ]
+      ],
+      [
+       "quantity",
+       [
+        "XYZ"
+       ]
+      ],
+      [
+       "gaps",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      false,
+      null,
+      true,
+      25,
+      8,
+      1
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "onUpdate",
+       [
+        1,
+        "ABC",
+        10
+       ]
+      ],
+      [
+       "onUpdate",
+       [
+        4,
+        "ABC",
+        5
+       ]
+      ],
+      [
+       "onUpdate",
+       [
+        6,
+        "XYZ",
+        2
+       ]
+      ],
+      [
+       "onSnapshot",
+       [
+        5,
+        {
+         "ABC": 30
+        }
+       ]
+      ],
+      [
+       "lastApplied",
+       []
+      ],
+      [
+       "isLive",
+       []
+      ],
+      [
+       "quantity",
+       [
+        "ABC"
+       ]
+      ],
+      [
+       "quantity",
+       [
+        "XYZ"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      6,
+      true,
+      30,
+      2
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "onUpdate",
+       [
+        2,
+        "ABC",
+        5
+       ]
+      ],
+      [
+       "onUpdate",
+       [
+        2,
+        "ABC",
+        5
+       ]
+      ],
+      [
+       "onUpdate",
+       [
+        1,
+        "ABC",
+        1
+       ]
+      ],
+      [
+       "isLive",
+       []
+      ],
+      [
+       "quantity",
+       [
+        "ABC"
+       ]
+      ],
+      [
+       "onUpdate",
+       [
+        3,
+        "ABC",
+        1
+       ]
+      ],
+      [
+       "quantity",
+       [
+        "ABC"
+       ]
+      ],
+      [
+       "gaps",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      true,
+      6,
+      null,
+      7,
+      1
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "onUpdate",
+       [
+        2,
+        "ABC",
+        5
+       ]
+      ],
+      [
+       "onSnapshot",
+       [
+        2,
+        {
+         "ABC": 6
+        }
+       ]
+      ],
+      [
+       "isLive",
+       []
+      ],
+      [
+       "quantity",
+       [
+        "ABC"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      true,
+      6
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "onUpdate",
+       [
+        3,
+        "ABC",
+        5
+       ]
+      ],
+      [
+       "onUpdate",
+       [
+        6,
+        "ABC",
+        1
+       ]
+      ],
+      [
+       "onSnapshot",
+       [
+        4,
+        {
+         "ABC": 9
+        }
+       ]
+      ],
+      [
+       "lastApplied",
+       []
+      ],
+      [
+       "isLive",
+       []
+      ],
+      [
+       "onUpdate",
+       [
+        5,
+        "ABC",
+        2
+       ]
+      ],
+      [
+       "quantity",
+       [
+        "ABC"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      4,
+      false,
+      null,
+      12
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "onSnapshot",
+       [
+        5,
+        {
+         "ABC": 9
+        }
+       ]
+      ],
+      [
+       "onSnapshot",
+       [
+        3,
+        {
+         "ABC": 1
+        }
+       ]
+      ],
+      [
+       "onUpdate",
+       [
+        4,
+        "ABC",
+        50
+       ]
+      ],
+      [
+       "quantity",
+       [
+        "ABC"
+       ]
+      ],
+      [
+       "gaps",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      9,
+      0
+     ]
+    }
+   ],
+   "opening": "Which path through this code takes the handler back to live, and what has to be true for that?",
+   "hints": [
+    "Compare the two examples that contain a snapshot. What is different about what the handler is keeping when it arrives?",
+    "Follow the failing example call by call and write down `applied` and the updates kept. Then ask whether any later call could change the result.",
+    "List every reason why an update that was worth keeping may no longer be needed later. The description gives more than one."
+   ],
+   "probes": [
+    "Why does it recover on some days and not on others?",
+    "What happens to memory while the handler stays in recovery?",
+    "Which number or alarm would have told the desk about this on the first morning?",
+    "No update arrives for a minute. Is the handler really live?"
+   ]
+  }
+ ],
+ "review": {
+  "title": "risk/check: count open orders and check the price",
+  "context": "Every order passes through `allow` before it is sent. `shares` is above zero for a buy and below zero for a sell, and `price` is in whole cents. If `allow` returns false, the order is never sent. If it returns true, the order is open until it is filled or cancelled. `onFill` and `onCancel` (`on_fill` and `on_cancel` in Python) report shares of an open order with the same sign as the order. All these methods run on one thread.\n\nUntil now only the shares already held counted towards the position limit. This change adds the orders that are still open, and a price check that catches typing mistakes.\n\nWhat must hold: whatever part of the open orders is filled, in any combination, the position stays between `-maxPosition` and `+maxPosition`. The price may differ from the last trade price of the symbol by at most `maxPercent` percent. An order that cannot be checked must be refused.\n\n`allow` should take no more than 50 microseconds. The limits are in a small file on a shared network drive, and `read` takes 1 to 20 ms, or raises an error if the drive is away. So far a change to the file needed a restart. From now on it must take effect within one minute.",
+  "file": {
+   "python": "risk/check.py",
+   "java": "RiskCheck.java"
+  },
+  "entry": {
+   "python": "Harness",
+   "java_class": "Harness"
+  },
+  "diff": {
+   "python": [
+    [
+     " ",
+     "    def __init__(self, limits_file):"
+    ],
+    [
+     " ",
+     "        self.limits_file = limits_file"
+    ],
+    [
+     "-",
+     "        self.limits = limits_file.read()"
+    ],
+    [
+     " ",
+     "        self.position = {}  # symbol -> shares held, negative when short"
+    ],
+    [
+     "+",
+     "        self.open = {}  # symbol -> shares in open orders, sells negative"
+    ],
+    [
+     "+",
+     "        self.last = {}  # symbol -> last trade price"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    def on_trade_price(self, symbol, price):"
+    ],
+    [
+     "+",
+     "        self.last[symbol] = price"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    def allow(self, symbol, shares, price):"
+    ],
+    [
+     "-",
+     "        after = self.position.get(symbol, 0) + shares"
+    ],
+    [
+     "-",
+     "        return abs(after) <= self.limits.max_position"
+    ],
+    [
+     "+",
+     "        limits = self.limits_file.read()"
+    ],
+    [
+     "+",
+     "        open_after = self.open.get(symbol, 0) + shares"
+    ],
+    [
+     "+",
+     "        after = self.position.get(symbol, 0) + open_after"
+    ],
+    [
+     "+",
+     "        if abs(after) > limits.max_position:"
+    ],
+    [
+     "+",
+     "            return False"
+    ],
+    [
+     "+",
+     "        self.open[symbol] = open_after"
+    ],
+    [
+     "+",
+     "        last = self.last.get(symbol, price)"
+    ],
+    [
+     "+",
+     "        if abs(price - last) * 100 > last * limits.max_percent:"
+    ],
+    [
+     "+",
+     "            return False"
+    ],
+    [
+     "+",
+     "        return True"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    def on_fill(self, symbol, shares):"
+    ],
+    [
+     " ",
+     "        self.position[symbol] = self.position.get(symbol, 0) + shares"
+    ],
+    [
+     "+",
+     "        self.open[symbol] -= shares"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    def on_cancel(self, symbol, shares):"
+    ],
+    [
+     "+",
+     "        self.open[symbol] -= shares"
+    ]
+   ],
+   "java": [
+    [
+     " ",
+     "    private final LimitsFile limitsFile;"
+    ],
+    [
+     "-",
+     "    private final Limits limits;"
+    ],
+    [
+     " ",
+     "    private final Map<String, Long> position = new HashMap<>();  // symbol -> shares held, negative when short"
+    ],
+    [
+     "+",
+     "    private final Map<String, Long> open = new HashMap<>();      // symbol -> shares in open orders, sells negative"
+    ],
+    [
+     "+",
+     "    private final Map<String, Long> last = new HashMap<>();      // symbol -> last trade price"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    RiskCheck(LimitsFile limitsFile) {"
+    ],
+    [
+     " ",
+     "        this.limitsFile = limitsFile;"
+    ],
+    [
+     "-",
+     "        this.limits = limitsFile.read();"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "+",
+     "    void onTradePrice(String symbol, long price) {"
+    ],
+    [
+     "+",
+     "        last.put(symbol, price);"
+    ],
+    [
+     "+",
+     "    }"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     " ",
+     "    boolean allow(String symbol, long shares, long price) {"
+    ],
+    [
+     "-",
+     "        long after = position.getOrDefault(symbol, 0L) + shares;"
+    ],
+    [
+     "-",
+     "        return Math.abs(after) <= limits.maxPosition();"
+    ],
+    [
+     "+",
+     "        Limits limits = limitsFile.read();"
+    ],
+    [
+     "+",
+     "        long openAfter = open.getOrDefault(symbol, 0L) + shares;"
+    ],
+    [
+     "+",
+     "        long after = position.getOrDefault(symbol, 0L) + openAfter;"
+    ],
+    [
+     "+",
+     "        if (Math.abs(after) > limits.maxPosition()) return false;"
+    ],
+    [
+     "+",
+     "        open.put(symbol, openAfter);"
+    ],
+    [
+     "+",
+     "        long lastPrice = last.getOrDefault(symbol, price);"
+    ],
+    [
+     "+",
+     "        if (Math.abs(price - lastPrice) * 100 > lastPrice * limits.maxPercent()) return false;"
+    ],
+    [
+     "+",
+     "        return true;"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    void onFill(String symbol, long shares) {"
+    ],
+    [
+     " ",
+     "        position.merge(symbol, shares, Long::sum);"
+    ],
+    [
+     "+",
+     "        open.merge(symbol, -shares, Long::sum);"
+    ],
+    [
+     "+",
+     "    }"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    void onCancel(String symbol, long shares) {"
+    ],
+    [
+     "+",
+     "        open.merge(symbol, -shares, Long::sum);"
+    ],
+    [
+     " ",
+     "    }"
+    ]
+   ]
+  },
+  "issues": [
+   {
+    "title": "Open buys and sells cancel each other out",
+    "severity": "must",
+    "why": "The open orders are kept as one sum. An open sell makes room for a buy that is too large, and if only the buy fills, the position is over the limit.",
+    "lines": {
+     "python": [
+      15,
+      16
+     ],
+     "java": [
+      20,
+      21
+     ]
+    },
+    "case": {
+     "init": [
+      100,
+      5
+     ],
+     "calls": [
+      [
+       "tradePrice",
+       [
+        "ABC",
+        1000
+       ]
+      ],
+      [
+       "allow",
+       [
+        "ABC",
+        -80,
+        1000
+       ]
+      ],
+      [
+       "allow",
+       [
+        "ABC",
+        150,
+        1000
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      true,
+      false
+     ]
+    }
+   },
+   {
+    "title": "Without a last price every price passes",
+    "severity": "must",
+    "why": "If the symbol has no last trade price yet, the order's own price is used, so the difference is always 0. An order that cannot be checked must be refused.",
+    "lines": {
+     "python": [
+      20
+     ],
+     "java": [
+      24
+     ]
+    },
+    "case": {
+     "init": [
+      100,
+      5
+     ],
+     "calls": [
+      [
+       "allow",
+       [
+        "ABC",
+        10,
+        999999
+       ]
+      ],
+      [
+       "tradePrice",
+       [
+        "ABC",
+        1000
+       ]
+      ],
+      [
+       "allow",
+       [
+        "ABC",
+        10,
+        1050
+       ]
+      ]
+     ],
+     "expected": [
+      false,
+      null,
+      true
+     ]
+    }
+   },
+   {
+    "title": "A refused order still counts as open",
+    "severity": "must",
+    "why": "The shares are added to the open orders before the price check. If that check refuses the order, nothing ever takes them out again, and good orders are refused for the rest of the day.",
+    "lines": {
+     "python": [
+      19
+     ],
+     "java": [
+      23
+     ]
+    },
+    "case": {
+     "init": [
+      100,
+      5
+     ],
+     "calls": [
+      [
+       "tradePrice",
+       [
+        "ABC",
+        1000
+       ]
+      ],
+      [
+       "allow",
+       [
+        "ABC",
+        100,
+        2000
+       ]
+      ],
+      [
+       "allow",
+       [
+        "ABC",
+        100,
+        1000
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      false,
+      true
+     ]
+    }
+   },
+   {
+    "title": "Reads a network file for every order",
+    "severity": "should",
+    "why": "`read` takes 1 to 20 ms and `allow` has 50 microseconds. If the drive goes away, every order fails with an error.",
+    "lines": {
+     "python": [
+      14
+     ],
+     "java": [
+      19
+     ]
+    },
+    "argument": "The read alone is 20 to 400 times the time allowed, and it makes trading depend on a shared drive. The limits only have to be at most a minute old: keep them in memory, read the file again from another thread every 30 seconds or so, replace them in one step, and on a failed read keep the last good limits and raise an alarm."
+   }
+  ]
+ },
+ "checklist": [
+  "Says which conditions lead back to live before looking for the fault",
+  "Shows on the failing example that no later call can repair the state",
+  "Finds every way an update can become useless while it is kept, not only the one in the example",
+  "Checks that the fix never applies an update twice and never drops one that is still needed",
+  "In the review, builds a mix of buys and sells that breaks the limit",
+  "In the review, asks what happens when information is missing or an order is refused",
+  "In the review, compares the cost of each step with the time allowed"
+ ]
+}

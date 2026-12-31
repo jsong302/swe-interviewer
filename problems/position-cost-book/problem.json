@@ -1,0 +1,793 @@
+{
+ "id": "position-cost-book",
+ "round": "review",
+ "title": "Cost of a position",
+ "topics": [
+  "positions",
+  "money"
+ ],
+ "entry": {
+  "python": "PositionBook",
+  "java_class": "PositionBook"
+ },
+ "stages": [
+  {
+   "title": "Find out why the book and the bank disagree",
+   "prompt": "`PositionBook` tracks what a trading desk paid for its shares and what it made by selling them. All money is in whole cents. Wherever a rule says rounded, it means to the nearest cent, with exact halves going up.\n\n`PositionBook(commission)` takes the commission, a charge on every trade, in hundredths of a cent per share. The charge for one trade is quantity times commission, rounded.\n\n`buy(symbol, qty, price)` adds the shares. The position's cost grows by quantity times price, plus the charge.\n\n`sell(symbol, qty, price)` takes shares out. It releases part of the position's cost: total cost times shares sold, divided by shares held before the sale, rounded. The rest of the cost stays with the remaining shares. It returns the profit: quantity times price, minus the charge, minus the released cost.\n\n`split(symbol, ratio)` handles a share split, where each share becomes `ratio` shares. The quantity is multiplied and the cost does not change. It does nothing for a symbol that is not held.\n\n`averageCost(symbol)` returns cost per share for the screen, rounded, or null when no shares are held. `openCost(symbol)` returns the cost of the shares still held, and 0 when there are none. `realised()` returns the profit of all sales so far, over all symbols.\n\nQuantities, prices and ratios are positive. Nobody sells more than they hold. A position never passes 1,000,000 shares or 1,000,000,000,000 cents.\n\nWhat was reported: each night, finance compares the book with the bank. On days when the desk ends with no shares, `realised()` should equal the money received minus the money paid, charges included. Often it does. On other days it is off, by a few cents or by many dollars, sometimes too high and sometimes too low. Find the cause and fix it with a small change.",
+   "signatures": {
+    "python": "buy(symbol, qty, price); sell(symbol, qty, price) -> int; split(symbol, ratio); averageCost(symbol) -> int | None; openCost(symbol) -> int; realised() -> int",
+    "java": "void buy(String symbol, long qty, long price); long sell(String symbol, long qty, long price); void split(String symbol, long ratio); Long averageCost(String symbol); long openCost(String symbol); long realised()"
+   },
+   "examples": [
+    {
+     "init": [
+      0
+     ],
+     "calls": [
+      [
+       "buy",
+       [
+        "AB",
+        100,
+        250
+       ]
+      ],
+      [
+       "buy",
+       [
+        "AB",
+        100,
+        350
+       ]
+      ],
+      [
+       "averageCost",
+       [
+        "AB"
+       ]
+      ],
+      [
+       "sell",
+       [
+        "AB",
+        50,
+        400
+       ]
+      ],
+      [
+       "openCost",
+       [
+        "AB"
+       ]
+      ],
+      [
+       "realised",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      300,
+      5000,
+      45000,
+      5000
+     ]
+    },
+    {
+     "init": [
+      0
+     ],
+     "calls": [
+      [
+       "buy",
+       [
+        "AB",
+        2,
+        33
+       ]
+      ],
+      [
+       "buy",
+       [
+        "AB",
+        1,
+        34
+       ]
+      ],
+      [
+       "sell",
+       [
+        "AB",
+        2,
+        40
+       ]
+      ],
+      [
+       "sell",
+       [
+        "AB",
+        1,
+        40
+       ]
+      ],
+      [
+       "openCost",
+       [
+        "AB"
+       ]
+      ],
+      [
+       "realised",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      13,
+      7,
+      0,
+      20
+     ]
+    },
+    {
+     "init": [
+      50
+     ],
+     "calls": [
+      [
+       "buy",
+       [
+        "CD",
+        10,
+        100
+       ]
+      ],
+      [
+       "split",
+       [
+        "CD",
+        5
+       ]
+      ],
+      [
+       "averageCost",
+       [
+        "CD"
+       ]
+      ],
+      [
+       "openCost",
+       [
+        "CD"
+       ]
+      ],
+      [
+       "realised",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      20,
+      1005,
+      0
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [
+      0
+     ],
+     "calls": [
+      [
+       "buy",
+       [
+        "AB",
+        2,
+        50
+       ]
+      ],
+      [
+       "buy",
+       [
+        "AB",
+        2,
+        51
+       ]
+      ],
+      [
+       "sell",
+       [
+        "AB",
+        1,
+        60
+       ]
+      ],
+      [
+       "openCost",
+       [
+        "AB"
+       ]
+      ],
+      [
+       "averageCost",
+       [
+        "AB"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      9,
+      151,
+      50
+     ]
+    },
+    {
+     "init": [
+      1
+     ],
+     "calls": [
+      [
+       "averageCost",
+       [
+        "ZZ"
+       ]
+      ],
+      [
+       "openCost",
+       [
+        "ZZ"
+       ]
+      ],
+      [
+       "split",
+       [
+        "ZZ",
+        2
+       ]
+      ],
+      [
+       "buy",
+       [
+        "ZZ",
+        50,
+        1
+       ]
+      ],
+      [
+       "openCost",
+       [
+        "ZZ"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      0,
+      null,
+      null,
+      51
+     ]
+    },
+    {
+     "init": [
+      0
+     ],
+     "calls": [
+      [
+       "buy",
+       [
+        "AB",
+        1,
+        10
+       ]
+      ],
+      [
+       "sell",
+       [
+        "AB",
+        1,
+        10
+       ]
+      ],
+      [
+       "averageCost",
+       [
+        "AB"
+       ]
+      ],
+      [
+       "openCost",
+       [
+        "AB"
+       ]
+      ],
+      [
+       "buy",
+       [
+        "AB",
+        1,
+        7
+       ]
+      ],
+      [
+       "averageCost",
+       [
+        "AB"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      0,
+      null,
+      0,
+      null,
+      7
+     ]
+    }
+   ],
+   "opening": "Before you touch the code: which amounts should always add up, and how would you use that to find where it goes wrong?",
+   "hints": [
+    "Take the failing example and write down cost and quantity after every call.",
+    "Compare the cost that went in with the cost that came out. After which call do they first differ?",
+    "Try the same sale from a position whose cost divides evenly by its quantity, and from one where it does not.",
+    "Work out by hand what the rule for `sell` gives, then list each step the code takes to reach its own number."
+   ],
+   "probes": [
+    "How would you estimate the largest difference that one sale can cause?",
+    "What check would you leave running in production so this is caught the same day?",
+    "After your fix, what can you promise about a symbol that the desk sells out of and then buys again?",
+    "A colleague suggests storing money as decimal numbers instead of whole cents. What would change?"
+   ]
+  }
+ ],
+ "review": {
+  "title": "refdata/instruments: remember instrument records",
+  "context": "Before each order, the order service looks up the instrument record (lot size, price step, whether it may trade). Today every lookup calls the reference service. That takes about 20 ms, and up to 2 seconds when the service is struggling. This change keeps records in memory. `Entry` is a small class that holds a record and a time in ms.\n\nRules it must keep. A record may be used for 60 seconds after it was loaded, and must then be loaded again, because lot sizes and trading status change during the day. `load` raises `ServiceDown` when it cannot reach the service. The desk must then keep trading on the last record it has, however old, and may only fail if it has none.\n\n`load` returns null for a symbol that the service does not know. Some client programs repeat a mistyped symbol hundreds of times a second. The reference service allows this process 100 calls a second in total. A newly listed symbol must be found within 60 seconds.\n\nSixteen order threads share one cache. About 8,000 symbols trade. Records cannot be modified.",
+  "file": {
+   "python": "refdata/instruments.py",
+   "java": "InstrumentCache.java"
+  },
+  "entry": {
+   "python": "CacheScript",
+   "java_class": "CacheScript"
+  },
+  "diff": {
+   "python": [
+    [
+     " ",
+     "class InstrumentCache:"
+    ],
+    [
+     "-",
+     "    def __init__(self, service):"
+    ],
+    [
+     "-",
+     "        self.service = service"
+    ],
+    [
+     "+",
+     "    def __init__(self, service, clock, max_age_ms=60_000):"
+    ],
+    [
+     "+",
+     "        self.service = service"
+    ],
+    [
+     "+",
+     "        self.clock = clock"
+    ],
+    [
+     "+",
+     "        self.max_age_ms = max_age_ms"
+    ],
+    [
+     "+",
+     "        self.entries = {}"
+    ],
+    [
+     "+",
+     "        self.lock = threading.Lock()"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    def get(self, symbol):"
+    ],
+    [
+     "-",
+     "        return self.service.load(symbol)"
+    ],
+    [
+     "+",
+     "        with self.lock:"
+    ],
+    [
+     "+",
+     "            now = self.clock()"
+    ],
+    [
+     "+",
+     "            entry = self.entries.get(symbol)"
+    ],
+    [
+     "+",
+     "            if entry is not None:"
+    ],
+    [
+     "+",
+     "                if now - entry.used_at < self.max_age_ms:"
+    ],
+    [
+     "+",
+     "                    entry.used_at = now"
+    ],
+    [
+     "+",
+     "                    return entry.instrument"
+    ],
+    [
+     "+",
+     "                del self.entries[symbol]"
+    ],
+    [
+     "+",
+     "            instrument = self.service.load(symbol)"
+    ],
+    [
+     "+",
+     "            if instrument is not None:"
+    ],
+    [
+     "+",
+     "                self.entries[symbol] = Entry(instrument, now)"
+    ],
+    [
+     "+",
+     "            return instrument"
+    ]
+   ],
+   "java": [
+    [
+     " ",
+     "class InstrumentCache {"
+    ],
+    [
+     "+",
+     "    private static final long MAX_AGE_MS = 60_000;"
+    ],
+    [
+     " ",
+     "    private final ReferenceService service;"
+    ],
+    [
+     "+",
+     "    private final LongSupplier clock;"
+    ],
+    [
+     "+",
+     "    private final Map<String, Entry> entries = new HashMap<>();"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "-",
+     "    InstrumentCache(ReferenceService service) {"
+    ],
+    [
+     "+",
+     "    InstrumentCache(ReferenceService service, LongSupplier clock) {"
+    ],
+    [
+     " ",
+     "        this.service = service;"
+    ],
+    [
+     "+",
+     "        this.clock = clock;"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "-",
+     "    Instrument get(String symbol) {"
+    ],
+    [
+     "-",
+     "        return service.load(symbol);"
+    ],
+    [
+     "+",
+     "    synchronized Instrument get(String symbol) {"
+    ],
+    [
+     "+",
+     "        long now = clock.getAsLong();"
+    ],
+    [
+     "+",
+     "        Entry entry = entries.get(symbol);"
+    ],
+    [
+     "+",
+     "        if (entry != null) {"
+    ],
+    [
+     "+",
+     "            if (now - entry.usedAt < MAX_AGE_MS) {"
+    ],
+    [
+     "+",
+     "                entry.usedAt = now;"
+    ],
+    [
+     "+",
+     "                return entry.instrument;"
+    ],
+    [
+     "+",
+     "            }"
+    ],
+    [
+     "+",
+     "            entries.remove(symbol);"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     "+",
+     "        Instrument instrument = service.load(symbol);"
+    ],
+    [
+     "+",
+     "        if (instrument != null) {"
+    ],
+    [
+     "+",
+     "            entries.put(symbol, new Entry(instrument, now));"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     "+",
+     "        return instrument;"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     "}"
+    ]
+   ]
+  },
+  "issues": [
+   {
+    "title": "A symbol in constant use is never loaded again",
+    "severity": "must",
+    "why": "Every hit moves the stored time forward, so age is measured from the last use and not from the load. The busiest symbols keep the morning's lot size or trading status all day.",
+    "lines": {
+     "python": [
+      17,
+      18
+     ],
+     "java": [
+      19,
+      20
+     ]
+    },
+    "case": {
+     "init": [],
+     "calls": [
+      [
+       "publish",
+       [
+        "AB",
+        100
+       ]
+      ],
+      [
+       "get",
+       [
+        "AB"
+       ]
+      ],
+      [
+       "setTime",
+       [
+        40000
+       ]
+      ],
+      [
+       "get",
+       [
+        "AB"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "AB",
+        10
+       ]
+      ],
+      [
+       "setTime",
+       [
+        80000
+       ]
+      ],
+      [
+       "get",
+       [
+        "AB"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      100,
+      null,
+      100,
+      null,
+      null,
+      10
+     ]
+    }
+   },
+   {
+    "title": "An outage of the service stops trading",
+    "severity": "must",
+    "why": "The old record is removed before the load that may fail. Within a minute of an outage, lookups for symbols the desk knew well start to fail, although the rule is to carry on with the last record.",
+    "lines": {
+     "python": [
+      20,
+      21
+     ],
+     "java": [
+      23,
+      25
+     ]
+    },
+    "case": {
+     "init": [],
+     "calls": [
+      [
+       "publish",
+       [
+        "AB",
+        100
+       ]
+      ],
+      [
+       "get",
+       [
+        "AB"
+       ]
+      ],
+      [
+       "setDown",
+       [
+        true
+       ]
+      ],
+      [
+       "setTime",
+       [
+        60000
+       ]
+      ],
+      [
+       "get",
+       [
+        "AB"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      100,
+      null,
+      null,
+      100
+     ]
+    }
+   },
+   {
+    "title": "One slow load holds up every order thread",
+    "severity": "must",
+    "why": "The single lock is held during the call to the service. While one symbol loads, the other fifteen threads wait, even for symbols already in memory.",
+    "lines": {
+     "python": [
+      13,
+      21
+     ],
+     "java": [
+      15,
+      25
+     ]
+    },
+    "argument": "With a 2 second load, all orders stop for 2 seconds. With 8,000 symbols each loaded once a minute at 20 ms, the lock would be needed for 160 seconds in every 60, so the cache cannot keep up even on a good day. It takes timing and several threads to show, so a simple test will not catch it. Lock per symbol instead, and check again after getting the lock."
+   },
+   {
+    "title": "Symbols the service does not know are asked for every time",
+    "severity": "should",
+    "why": "A null answer is not stored, so each repeat of a mistyped symbol is another call. One faulty client can use up the 100 calls a second that real symbols need.",
+    "lines": {
+     "python": [
+      22
+     ],
+     "java": [
+      26
+     ]
+    },
+    "case": {
+     "init": [],
+     "calls": [
+      [
+       "get",
+       [
+        "XX"
+       ]
+      ],
+      [
+       "get",
+       [
+        "XX"
+       ]
+      ],
+      [
+       "get",
+       [
+        "XX"
+       ]
+      ],
+      [
+       "serviceCalls",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      1
+     ]
+    }
+   }
+  ]
+ },
+ "checklist": [
+  "States an amount that must be conserved and uses it to narrow the search",
+  "Builds a failing case with a handful of shares before editing",
+  "Explains why some days agree and others do not",
+  "Checks a partial sale as well as a full one after the fix",
+  "In the review, asks what each time stored in the cache is measured from",
+  "In the review, follows the failure path and the not-found path, not only the normal one",
+  "In the review, puts wrong data and stopped trading ahead of wasted calls"
+ ]
+}

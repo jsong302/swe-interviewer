@@ -1,0 +1,1016 @@
+{
+ "id": "venue-order-book",
+ "round": "live",
+ "title": "Venue order book",
+ "topics": [
+  "order books",
+  "market data"
+ ],
+ "entry": {
+  "python": "VenueBook",
+  "java_class": "VenueBook"
+ },
+ "limit_ms": {
+  "python": 2500,
+  "java": 1500
+ },
+ "starter": {
+  "python": "class VenueBook:\n    def __init__(self):\n        pass\n\n    def add(self, order_id, firm, side, price, size):\n        pass\n\n    def cancel(self, order_id):\n        pass\n\n    def cancelFirm(self, firm):\n        pass\n\n    def best(self, side):\n        pass\n",
+  "java": "import java.util.*;\n\nclass VenueBook {\n    VenueBook() {\n    }\n\n    void add(long id, String firm, String side, long price, long size) {\n    }\n\n    boolean cancel(long id) {\n        return false;\n    }\n\n    int cancelFirm(String firm) {\n        return 0;\n    }\n\n    long[] best(String side) {\n        return new long[0];\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Keep the book",
+   "prompt": "A trading venue publishes every order its member firms send for one stock. Build the order book, which is the list of orders still waiting to trade.\n\n`add(id, firm, side, price, size)` records an order. `side` is `\"B\"` for a buy or `\"S\"` for a sell. `price` is a whole number of ticks (a tick is the smallest price step), and `size` is a number of shares. Both are at least 1. An id is never used twice, even after a cancel.\n\n`cancel(id)` removes one order. It returns `true` if the order was waiting. It returns `false` if the id was already removed or never seen.\n\n`cancelFirm(firm)` removes every waiting order of that firm, on both sides, and returns how many it removed. This happens when the firm loses its connection. The firm may send new orders afterwards.\n\n`best(side)` returns `[price, size]`. The best buy price is the highest one, and the best sell price is the lowest one. `size` is the total size of all orders waiting on that side at that price. Return an empty list if that side has no orders.\n\nThe book only records orders. It never trades them against each other, so a buy may sit at a higher price than a sell. For now, expect a few hundred orders.",
+   "signatures": {
+    "python": "add(order_id, firm, side, price, size) -> None; cancel(order_id) -> bool; cancelFirm(firm) -> int; best(side) -> list[int]",
+    "java": "void add(long id, String firm, String side, long price, long size); boolean cancel(long id); int cancelFirm(String firm); long[] best(String side)"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        "ALFA",
+        "B",
+        100,
+        300
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        "BETA",
+        "B",
+        101,
+        200
+       ]
+      ],
+      [
+       "add",
+       [
+        3,
+        "ALFA",
+        "B",
+        101,
+        500
+       ]
+      ],
+      [
+       "best",
+       [
+        "B"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        2
+       ]
+      ],
+      [
+       "best",
+       [
+        "B"
+       ]
+      ],
+      [
+       "best",
+       [
+        "S"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       101,
+       700
+      ],
+      true,
+      [
+       101,
+       500
+      ],
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        "ALFA",
+        "S",
+        105,
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        "ALFA",
+        "B",
+        99,
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        3,
+        "BETA",
+        "S",
+        107,
+        400
+       ]
+      ],
+      [
+       "best",
+       [
+        "S"
+       ]
+      ],
+      [
+       "cancelFirm",
+       [
+        "ALFA"
+       ]
+      ],
+      [
+       "best",
+       [
+        "S"
+       ]
+      ],
+      [
+       "best",
+       [
+        "B"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       105,
+       100
+      ],
+      2,
+      [
+       107,
+       400
+      ],
+      [],
+      false
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "best",
+       [
+        "B"
+       ]
+      ],
+      [
+       "best",
+       [
+        "S"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "cancelFirm",
+       [
+        "ALFA"
+       ]
+      ]
+     ],
+     "expected": [
+      [],
+      [],
+      false,
+      0
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        "ALFA",
+        "B",
+        50,
+        100
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "cancelFirm",
+       [
+        "ALFA"
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        "ALFA",
+        "B",
+        50,
+        200
+       ]
+      ],
+      [
+       "best",
+       [
+        "B"
+       ]
+      ],
+      [
+       "cancelFirm",
+       [
+        "ALFA"
+       ]
+      ],
+      [
+       "cancelFirm",
+       [
+        "ALFA"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      true,
+      false,
+      0,
+      null,
+      [
+       50,
+       200
+      ],
+      1,
+      0
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        "ALFA",
+        "B",
+        110,
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        "BETA",
+        "S",
+        90,
+        100
+       ]
+      ],
+      [
+       "best",
+       [
+        "B"
+       ]
+      ],
+      [
+       "best",
+       [
+        "S"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       110,
+       100
+      ],
+      [
+       90,
+       100
+      ]
+     ]
+    }
+   ],
+   "opening": "What do you need to know about an order at the moment somebody cancels it?",
+   "hints": [
+    "Cancel gives you only an id. What must you be able to look up from it?",
+    "Try the four calls on paper with three orders. Which facts did you go back to each time?",
+    "Orders stored by id are enough for a first version. The other calls can go through them."
+   ],
+   "probes": [
+    "What would you do if the venue sent the same id twice, although it promised not to?",
+    "Which of your four calls does the most work?",
+    "How would you check in production that your book still matches the venue's?"
+   ]
+  },
+  {
+   "title": "A full trading day",
+   "prompt": "The same calls must now keep up with the real feed. Up to 200,000 orders wait at the same time, at tens of thousands of different prices, anywhere from 1 to 1,000,000,000 ticks.\n\nMost orders are cancelled without trading, and cancels hit any price. Our screens and strategies call `best` after almost every change. Small firms connect and drop out all day, so `cancelFirm` is also frequent, and most of those firms have only a few orders.\n\nThe results do not change. Make every call fast. A `cancelFirm` may take time for the orders it removes, but not for orders of other firms.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        "ALFA",
+        "B",
+        100,
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        "BETA",
+        "B",
+        900000000,
+        200
+       ]
+      ],
+      [
+       "add",
+       [
+        3,
+        "GAMA",
+        "B",
+        500,
+        300
+       ]
+      ],
+      [
+       "best",
+       [
+        "B"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        3
+       ]
+      ],
+      [
+       "cancel",
+       [
+        2
+       ]
+      ],
+      [
+       "best",
+       [
+        "B"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       900000000,
+       200
+      ],
+      true,
+      true,
+      [
+       100,
+       100
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        "ALFA",
+        "S",
+        20,
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        "BETA",
+        "S",
+        30,
+        100
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "best",
+       [
+        "S"
+       ]
+      ],
+      [
+       "add",
+       [
+        3,
+        "GAMA",
+        "S",
+        20,
+        700
+       ]
+      ],
+      [
+       "best",
+       [
+        "S"
+       ]
+      ],
+      [
+       "cancelFirm",
+       [
+        "GAMA"
+       ]
+      ],
+      [
+       "best",
+       [
+        "S"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      true,
+      [
+       30,
+       100
+      ],
+      null,
+      [
+       20,
+       700
+      ],
+      1,
+      [
+       30,
+       100
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        "ALFA",
+        "B",
+        10,
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        "ALFA",
+        "B",
+        11,
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        3,
+        "ALFA",
+        "B",
+        12,
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        4,
+        "BETA",
+        "B",
+        9,
+        100
+       ]
+      ],
+      [
+       "cancelFirm",
+       [
+        "ALFA"
+       ]
+      ],
+      [
+       "best",
+       [
+        "B"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        4
+       ]
+      ],
+      [
+       "best",
+       [
+        "B"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      3,
+      [
+       9,
+       100
+      ],
+      true,
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        "ALFA",
+        "S",
+        10,
+        100
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        "ALFA",
+        "S",
+        10,
+        100
+       ]
+      ],
+      [
+       "cancel",
+       [
+        2
+       ]
+      ],
+      [
+       "add",
+       [
+        3,
+        "ALFA",
+        "S",
+        10,
+        100
+       ]
+      ],
+      [
+       "best",
+       [
+        "S"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        3
+       ]
+      ],
+      [
+       "best",
+       [
+        "S"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      true,
+      null,
+      true,
+      null,
+      [
+       10,
+       100
+      ],
+      true,
+      []
+     ]
+    }
+   ],
+   "opening": "Go through your calls one by one. What does each cost with 200,000 orders waiting?",
+   "hints": [
+    "Which is harder to keep up to date: the best price after an add, or the best price after a cancel?",
+    "When the last order at the best price goes, you need the next best price. What would you have to have kept to know it at once?",
+    "How many different prices are there compared with orders? Think about what to keep per price instead of per order.",
+    "What does your language offer for getting at the best item again and again while items come and go? Check what removing from the middle costs there, and whether you can avoid it."
+   ],
+   "probes": [
+    "What is the slowest single call you can cause now, and what causes it?",
+    "One price empties and fills again a million times today. What happens to your memory?",
+    "Suppose all prices stayed within 500 ticks of each other. Would you build it differently?"
+   ]
+  },
+  {
+   "title": "Everybody but me",
+   "prompt": "Our own firm also trades on this venue, so our orders are in the feed. A strategy that beats the best price must not end up beating itself. It needs the best price that somebody else is showing.\n\nAdd `bestWithout(side, firm)`. It returns `[price, size]` in the same form as `best`, as if the orders of `firm` were not in the book. If other firms wait at the same price as `firm`, that price still counts, but only with the size of the others. Return an empty list if nobody else has an order on that side. If `firm` has no orders on that side, or was never seen, the result is the same as `best(side)`.\n\nThe call must not change the book. It is made as often as `best`, for any firm. The venue has at most 40 firms. One firm may be alone at tens of thousands of the best prices, with everybody else behind it.",
+   "signatures": {
+    "python": "bestWithout(side, firm) -> list[int]",
+    "java": "long[] bestWithout(String side, String firm)"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        "OURS",
+        "B",
+        102,
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        "OURS",
+        "B",
+        101,
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        3,
+        "BETA",
+        "B",
+        101,
+        400
+       ]
+      ],
+      [
+       "best",
+       [
+        "B"
+       ]
+      ],
+      [
+       "bestWithout",
+       [
+        "B",
+        "OURS"
+       ]
+      ],
+      [
+       "bestWithout",
+       [
+        "B",
+        "BETA"
+       ]
+      ],
+      [
+       "best",
+       [
+        "B"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       102,
+       100
+      ],
+      [
+       101,
+       400
+      ],
+      [
+       102,
+       100
+      ],
+      [
+       102,
+       100
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        "OURS",
+        "S",
+        50,
+        100
+       ]
+      ],
+      [
+       "bestWithout",
+       [
+        "S",
+        "OURS"
+       ]
+      ],
+      [
+       "bestWithout",
+       [
+        "S",
+        "NONE"
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        "BETA",
+        "S",
+        50,
+        300
+       ]
+      ],
+      [
+       "bestWithout",
+       [
+        "S",
+        "OURS"
+       ]
+      ],
+      [
+       "cancelFirm",
+       [
+        "BETA"
+       ]
+      ],
+      [
+       "bestWithout",
+       [
+        "S",
+        "OURS"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      [],
+      [
+       50,
+       100
+      ],
+      null,
+      [
+       50,
+       300
+      ],
+      1,
+      []
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "bestWithout",
+       [
+        "B",
+        "OURS"
+       ]
+      ],
+      [
+       "add",
+       [
+        1,
+        "OURS",
+        "S",
+        5,
+        100
+       ]
+      ],
+      [
+       "bestWithout",
+       [
+        "B",
+        "OURS"
+       ]
+      ],
+      [
+       "bestWithout",
+       [
+        "B",
+        "BETA"
+       ]
+      ]
+     ],
+     "expected": [
+      [],
+      null,
+      [],
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        "OURS",
+        "B",
+        9,
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        "BETA",
+        "B",
+        9,
+        200
+       ]
+      ],
+      [
+       "add",
+       [
+        3,
+        "GAMA",
+        "B",
+        9,
+        300
+       ]
+      ],
+      [
+       "bestWithout",
+       [
+        "B",
+        "BETA"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        3
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "bestWithout",
+       [
+        "B",
+        "BETA"
+       ]
+      ],
+      [
+       "best",
+       [
+        "B"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       9,
+       400
+      ],
+      true,
+      true,
+      [],
+      [
+       9,
+       200
+      ]
+     ]
+    }
+   ],
+   "opening": "How much of your current design can answer this, and where does it run out?",
+   "hints": [
+    "Think of the worst case in the prompt, one firm alone at the best 30,000 prices. How many of them does your approach touch?",
+    "What do you know about the answer if the firm is not at the best price at all? And if it is?",
+    "The number of firms is small. How could that make the question smaller?",
+    "If you knew each firm's own best price at any moment, what would be left to work out?"
+   ],
+   "probes": [
+    "What did this add to the cost of add and cancel?",
+    "What would change with 10,000 firms instead of 40?",
+    "A strategy thread asks while the feed thread updates. What could it see, and what would you do about it?"
+   ]
+  }
+ ],
+ "checklist": [
+  "Asks or states what happens when a cancel arrives for an unknown or already cancelled id",
+  "Says that finding the next best price after a removal is the hard part, before writing stage 2",
+  "Keeps total size per price instead of adding up orders on each call",
+  "Gives each firm its own index of live orders, and keeps it right when a single order is cancelled",
+  "Routes every removal through one piece of code",
+  "Separates the average cost of a call from its worst single case",
+  "Handles a price shared by the left-out firm and others in stage 3",
+  "States what the stage 3 design costs in extra work and memory on each add and cancel"
+ ]
+}

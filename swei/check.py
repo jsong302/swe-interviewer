@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import ast
+import os
 import re
+import sys
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from pathlib import Path
 from typing import Any
 
 from . import runner
-from .problems import LANGS, ROUNDS, Problem, ProblemError
+from .problems import ROUNDS, Problem, ProblemError, lang_of
 
 AGREE_CASES = 2000
 Report = Callable[[str, str], None]
@@ -27,7 +32,7 @@ def _stage_of(source: str) -> int:
 
 def check_shape(p: Problem) -> None:
     d = p.data
-    _need(d.get("round") in ROUNDS, "The round is not one of the four.")
+    _need(d.get("round") in ROUNDS, "The round is not one we know.")
     _need(d.get("title") and d.get("topics"), "It needs a title and topics.")
     _need(len(p.text("model.md")) > 400, "The model answer is missing or too short.")
     _need(len(d.get("checklist", [])) >= 3, "The review checklist needs at least three points.")
@@ -36,12 +41,18 @@ def check_shape(p: Problem) -> None:
             _need(len(d.get(k, [])) >= n, f"The design question needs more in '{k}'.")
         return
     _need(p.stages, "It has no stages.")
-    _need(p.round != "live" or len(p.stages) == 3, "Live coding needs three stages.")
+    _need("python" in p.langs and len(p.langs) > 1, "It needs Python and at least one other language.")
+    if p.round == "assist":
+        _need(
+            d.get("opening") and len(d.get("hints", [])) >= 4 and len(d.get("probes", [])) >= 4,
+            "It needs an opening question, four hints and four follow-ups.",
+        )
+    _need(p.round not in ("live", "assist") or len(p.stages) == 3, "This round needs three stages.")
     for s in p.stages:
         _need(s.get("prompt") and s.get("title"), "A stage has no wording.")
         _need(len(s.get("examples", [])) >= 2, "A stage needs at least two examples.")
         _need(
-            p.round == "test" or (s.get("opening") and len(s.get("hints", [])) >= 3 and s.get("probes")),
+            p.round in ("test", "assist") or (s.get("opening") and len(s.get("hints", [])) >= 3 and s.get("probes")),
             "A stage needs an opening question, three hints and follow-ups.",
         )
 
@@ -56,8 +67,8 @@ def _refs_agree(p: Problem, count: int) -> None:
         cases = p.cases(i, seed=7, count=count)
         small = [c for c in cases if not c.get("large")]
         _need(len({str(c["expected"]) for c in small}) > 5, f"Stage {i + 1}: the random tests almost all have the same answer.")
-        for lang in LANGS:
-            j = runner.judge(lang, p.source("ref", lang), p.data["entry"], cases, tol=p.tol, limit_ms=p.limit_ms(lang) / 2)
+        for lang in p.langs:
+            j = runner.judge(lang, p.reference(lang), p.data["entry"], cases, tol=p.tol, limit_ms=p.limit_ms(lang) / 2)
             _need(j.fatal is None, f"Stage {i + 1}: the {lang} reference does not run.", str(j.fatal))
             _need(not j.slow, f"Stage {i + 1}: the {lang} reference is too close to the time limit.")
             _need(j.ok, f"Stage {i + 1}: the {lang} reference disagrees on {j.total - j.passed} of {j.total} cases.", _first(j))
@@ -65,33 +76,107 @@ def _refs_agree(p: Problem, count: int) -> None:
         _need(j.ok, f"Stage {i + 1}: the simple solution does not agree with the references.", j.fatal or _first(j))
 
 
+def _is_slow(p: Problem, name: str, lang: str, code: str | dict[str, str], cases: list[dict[str, Any]]) -> None:
+    j = runner.judge(lang, code, p.data["entry"], cases, tol=p.tol, limit_ms=p.limit_ms(lang))
+    small = [r for r in j.cases if not r["large"]]
+    _need(j.fatal is None, "A slow answer does not run.", f"{name}: {j.fatal}")
+    _need(all("got" in r and r["error"] is None or r["ok"] for r in small), "A slow answer stopped early.", f"{name}: {_first(j)}")
+    _need(all(r["ok"] for r in small), "The slow answer is wrong, not just slow.", f"{name}: {_first(j)}")
+    _need(j.slow, "A slow answer finishes inside the time limit.", name)
+
+
+def _together(jobs: list[Callable[[], None]]) -> None:
+    """Untimed runs only: running them side by side would spoil a time limit."""
+    with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        for done in [pool.submit(j) for j in jobs]:
+            done.result()
+
+
 def _wrong_fail(p: Problem) -> None:
-    wrong = [f for f in sorted((p.path / "wrong").glob("*")) if f.suffix in (".py", ".java")]
+    wrong = [f for f in sorted((p.path / "wrong").glob("*")) if lang_of(f.name)]
     _need(len(wrong) >= 3, "It needs at least three planted wrong answers.")
+    jobs = []
     for f in wrong:
         src = f.read_text(encoding="utf-8")
-        i = _stage_of(src)
-        for seed in (1, 2, 3):  # must fail whichever seed a session draws
-            j = runner.judge("python" if f.suffix == ".py" else "java", src, p.data["entry"], p.cases(i, seed=seed, large=False), tol=p.tol)
-            _need(j.fatal is None, "A planted wrong answer does not run.", f"{f.name}: {j.fatal}")
-            _need(not j.ok, "The hidden tests do not catch a planted wrong answer.", f"{f.name}, stage {i + 1}, seed {seed}")
+        jobs += _must_fail(p, f.name, lang_of(f.name), _stage_of(src), src)
+    _together(jobs)
+
+
+def _must_fail(p: Problem, name: str, lang: str, i: int, code: str | dict[str, str]) -> list[Callable[[], None]]:
+    def one(seed: int) -> None:
+        j = runner.judge(lang, code, p.data["entry"], p.cases(i, seed=seed, large=False), tol=p.tol)
+        _need(j.fatal is None, "A planted wrong answer does not run.", f"{name}: {j.fatal}")
+        _need(not j.ok, "The hidden tests do not catch a planted wrong answer.", f"{name}, stage {i + 1}, seed {seed}")
+
+    for seed in (1, 2, 3):  # must fail whichever seed a session draws
+        p.cases(i, seed=seed, large=False)
+    return [partial(one, seed) for seed in (1, 2, 3)]
+
+
+def _overlays(p: Problem, kind: str) -> list[tuple[str, str, int, dict[str, str]]]:
+    """(name, language, stage, whole program) for each folder of changes laid over the fixed files."""
+    out = []
+    for f in sorted((p.path / kind).glob("*/stage")):
+        for lang in p.langs:
+            part = p.files(f"{kind}/{f.parent.name}", lang)
+            if part:
+                out.append(
+                    (
+                        f"{kind}/{f.parent.name} ({lang})",
+                        lang,
+                        int(f.read_text(encoding="utf-8").strip()) - 1,
+                        p.files("fixed", lang) | part,
+                    )
+                )
+    return out
+
+
+def _assist(p: Problem) -> None:
+    readme = p.text("repo/README.md")
+    _need(len(readme) > 600, "The repo needs a README that states its rules.")
+    for lang in p.langs:
+        repo, fixed = p.files("repo", lang), p.files("fixed", lang)
+        _need(5 <= len(repo) <= (14 if lang == "cpp" else 9), f"The {lang} repo has too few or too many files.")
+        _need(repo.keys() <= fixed.keys(), f"The fixed {lang} repo is missing a file.")
+        if lang == "python":
+            _need(not {Path(n).stem for n in fixed} & sys.stdlib_module_names, "A Python file has the name of a standard module.")
+        shown = p.stages[0]["examples"]
+        j = runner.judge(lang, repo, p.data["entry"], shown, tol=p.tol)
+        _need(j.fatal is None, f"The {lang} repo does not run.", str(j.fatal))
+        bad = sum(not r["ok"] for r in j.cases)
+        _need(bad >= 2 and j.passed >= 1, f"In {lang}, at least two visible tests should fail and at least one should pass.")
+        for i in (1, 2):
+            _need(
+                not runner.judge(lang, repo, p.data["entry"], p.cases(i), tol=p.tol, limit_ms=p.limit_ms(lang)).ok,
+                f"Task {i + 1} is already done in the {lang} repo.",
+            )
+    wrong, slow = _overlays(p, "wrong"), _overlays(p, "slow")
+    _need(
+        len({w[0].split(" ")[0] for w in wrong}) >= 3 and {w[1] for w in wrong} == set(p.langs),
+        "It needs at least three planted wrong answers, covering every language.",
+    )
+    _need({w[1] for w in slow} == set(p.langs), "It needs a slow answer in every language.")
+    _together([j for name, lang, i, files in wrong for j in _must_fail(p, name, lang, i, files)])
+    for name, lang, i, files in slow:
+        _is_slow(p, name, lang, files, p.cases(i))
 
 
 def _slow_fails(p: Problem) -> None:
-    slow = sorted(p.path.glob("slow*.py")) + sorted(p.path.glob("Slow*.java"))
-    _need(slow or not p.data.get("limit_ms"), "It sets a time limit but has no slow answer to test it.")
+    slow = [f for f in sorted(p.path.glob("[sS]low*")) if lang_of(f.name)]
+    _need(
+        {lang_of(f.name) for f in slow} == set(p.langs) or not p.data.get("limit_ms"),
+        "It sets a time limit but lacks a slow answer in some language to test it.",
+    )
     for f in slow:
         src = f.read_text(encoding="utf-8")
-        i, lang = _stage_of(src), "python" if f.suffix == ".py" else "java"
+        i, lang = _stage_of(src), lang_of(f.name)
         cases = p.cases(i)
         _need(any(c.get("large") for c in cases), f"Stage {i + 1} has no large test.")
-        j = runner.judge(lang, src, p.data["entry"], cases, tol=p.tol, limit_ms=p.limit_ms(lang))
-        _need(j.fatal is None and all(r["ok"] for r in j.cases if not r["large"]), "The slow answer is wrong, not just slow.")
-        _need(j.slow, "A slow answer finishes inside the time limit.")
+        _is_slow(p, f.name, lang, src, cases)
 
 
 def _debug(p: Problem) -> None:
-    for lang in LANGS:
+    for lang in p.langs:
         broken = p.source("broken", lang)
         _need(broken, f"The {lang} program to debug is missing.")
         cases = p.cases(0)
@@ -104,7 +189,7 @@ def _debug(p: Problem) -> None:
 def _review(p: Problem) -> None:
     r = p.data.get("review") or {}
     _need(len(r.get("issues", [])) >= 3, "The change needs at least three planted problems.")
-    for lang in LANGS:
+    for lang in p.langs:
         lines = r.get("diff", {}).get(lang, [])
         _need(lines, f"The {lang} change is missing.")
         after = "\n".join(t for m, t in lines if m != "-")
@@ -175,10 +260,13 @@ def check(p: Problem, report: Report = lambda step, state: None, *, count: int =
         steps.append(("Check the arithmetic", lambda: _design(p)))
     else:
         steps.append(("Check that all solutions agree", lambda: _refs_agree(p, count)))
-        steps.append(("Check that wrong answers fail", lambda: _wrong_fail(p)))
-        if p.round != "review":
-            steps.append(("Check that slow answers fail", lambda: _slow_fails(p)))
+        if p.round == "assist":
+            steps.append(("Check the bugs, the wrong answers and the slow ones", lambda: _assist(p)))
         else:
+            steps.append(("Check that wrong answers fail", lambda: _wrong_fail(p)))
+        if p.round in ("live", "test"):
+            steps.append(("Check that slow answers fail", lambda: _slow_fails(p)))
+        elif p.round == "review":
             steps += [("Check the bug shows up", lambda: _debug(p)), ("Check each planted problem", lambda: _review(p))]
     for name, fn in steps:
         report(name, "running")

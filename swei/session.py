@@ -5,7 +5,9 @@ shown only if it still fits what the candidate is doing."""
 
 from __future__ import annotations
 
+import difflib
 import random
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -13,7 +15,7 @@ from typing import Any
 
 from . import prompts, review, runner, store
 from .agents import Agent, AgentError
-from .problems import LANGS, MINUTES, ROUNDS, Problem, ProblemError
+from .problems import FILES, LANGS, MINUTES, ROUNDS, Problem, ProblemError, lang_of
 
 QUIET = 240  # seconds without progress before the interviewer asks something
 PAUSE = 4  # seconds without a keystroke that count as not typing
@@ -25,6 +27,14 @@ class Refused(Exception):
     """The action does not fit the state of the interview. The message is shown to the user."""
 
 
+def small_diff(old: str, new: str) -> list[list[str]]:
+    """Changed lines with three lines around them, as [mark, text]. A gap is marked "@"."""
+    out: list[list[str]] = []
+    for x in list(difflib.unified_diff(old.rstrip().splitlines(), new.rstrip().splitlines(), lineterm="", n=3))[2:]:
+        out.append(["@", ""] if x.startswith("@@") else [x[:1] or " ", x[1:]])
+    return out[1:] if out and out[0][0] == "@" else out
+
+
 class Session:
     def __init__(self, d: dict[str, Any], problems: list[Problem], agent: Agent | None, *, now: Callable[[], float] = time.time) -> None:
         self.d, self.problems, self.agent, self.now = d, problems, agent, now
@@ -34,6 +44,7 @@ class Session:
         self.turn = 0  # increases with everything the candidate does that makes older replies stale
         self.pending: threading.Event | None = None  # cancels the request in flight
         self.pending_kind = ""
+        self.helping: threading.Event | None = None  # cancels the assistant's request in flight
         self.held: tuple[str, int, float] | None = None
         self.last_key = self.last_progress = self.last_unasked = now()
         self.running_since: float | None = now() if d["state"] == "live" else None
@@ -47,15 +58,23 @@ class Session:
     def start(cls, round_: str, lang: str, problems: list[Problem], agent: Agent | None, minutes: int | None = None, **kw: Any) -> Session:
         if round_ not in ROUNDS or lang not in LANGS:
             raise Refused("Choose a round and a language.")
+        if any(lang not in p.langs for p in problems):
+            raise Refused("That question was not prepared for this language.")
         stem = "broken" if round_ == "review" else None
-        given = {} if round_ == "design" else {p.id: p.source(stem, lang) if stem else p.data["starter"][lang] for p in problems}
+        given = (
+            {}
+            if round_ == "design"
+            else problems[0].files("repo", lang)
+            if round_ == "assist"
+            else {p.id: p.source(stem, lang) if stem else p.data["starter"][lang] for p in problems}
+        )
         d: dict[str, Any] = {
             "id": store.new_id(), "round": round_, "language": lang, "minutes": minutes or MINUTES[round_], "agent": agent.label if agent else "None",
             "problems": [p.id for p in problems], "tested": not any(p.data.get("untested") for p in problems),
             "state": "live", "started": time.time(), "elapsed": 0.0, "seed": random.randrange(1, 10**6),
             "current": 0, "stage": 0, "part": 1, "chat": [], "given": given, "code": dict(given), "snapshots": [], "own": [], "runs": [], "submits": [],
             "hints": [], "skipped": [], "notes": {k: "" for k in prompts.SECTIONS} if round_ == "design" else {}, "comments": [], "review_sent": False,
-            "finals": [], "report": None, "tutor": [], "over": False,
+            "finals": [], "report": None, "asks": [], "changes": [], "tutor": [], "over": False,
         }  # fmt: skip
         s = cls(d, problems, agent, **kw)
         with s.lock:
@@ -144,8 +163,18 @@ class Session:
         if self.pending and self.pending_kind != "message":
             self._cancel()
 
+    def _source(self) -> str | dict[str, str]:
+        return dict(self.d["code"]) if self.d["round"] == "assist" else self.d["code"][self.problem.id]
+
     def _snapshot(self, event: str) -> None:
         p = self.problem
+        if self.d["round"] == "assist":
+            text = "\n\n".join(f"=== {n} ===\n{t}" for n, t in self.d["code"].items() if t != self.d["given"].get(n))
+            self.d["snapshots"] = [
+                *self.d["snapshots"][-30:],
+                {"at": round(self.elapsed(), 1), "event": event, "stage": 0, "problem": p.id, "code": text},
+            ]
+            return
         self.d["snapshots"].append(
             {
                 "at": round(self.elapsed(), 1),
@@ -160,7 +189,7 @@ class Session:
         if self.d["round"] == "test":
             return
         p = self.problem
-        self._say("interviewer", p.data["opening"] if p.round == "design" else p.stages[self.d["stage"]]["opening"], "opening")
+        self._say("interviewer", p.data["opening"] if p.round in ("design", "assist") else p.stages[self.d["stage"]]["opening"], "opening")
 
     # The interviewer ------------------------------------------------------------------------
 
@@ -228,7 +257,7 @@ class Session:
 
     def _fallback(self, event: str) -> None:
         """The agent could not answer. Use a prepared follow-up so the interview goes on."""
-        if event == "run":
+        if event in ("run", "accepted"):
             self._touch()
             return
         p = self.problem
@@ -290,7 +319,7 @@ class Session:
             p, stage = self.problem, self.d["stage"]
             if p.round == "test" or self.d["part"] == 2:
                 raise Refused("There are no hints here.")
-            hints = p.data["hints"] if p.round == "design" else p.stages[stage]["hints"]
+            hints = p.data["hints"] if p.round in ("design", "assist") else p.stages[stage]["hints"]
             used = sum(h["stage"] == stage for h in self.d["hints"])
             if used >= len(hints):
                 raise Refused("There are no more hints for this part.")
@@ -308,7 +337,7 @@ class Session:
             self.d["current"] = a["index"]
             self._touch()
 
-    def _begin(self, what: str) -> tuple[Problem, int, str]:
+    def _begin(self, what: str) -> tuple[Problem, int, str | dict[str, str]]:
         self._live()
         if self.busy:
             raise Refused("Your last run has not finished yet.")
@@ -319,9 +348,9 @@ class Session:
         self._drop_unasked()
         self._snapshot(what)
         self._touch()
-        return self.problem, self.d["stage"], self.d["code"][self.problem.id]
+        return self.problem, self.d["stage"], self._source()
 
-    def _judge(self, p: Problem, stage: int, code: str, cases: list[dict[str, Any]]) -> runner.Judged:
+    def _judge(self, p: Problem, stage: int, code: str | dict[str, str], cases: list[dict[str, Any]]) -> runner.Judged:
         lang = self.d["language"]
         return runner.judge(lang, code, p.data["entry"], cases, tol=p.tol, limit_ms=p.limit_ms(lang))
 
@@ -336,15 +365,16 @@ class Session:
             p, stage, code = self._begin("run")
         threading.Thread(target=self._run, args=(p, stage, code), daemon=True).start()
 
-    def _run(self, p: Problem, stage: int, code: str) -> None:
+    def _run(self, p: Problem, stage: int, code: str | dict[str, str]) -> None:
         rows, fatal = [], None
+        shown = [c for x in p.stages for c in x["examples"]] if p.round == "assist" else p.stages[stage]["examples"]
         try:
-            j = self._judge(p, stage, code, p.stages[stage]["examples"])
+            j = self._judge(p, stage, code, shown)
             fatal = j.fatal
             for i, r in enumerate(j.cases):
                 rows.append(
                     {
-                        "name": f"Example {i + 1}",
+                        "name": shown[i].get("name") or f"Example {i + 1}",
                         "ok": r["ok"],
                         "got": r["got"],
                         "expected": r["expected"],
@@ -360,12 +390,10 @@ class Session:
                 *self.d["runs"][-40:],
                 {"problem": p.id, "stage": stage, "rows": rows, "fatal": fatal, "at": round(self.elapsed(), 1)},
             ]
-            good = sum(r["ok"] for r in rows)
+            good, what = sum(r["ok"] for r in rows), "visible tests" if p.round == "assist" else "examples"
             self._say(
                 "system",
-                "You ran the examples: your code did not start"
-                if fatal
-                else f"You ran the examples: {good} of {len(p.stages[stage]['examples'])} passed",
+                f"You ran the {what}: your code did not start" if fatal else f"You ran the {what}: {good} of {len(shown)} passed",
             )
             if not fatal and self.now() - self.last_unasked > GAP and self.d["state"] == "live" and not self.d["over"]:
                 self._ask("run")
@@ -382,7 +410,7 @@ class Session:
             p, stage, code = self._begin("run")
         threading.Thread(target=self._try, args=(p, code, text, case), daemon=True).start()
 
-    def _try(self, p: Problem, code: str, text: str, case: dict[str, Any]) -> None:
+    def _try(self, p: Problem, code: str | dict[str, str], text: str, case: dict[str, Any]) -> None:
         shown, error, stdout = "", "", ""
         try:
             out = runner.run_solution(self.d["language"], code, p.data["entry"], [case], 10)
@@ -410,9 +438,10 @@ class Session:
     def do_submit(self, a: dict[str, Any]) -> None:
         with self.lock:
             p, stage, code = self._begin("submit")
-        threading.Thread(target=self._submit, args=(p, stage, code), daemon=True).start()
+        work = (self._submit_tasks, (p, code)) if p.round == "assist" else (self._submit, (p, stage, code))
+        threading.Thread(target=work[0], args=work[1], daemon=True).start()
 
-    def _result(self, p: Problem, stage: int, code: str) -> dict[str, Any]:
+    def _result(self, p: Problem, stage: int, code: str | dict[str, str]) -> dict[str, Any]:
         """Hidden test results. `trouble` means the problem is at fault, not the candidate."""
         if p.data.get("untested"):
             return {"ok": False, "untested": True, "passed": 0, "total": 0, "slow": False, "fatal": None}
@@ -427,7 +456,39 @@ class Session:
         crash = any(r["error"] and not r["late"] for r in bad)
         return {"ok": j.ok, "passed": j.passed, "total": j.total, "slow": j.slow, "fatal": j.fatal, "crash": crash, "fail": fail}
 
-    def _submit(self, p: Problem, stage: int, code: str) -> None:
+    def _submit_tasks(self, p: Problem, code: str | dict[str, str]) -> None:
+        """The AI-assisted round: every task is judged each time."""
+        results = []
+        for i in range(len(p.stages)):
+            try:
+                results.append(self._result(p, i, code))
+            except Exception as e:
+                results.append({"ok": False, "passed": 0, "total": 0, "slow": False, "fatal": None, "trouble": f"{type(e).__name__}: {e}"})
+        with self.lock:
+            self.busy = ""
+            if self.d["state"] != "live":
+                return
+            at = round(self.elapsed(), 1)
+            self.d["submits"] += [{"problem": p.id, "stage": i, "at": at, **r} for i, r in enumerate(results)]
+
+            def word(r: dict[str, Any]) -> str:
+                return (
+                    "passed"
+                    if r["ok"]
+                    else "not tested"
+                    if r.get("untested") or r.get("trouble")
+                    else "your code did not start"
+                    if r["fatal"]
+                    else "too slow"
+                    if r["slow"] and r["passed"] == r["total"] - 1
+                    else "not passed"
+                )
+
+            self._say("system", "You submitted. " + ", ".join(f"Task {i + 1}: {word(r)}" for i, r in enumerate(results)))
+            if not self.d["over"]:
+                self._ask("finished" if all(r["ok"] for r in results) else "submit")
+
+    def _submit(self, p: Problem, stage: int, code: str | dict[str, str]) -> None:
         try:
             r = self._result(p, stage, code)
         except Exception as e:
@@ -531,6 +592,90 @@ class Session:
             self._say("system", f"You submitted your review with {n} comment{'s' * (n != 1)}")
             self._ask("review_done")
 
+    # The AI-assisted round ------------------------------------------------------------------
+
+    def do_ask(self, a: dict[str, Any]) -> None:
+        """A request to the candidate's assistant. It gets the files they share, and nothing else."""
+        with self.lock:
+            self._live()
+            text = str(a.get("text", "")).strip()[:8000]
+            if self.d["round"] != "assist" or not text:
+                raise Refused("There is no assistant in this round.")
+            if self.agent is None:
+                raise Refused("No agent is signed in, so there is no assistant.")
+            if self.helping:
+                raise Refused("The assistant is still answering. Wait, or stop it.")
+            wanted = a.get("shared") if isinstance(a.get("shared"), list) else []
+            shared = [n for n in ["README.md", *self.d["code"]] if n in wanted]
+            self._progress()
+            self._drop_unasked()
+            self.d["asks"].append({"who": "you", "text": text, "shared": shared, "at": round(self.elapsed(), 1)})
+            request = prompts.assistant_turn(self.problem, self.d, shared)
+            base = {n: self.d["code"][n] for n in shared if n in self.d["code"]}
+            self.helping = threading.Event()
+            self._touch()
+            threading.Thread(target=self._help, args=(request, base, self.helping), daemon=True).start()
+
+    def do_stop_assistant(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            if self.helping:
+                self.helping.set()
+
+    def _help(self, request: str, base: dict[str, str], cancel: threading.Event) -> None:
+        try:
+            said = self.agent.ask(prompts.ASSISTANT, request, effort="medium", timeout=240, cancel=cancel).text  # type: ignore[union-attr]
+        except AgentError as e:
+            said = "Stopped." if cancel.is_set() else f"The assistant could not answer. {e}"
+        except Exception as e:
+            said = f"The assistant could not answer: {type(e).__name__}"
+        with self.lock:
+            self.helping = None
+            if self.d["state"] != "live":
+                return
+            ids, refused = [], []
+            for name, new in prompts.CHANGE.findall(said):
+                fresh = name not in self.d["code"]
+                ok = name in base or fresh and lang_of(name) == self.d["language"] and name[0].isalpha() and name not in runner.OURS
+                old = base.get(name, "")
+                if not ok:
+                    refused.append(name)
+                elif new.rstrip() != old.rstrip():
+                    cid = store.new_id()
+                    self.d["changes"].append(
+                        {
+                            "id": cid,
+                            "file": name,
+                            "base": old,
+                            "text": new.rstrip() + "\n",
+                            "diff": small_diff(old, new),
+                            "state": "open",
+                            "at": round(self.elapsed(), 1),
+                            "took": 0,
+                        }
+                    )
+                    ids.append(cid)
+            words = re.sub(r"\n{3,}", "\n\n", prompts.CHANGE.sub("", said)).strip()
+            if refused:
+                words += f"\n\n(It also tried to change {', '.join(refused)}, which you have not shared. That was left out.)"
+            self.d["asks"].append({"who": "assistant", "text": words, "changes": ids, "at": round(self.elapsed(), 1)})
+            self._touch()
+
+    def do_decide(self, a: dict[str, Any]) -> None:
+        with self.lock:
+            self._live()
+            c = next((c for c in self.d["changes"] if c["id"] == a.get("id") and c["state"] == "open"), None)
+            if not c:
+                raise Refused("That change has already been decided.")
+            if a.get("accept"):
+                if self.d["code"].get(c["file"], "") != c["base"]:
+                    raise Refused(f"{c['file']} has changed since this was proposed. Reject it and ask again.")
+                self.d["code"][c["file"]] = c["text"]
+            self._progress()
+            c.update(state="accepted" if a.get("accept") else "rejected", took=round(self.elapsed() - c["at"], 1))
+            self._say("system", f"You {c['state']} a change to {c['file']}")
+            if a.get("accept") and self.now() - self.last_unasked > GAP:
+                self._ask("accepted")
+
     # Ending ---------------------------------------------------------------------------------
 
     def do_end(self, a: dict[str, Any]) -> None:
@@ -538,6 +683,8 @@ class Session:
             if self.d["state"] != "live":
                 return
             self._cancel()
+            if self.helping:
+                self.helping.set()
             self._pause()
             self.d["state"], self.busy = "reviewing", "review"
             if self.d["round"] != "design" and self.d["part"] == 1:
@@ -559,11 +706,24 @@ class Session:
         out = []
         for i, p in enumerate(self.problems):
             for stage in range(len(p.stages)):
-                label = p.data["title"] if self.d["round"] == "test" else f"Stage {stage + 1}" if self.d["round"] == "live" else "The bug"
+                label = (
+                    p.data["title"]
+                    if self.d["round"] == "test"
+                    else f"Stage {stage + 1}"
+                    if self.d["round"] == "live"
+                    else f"Task {stage + 1}"
+                    if self.d["round"] == "assist"
+                    else "The bug"
+                )
                 mine = [s for s in self.d["submits"] if s["problem"] == p.id and s["stage"] == stage]
-                hit = next((s for s in mine if s["ok"]), None)
-                if hit is None and stage <= (self.d["stage"] if i == self.d["current"] or self.d["round"] == "test" else 0):
-                    hit = self._result(p, stage, self.d["code"][p.id])
+                hit = next((s for s in mine if s["ok"]), None) if p.round != "assist" else None
+                if (
+                    hit is None
+                    and stage <= (self.d["stage"] if i == self.d["current"] or self.d["round"] == "test" else 0)
+                    or hit is None
+                    and self.d["round"] == "assist"
+                ):
+                    hit = self._result(p, stage, dict(self.d["code"]) if p.round == "assist" else self.d["code"][p.id])
                 out.append(
                     {
                         "label": label,
@@ -650,7 +810,7 @@ class Session:
                 if p.round == "design":
                     item["prompt"] = p.data["prompt"]
                 else:
-                    upto = d["stage"] if d["round"] != "test" else 0
+                    upto = len(p.stages) - 1 if p.round == "assist" else d["stage"] if d["round"] != "test" else 0
                     item["stages"] = [
                         {
                             "title": s["title"],
@@ -660,13 +820,21 @@ class Session:
                         }
                         for s in p.stages[: upto + 1]
                     ]
-                    item["code"] = d["code"][p.id]
-                    item["file"] = f"{p.data['entry']['java_class']}.java" if lang == "java" else "solution.py"
+                    item["code"] = d["code"].get(p.id, "")
+                    item["file"] = f"{p.data['entry']['java_class']}.java" if lang == "java" else f"solution.{FILES[lang][-1]}"
                     item["submitted"] = any(s["problem"] == p.id for s in d["submits"])
                     item["run"] = next(
                         (r for r in reversed(d["runs"]) if r["problem"] == p.id and r["stage"] == (d["stage"] if i == d["current"] else 0)),
                         None,
                     )
+                    if p.round == "assist":
+                        item["readme"], item["files"], item["given"] = p.text("repo/README.md"), d["code"], list(d["given"])
+                        out["asks"] = d["asks"]
+                        out["changes"] = {
+                            c["id"]: {k: c[k] for k in ("id", "file", "diff", "state")} | {"isNew": not c["base"]} for c in d["changes"]
+                        }
+                        out["passed"] = [s["ok"] for s in d["submits"][-len(p.stages) :]]
+                        out["helping"] = self.helping is not None
                     item["own"] = next((o for o in reversed(d["own"]) if o["problem"] == p.id), None)
                 if p.round == "review" and d["part"] == 2:
                     r = p.data["review"]
@@ -707,7 +875,7 @@ class Session:
             a = {
                 "title": p.data["title"],
                 "text": p.text("model.md"),
-                "code": p.source("ref", lang) if p.round != "design" else "",
+                "code": p.changes(lang) if p.round == "assist" else p.source("ref", lang) if p.round != "design" else "",
                 "verified": not p.data.get("untested"),
             }
             if p.round == "review":

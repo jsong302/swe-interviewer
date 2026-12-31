@@ -9,7 +9,7 @@ from typing import Any
 
 from . import prompts
 from .agents import Agent, ask_json
-from .problems import Problem
+from .problems import NAMES, Problem
 
 VERDICTS = ["No", "Lean no", "Lean yes", "Yes"]
 SCORE = {"strong": 1, "good": 0, "mixed": 0, "weak": -1}
@@ -24,11 +24,13 @@ def norm(s: str) -> str:
 def own_words(d: dict[str, Any]) -> list[tuple[str, str]]:
     """(source, text) for everything the candidate wrote."""
     out = [(f"chat, {prompts.clock(m['at'])}", m["text"]) for m in d["chat"] if m["who"] == "you"]
+    out += [(f"to the assistant, {prompts.clock(m['at'])}", m["text"]) for m in d["asks"] if m["who"] == "you"]
     out += [(f"comment on line {c['line']}", c["text"]) for c in d["comments"]]
     out += [(f"your input, {prompts.clock(o['at'])}", o["text"]) for o in d["own"]]
     out += [(f"notes, {k}", v) for k, v in d["notes"].items()]
-    # Starter code and the program to debug are not the candidate's words.
+    # Starter code, the program to debug and the assistant's code are not the candidate's words.
     given = {norm(x) for text in d["given"].values() for x in text.splitlines()}
+    given |= {norm(x) for c in d["changes"] for x in c["text"].splitlines()}
     for text in [*d["code"].values(), *(s["code"] for s in reversed(d["snapshots"]))]:
         out.append(("code", "\n".join(x for x in text.splitlines() if norm(x) not in given)))
     return out
@@ -54,7 +56,7 @@ def independence(d: dict[str, Any]) -> dict[str, Any]:
 
 def clean(d: dict[str, Any], raw: dict[str, Any], problems: list[Problem]) -> dict[str, Any]:
     """Keeps only well-formed findings with a real quote."""
-    lang = "Java" if d["language"] == "java" else "Python"
+    lang = NAMES[d["language"]]
     dropped, ratings, used = 0, [], set()
     for r in raw.get("ratings") or []:
         k = r.get("area")
@@ -130,6 +132,11 @@ def verdict(d: dict[str, Any], rep: dict[str, Any]) -> int | None:
     if d["round"] == "live":
         v = min(3, solved)
         v = v + adjust if solved >= 2 or adjust < 0 else v
+    elif d["round"] == "assist":  # finished code is not enough if the assistant did the thinking
+        rated = {r.get("key"): r["rating"] for r in rep["ratings"]}
+        weak = sum(rated.get(k) == "weak" for k in ("leading", "checking"))
+        v = min(3, solved) - weak + (1 if talk >= 2 and solved == 2 else 0)
+        v = min(v, 1) if weak == 2 else v
     elif d["round"] == "review":
         must = [SEEN.get(x["seen"], 0) for x in rep["issues"] if x["severity"] == "must"]
         every = [SEEN.get(x["seen"], 0) for x in rep["issues"]]
@@ -140,13 +147,26 @@ def verdict(d: dict[str, Any], rep: dict[str, Any]) -> int | None:
     else:
         got = [SEEN.get(c["seen"], 0) for c in rep["checklist"]]
         share = sum(got) / len(got)
-        v = 3 if share >= 0.7 else 2 if share >= 0.5 else 1 if share >= 0.3 else 0
+        v = 3 if share >= 0.8 else 2 if share >= 0.65 else 1 if share >= 0.35 else 0
         failures = [SEEN.get(c["seen"], 0) for c in rep["checklist"] if c["area"] == "failures"]
         v = min(v, 2) if not any(failures) else v
         v += min(0, adjust)
     if len(d["hints"]) >= 3:
         v -= 1
     return max(0, min(3, v))
+
+
+def how_they_worked(d: dict[str, Any]) -> str:
+    """Counted by code, so it needs no quotes."""
+    took = [c for c in d["changes"] if c["state"] == "accepted"]
+    tests = sorted([r["at"] for r in d["runs"]] + [r["at"] for r in d["submits"]] + [r["at"] for r in d["own"]])
+    ends = sorted(c["at"] + c["took"] for c in took)
+    checked = sum(any(a <= t <= b for t in tests) for a, b in zip(ends, [*ends[1:], float("inf")]))
+    n, no = sum(m["who"] == "you" for m in d["asks"]), sum(c["state"] == "rejected" for c in d["changes"])
+    if not n:
+        return "You did not use the assistant."
+    out = f"{n} request{'s' * (n != 1)} to the assistant. You accepted {len(took)} of its changes and rejected {no}."
+    return out + (f" You ran something after {checked} of the {len(took)} before accepting the next." if took else "")
 
 
 def result_lines(d: dict[str, Any]) -> list[str]:
@@ -178,6 +198,8 @@ def build(d: dict[str, Any], problems: list[Problem], agent: Agent | None, due: 
     rep["fixed"] = [x for x in rep["fixed"] if x in {m["id"] for m in due}]
     if d["round"] != "test":
         rep["ratings"].append(independence(d))
+    if d["round"] == "assist":
+        rep["work"] = how_they_worked(d)
     v = verdict(d, rep)
     rep["verdict"] = None if v is None else VERDICTS[v]
     return rep

@@ -1,0 +1,230 @@
+{
+ "id": "live-desk-profit",
+ "round": "design",
+ "title": "Live desk profit",
+ "topics": [
+  "positions and profit",
+  "real-time systems",
+  "correctness"
+ ],
+ "prompt": "Every desk at our firm trades, and management wants one live view of what each desk holds and how much it is making today. Desk heads will argue with any number that looks wrong. Design the system behind that view.",
+ "opening": "Before any boxes: if I point at one number on that screen, what exactly does it mean?",
+ "facts": [
+  {
+   "ask": "How is the firm organised?",
+   "answer": "12 desks in three cities, with 300 books. A book is a labelled account inside a desk. Every trade belongs to one book."
+  },
+  {
+   "ask": "Where do trades come from?",
+   "answer": "Eight trading systems. Together they send 4 million fills a day, with peaks of 2,000 a second. A fill is one completed trade: book, instrument, quantity, price."
+  },
+  {
+   "ask": "How reliable are those systems?",
+   "answer": "Each numbers its own messages without gaps. After a reconnect it may resend messages, and new ones can arrive before the old ones. We can ask for any range again. Some are silent for an hour on a normal day; they can send a regular \"still here\" message with their latest number if we want one."
+  },
+  {
+   "ask": "Do fills ever change?",
+   "answer": "About 0.1% are corrected or cancelled, up to five days later. The correction names the original fill, carries a higher version number and holds the complete new details."
+  },
+  {
+   "ask": "What about a correction to an earlier day?",
+   "answer": "Yesterday's published profit is never rewritten. The difference appears today, on a separate line called prior-day adjustment."
+  },
+  {
+   "ask": "How many positions are open?",
+   "answer": "150,000 pairs of book and instrument, over 30,000 instruments. The most popular instruments are held by 200 books."
+  },
+  {
+   "ask": "How often do prices change?",
+   "answer": "About 50,000 updates a second over those instruments. Some instruments do not trade for hours."
+  },
+  {
+   "ask": "How fresh must the view be?",
+   "answer": "One refresh a second is plenty. A fill should show within 2 seconds, and prices should be no more than 2 seconds old. It is for looking at. Trading limits are enforced somewhere else."
+  },
+  {
+   "ask": "What does \"today's profit\" mean?",
+   "answer": "Profit since that desk's own last close. The three cities close at different times. The firm's figure is the sum of the desks'."
+  },
+  {
+   "ask": "What price is the close?",
+   "answer": "The official closing price. It arrives about 30 minutes after the close and is sometimes corrected the next morning."
+  },
+  {
+   "ask": "Do desks trade with each other?",
+   "answer": "They move positions between books several hundred times a day. The firm's total must not change when that happens, not even for one refresh."
+  },
+  {
+   "ask": "Is everything in dollars?",
+   "answer": "No, there are ten currencies. The view is in dollars, using live exchange rates."
+  },
+  {
+   "ask": "Who looks at it?",
+   "answer": "200 people at a time. A screen shows about 100 rows of about 40 bytes. A desk head sees only their own desk, and management sees everything."
+  },
+  {
+   "ask": "How are arguments settled?",
+   "answer": "Several times a week someone says \"at 14:05 it showed something else\". We need to rebuild any second of the last 30 days, and explain it."
+  },
+  {
+   "ask": "What downtime is acceptable?",
+   "answer": "One minute during trading. The farthest city is 120 ms away, one way. In our tests, one process applies 500,000 fills a second."
+  }
+ ],
+ "probes": [
+  {
+   "when": "They update profit on every price change",
+   "ask": "One price moves and 200 books hold it. How much work is that each second, and who sees the result?"
+  },
+  {
+   "when": "They split the work by desk",
+   "ask": "A position moves from one desk to another. Show me the firm's total halfway through."
+  },
+  {
+   "when": "They recalculate everything each second",
+   "ask": "That sounds wasteful. Why not simply update only the rows that changed?"
+  },
+  {
+   "when": "They keep everything in one process",
+   "ask": "What happens when it dies at 14:05, and what do people see until it is back?"
+  },
+  {
+   "when": "They remove duplicates by fill id",
+   "ask": "A correction arrives first and the original fill arrives second. What is the position?"
+  },
+  {
+   "when": "They match each sale to an earlier purchase to find profit",
+   "ask": "A fill from this morning is cancelled at 16:00. How much do you have to redo?"
+  },
+  {
+   "when": "They reset the day at midnight",
+   "ask": "Whose midnight? What does the firm's figure mean at the moment one city closes?"
+  },
+  {
+   "when": "They show the latest price for each instrument",
+   "ask": "A desk's total and the firm's total are drawn from two different moments. Who notices, and what do you tell them?"
+  },
+  {
+   "when": "They read each trading system's stream",
+   "ask": "One of the eight has sent nothing for ten minutes. Is that desk quiet, or are you blind?"
+  },
+  {
+   "when": "They run two copies for safety",
+   "ask": "A desk head is on one copy and their boss is on the other. Do they see the same number?"
+  },
+  {
+   "when": "They store the figures for later questions",
+   "ask": "Someone asks why 14:05:07 showed two million less than 14:05:06. What do you open?"
+  }
+ ],
+ "hints": [
+  "Write the formula for one row's profit today. Which parts change on a trade, and which on a price?",
+  "Compare how often prices change with how often anyone looks.",
+  "Work out how much computer this needs before you decide how to split it.",
+  "Think about the same trade arriving twice, late, and changed. Which facts must you remember?",
+  "Which numbers on one screen must come from the same moment? How would you make sure?",
+  "Someone disputes a figure from last week. What would you need to have kept?"
+ ],
+ "numbers": [
+  {
+   "label": "Row updates if every price change is applied at once",
+   "expr": "50000 * (150000 / 30000)",
+   "value": 250000,
+   "unit": "rows/s"
+  },
+  {
+   "label": "Row updates if everything is valued once a second",
+   "expr": "150000 * 1",
+   "value": 150000,
+   "unit": "rows/s"
+  },
+  {
+   "label": "Use of one process at the peak of fills",
+   "expr": "2000 / 500000 * 100",
+   "value": 0.4,
+   "unit": "%"
+  },
+  {
+   "label": "Replaying a whole day of fills after a restart",
+   "expr": "4000000 / 500000",
+   "value": 8,
+   "unit": "s"
+  },
+  {
+   "label": "Corrections a day",
+   "expr": "4000000 * 0.001",
+   "value": 4000,
+   "unit": "fills"
+  },
+  {
+   "label": "One price for every instrument, every second, for a day",
+   "expr": "30000 * 16 * 86400 / 1000000000",
+   "value": 41.5,
+   "unit": "GB"
+  },
+  {
+   "label": "Traffic to all screens",
+   "expr": "200 * 100 * 40 / 1000",
+   "value": 800,
+   "unit": "KB/s"
+  }
+ ],
+ "checklist": [
+  {
+   "area": "requirements",
+   "point": "Defines today's profit exactly: from which close, at which price, in which currency"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks how trades can change after they arrive, and what happens to days already published"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks how fresh the view must be before choosing how to calculate it"
+  },
+  {
+   "area": "numbers",
+   "point": "Compares price changes with refreshes, and picks the cheaper way to value positions"
+  },
+  {
+   "area": "numbers",
+   "point": "Shows that the load of fills is small, and lets that decide how much to split the system"
+  },
+  {
+   "area": "design",
+   "point": "Uses a profit formula that can be added up across books and undone for one fill"
+  },
+  {
+   "area": "design",
+   "point": "Handles repeats, late arrivals and corrections by fill id and version, in any order"
+  },
+  {
+   "area": "design",
+   "point": "Builds every number on a screen from the same set of trades and the same set of prices"
+  },
+  {
+   "area": "design",
+   "point": "Moves a position between books in one step"
+  },
+  {
+   "area": "failures",
+   "point": "Restarts within the minute allowed and says where the state comes from"
+  },
+  {
+   "area": "failures",
+   "point": "Shows when a source is silent, a message is missing or a price is old, instead of a confident wrong number"
+  },
+  {
+   "area": "failures",
+   "point": "Can rebuild and explain a figure from any second of the past 30 days"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Explains why it does or does not split the calculation, and what would change that choice"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Weighs storing every figure against storing the inputs and calculating again"
+  }
+ ]
+}

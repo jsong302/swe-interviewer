@@ -103,7 +103,12 @@ public class Runner {
     static String describe(Throwable e) {
         while (e instanceof InvocationTargetException && e.getCause() != null) e = e.getCause();
         String where = "";
-        for (StackTraceElement f : e.getStackTrace()) if (f.getFileName() != null && f.getFileName().equals(file)) { where = " (line " + f.getLineNumber() + ")"; break; }
+        for (StackTraceElement f : e.getStackTrace()) {
+            String n = f.getFileName();
+            // Everything beside this runner is the candidate's.
+            if (n == null || n.equals("Runner.java") || f.getModuleName() != null) continue;
+            where = " (" + (n.equals(file) ? "" : n + ", ") + "line " + f.getLineNumber() + ")"; break;
+        }
         return e.getClass().getSimpleName() + ": " + e.getMessage() + where;
     }
     static String file = "";

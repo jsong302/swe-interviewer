@@ -1,0 +1,146 @@
+{
+ "id": "two-trade-logs",
+ "round": "test",
+ "level": 1,
+ "title": "Two trade logs",
+ "topics": [
+  "trade reporting",
+  "data cleaning"
+ ],
+ "entry": {
+  "python": "reconcile",
+  "java_class": "TwoTradeLogs",
+  "java_method": "reconcile"
+ },
+ "limit_ms": {
+  "python": 3000,
+  "java": 2500
+ },
+ "starter": {
+  "python": "def reconcile(ours, broker, tolerance):\n    pass\n",
+  "java": "import java.util.*;\n\nclass TwoTradeLogs {\n    static List<String> reconcile(List<String> ours, List<String> broker, long tolerance) {\n        return null;\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Two trade logs",
+   "prompt": "Every evening, a firm compares the trades in its own log with those in its broker's log. Write `reconcile(ours, broker, tolerance)`, which takes the lines of both logs and returns the differences.\n\nLines in our log have two forms, with single spaces between the fields:\n\n`TRADE T17 10:15:03.250 BUY 300 ACME 101.5` gives the id, the time of day, the side (`BUY` or `SELL`), the quantity, the symbol and the price.\n\n`CANCEL T17` means that trade `T17`, from an earlier line, never counted. Leave it out completely. A trade is cancelled at most once.\n\nLines in the broker's log have one form, with commas between the fields:\n\n`B9,36903250,ACME,B,300,101.5000` gives the id, the time in ms since midnight, the symbol, the side (`B` or `S`), the quantity and the price.\n\nPrices have one or more digits, then possibly a point and one to four decimals. The same price can be written in several ways: `101.5`, `101.50` and `101.5000` are equal, and so are `20` and `20.0`.\n\nOne of our trades and a broker trade fit when symbol, side, quantity and price are equal and their times are at most `tolerance` ms apart, in either direction.\n\nPair the trades like this. Take our trades from the earliest to the latest. If two have the same time, take the one on the earlier line of our log first. Give each one the earliest broker trade that fits and is not yet taken. If two of those have the same time, use the one on the earlier line of the broker's log. If none fits, our trade stays without a partner.\n\nReturn a list of text lines. First comes `MISSING T17` for each of our trades without a partner, in the order of our log. Then comes `EXTRA B9` for each broker trade without a partner, in the order of the broker's log.\n\nNeither log is sorted by time. In the second example, `T2` is earlier, so it takes `B1`, and `T1` takes `B2`.\n\nLimits: each log has 0 to 50,000 lines, and all lines are valid. Ids and symbols contain no spaces or commas. An id is used for only one trade in its log. Our times are written as `HH:MM:SS.mmm`, always with all the digits, from `00:00:00.000` to `23:59:59.999`. Both logs cover the same day, so nothing passes midnight. Quantities are from 1 to 1,000,000, prices are below 1,000,000 and `tolerance` is from 0 to 60,000. Most of the lines may have the same symbol and price.",
+   "signatures": {
+    "python": "reconcile(ours, broker, tolerance) -> list[str]",
+    "java": "static List<String> reconcile(List<String> ours, List<String> broker, long tolerance)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       "TRADE T1 10:15:03.250 BUY 300 ACME 101.5",
+       "TRADE T2 10:15:04.000 SELL 100 ACME 101.25",
+       "TRADE T3 10:20:00.000 BUY 200 ZINC 20",
+       "CANCEL T3"
+      ],
+      [
+       "B1,36904100,ACME,S,100,101.2500",
+       "B2,36903900,ACME,B,300,101.5000",
+       "B3,37200010,ZINC,B,200,20.0"
+      ],
+      500
+     ],
+     "expected": [
+      "MISSING T1",
+      "EXTRA B2",
+      "EXTRA B3"
+     ]
+    },
+    {
+     "args": [
+      [
+       "TRADE T1 09:00:01.000 BUY 100 ACME 50.05",
+       "TRADE T2 09:00:00.500 BUY 100 ACME 50.05"
+      ],
+      [
+       "B1,32400700,ACME,B,100,50.0500",
+       "B2,32401200,ACME,B,100,50.05"
+      ],
+      400
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       "TRADE T1 09:00:00.500 SELL 100 ACME 50"
+      ],
+      [
+       "B1,32400600,ACME,S,100,50",
+       "B2,32400300,ACME,S,100,50.00"
+      ],
+      200
+     ],
+     "expected": [
+      "EXTRA B1"
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      [],
+      [],
+      0
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       "TRADE T1 00:00:00.000 BUY 1 A 0.5"
+      ],
+      [
+       "B1,0,A,B,1,0.0005",
+       "B2,0,A,B,1,0.5000"
+      ],
+      0
+     ],
+     "expected": [
+      "EXTRA B1"
+     ]
+    },
+    {
+     "args": [
+      [
+       "TRADE T1 23:59:59.999 BUY 1 A 7"
+      ],
+      [
+       "B1,86399999,A,S,1,7",
+       "B2,86399989,A,B,1,7"
+      ],
+      9
+     ],
+     "expected": [
+      "MISSING T1",
+      "EXTRA B1",
+      "EXTRA B2"
+     ]
+    },
+    {
+     "args": [
+      [
+       "TRADE T1 23:59:59.999 BUY 1 A 7"
+      ],
+      [
+       "B1,86399990,A,B,1,7"
+      ],
+      9
+     ],
+     "expected": []
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Turns both logs into one form before comparing anything",
+  "Compares prices exactly, without depending on how they are written",
+  "Pairs in time order but reports in log order",
+  "Says what happens to the cost when one symbol and price make up most of the day",
+  "Asks, or states, what should happen to invalid lines in production"
+ ]
+}

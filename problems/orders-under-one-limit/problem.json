@@ -1,0 +1,212 @@
+{
+ "id": "orders-under-one-limit",
+ "round": "design",
+ "title": "Orders under one limit",
+ "topics": [
+  "order entry",
+  "risk",
+  "distributed systems"
+ ],
+ "prompt": "Strategies across our firm send orders to several exchanges. Every order must pass the firm's risk limits before it leaves, and some limits cover the whole firm. Design the service that sits between the strategies and the exchanges.",
+ "opening": "What has to be true about every order that leaves the building? Start there, then tell me what you need to know.",
+ "facts": [
+  {
+   "ask": "How many strategies and exchanges?",
+   "answer": "80 strategies and four exchanges. Two exchanges are in building A and two are in building B. Each strategy trades only in its own building."
+  },
+  {
+   "ask": "How far apart are the buildings?",
+   "answer": "400 microseconds for a round trip. Inside a building, a round trip between two of our servers is 8 microseconds."
+  },
+  {
+   "ask": "How fast must it be?",
+   "answer": "You may add 25 microseconds at the 99th percentile, checks included."
+  },
+  {
+   "ask": "How many messages?",
+   "answer": "About 5,000 a second on average over a 6.5 hour day, and 60,000 a second for a few seconds at a peak. In a peak, building A can take 70% of them. About 10% are new orders; the rest are changes and cancels."
+  },
+  {
+   "ask": "What are the limits?",
+   "answer": "Each strategy may have $20 million of exposure. The whole firm may have $500 million. Exposure means the value of what we hold plus what we would hold if our open orders filled. The firm limit is a promise to our lenders and must never be passed."
+  },
+  {
+   "ask": "How close to the limits do we run?",
+   "answer": "On a normal day the firm uses about $300 million: $210 million in building A and $90 million in B. A typical order is $10,000."
+  },
+  {
+   "ask": "Which price values an order?",
+   "answer": "A reference price fixed each morning. So exposure changes only when orders or fills happen, not when the market moves."
+  },
+  {
+   "ask": "If one building owns 100 shares and the other is short 100, do they cancel?",
+   "answer": "No. For the firm limit each building is measured on its own and the two are added."
+  },
+  {
+   "ask": "What do exchanges do if our connection drops?",
+   "answer": "Two of them cancel our open orders. The other two leave them open, and they can still fill."
+  },
+  {
+   "ask": "How do we find out what happened after a reconnect?",
+   "answer": "Exchanges number their messages to us and will resend the ones we missed. Each order carries an id that we choose. You can ask for the status of an id. Do not count on them refusing a repeated id."
+  },
+  {
+   "ask": "Can two of our machines log in to the same exchange session?",
+   "answer": "No. A second login is refused while the first connection is open. The exchange closes a connection after 1 second without a heartbeat."
+  },
+  {
+   "ask": "How quickly must we be back after a machine fails?",
+   "answer": "Within 5 seconds in that building. The other building must not stop."
+  },
+  {
+   "ask": "What records must we keep?",
+   "answer": "Every order and every decision, about 300 bytes each, for seven years. An order that went out with no record is a serious reporting fault, even if a machine died that moment."
+  },
+  {
+   "ask": "What do network and memory cost us?",
+   "answer": "About 2 microseconds to read a message in, the same to write one out, and under 1 microsecond for checks on data already in memory."
+  }
+ ],
+ "probes": [
+  {
+   "when": "They check the firm limit in one central place",
+   "ask": "Talk me through the microseconds for an order in the other building."
+  },
+  {
+   "when": "They give each building part of the firm limit",
+   "ask": "Building A is refusing orders while B has plenty unused. What do you do, and how do you know the total is safe during the change?"
+  },
+  {
+   "when": "They take back a building's share when it stops answering",
+   "ask": "Its link to you is down, but its links to the exchanges are fine. What is the firm's exposure now?"
+  },
+  {
+   "when": "They write a record before sending",
+   "ask": "The machine dies right after the record is safe. Did the order go out? What do you do with it?"
+  },
+  {
+   "when": "They resend after a failure",
+   "ask": "The strategy also got no answer and sent its order again. How many orders reach the exchange?"
+  },
+  {
+   "when": "They have a standby machine take over",
+   "ask": "The old machine was only paused, and now it wakes up. What stops it from sending?"
+  },
+  {
+   "when": "They wait for a second machine before sending each order",
+   "ask": "Why not simply write to the local disk and copy it later? You would save 8 microseconds."
+  },
+  {
+   "when": "They free up exposure when a cancel is sent",
+   "ask": "The cancel and a fill cross on the wire. What does your total say, and what is true?"
+  },
+  {
+   "when": "They run the checks on one thread",
+   "ask": "That sounds like a bottleneck. Why not a thread for each strategy?"
+  },
+  {
+   "when": "They refuse all orders when the shared part is unavailable",
+   "ask": "A strategy wants to cancel, and another wants to sell what it holds. Do you refuse those too?"
+  }
+ ],
+ "hints": [
+  "Write down the rule that must always hold, as a sum over everything that could still fill.",
+  "Compare the time you are allowed with the time it takes to ask anyone else.",
+  "Which limits can be decided with facts from one building, and which cannot?",
+  "Stop the machine at each step between accepting an order and hearing back. What is known, and by whom?",
+  "After a failure, list the orders you are not sure about. What is the safe thing to assume?",
+  "Decide which kinds of message should still work when almost everything else is broken."
+ ],
+ "numbers": [
+  {
+   "label": "Time per message at the peak in the busier building",
+   "expr": "1000000 / (60000 * 0.70)",
+   "value": 23.81,
+   "unit": "µs"
+  },
+  {
+   "label": "Path through the service: in, check, second copy, out",
+   "expr": "2 + 1 + 8 + 2",
+   "value": 13,
+   "unit": "µs"
+  },
+  {
+   "label": "Cross-building round trip against the whole budget",
+   "expr": "400 / 25",
+   "value": 16,
+   "unit": "times"
+  },
+  {
+   "label": "New exposure at the peak in the busier building",
+   "expr": "60000 * 0.70 * 0.10 * 10000 / 1000000",
+   "value": 42,
+   "unit": "$ million/s"
+  },
+  {
+   "label": "Time that $50 million of spare share lasts at that rate",
+   "expr": "50 / 42",
+   "value": 1.19,
+   "unit": "s"
+  },
+  {
+   "label": "Records kept for seven years",
+   "expr": "5000 * 6.5 * 3600 * 300 * 252 * 7 / 1000000000000",
+   "value": 61.9,
+   "unit": "TB"
+  }
+ ],
+ "checklist": [
+  {
+   "area": "requirements",
+   "point": "States the rule: held positions plus everything that could still fill stays within the limit, always"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks what each exchange does with open orders when a connection drops"
+  },
+  {
+   "area": "requirements",
+   "point": "Separates limits that one building can decide from the one that spans both"
+  },
+  {
+   "area": "numbers",
+   "point": "Shows that asking the other building costs many times the latency allowed"
+  },
+  {
+   "area": "numbers",
+   "point": "Works out how fast exposure can grow in a peak, and uses it to size the slack in each building"
+  },
+  {
+   "area": "design",
+   "point": "Checks and reserves exposure in memory, in one step, before an order can leave"
+  },
+  {
+   "area": "design",
+   "point": "Lets each building decide alone, with shares that can never add up to more than the firm limit"
+  },
+  {
+   "area": "design",
+   "point": "Makes the record survive a machine failure before the order is sent, and fits it in the time budget"
+  },
+  {
+   "area": "failures",
+   "point": "Treats an order with an unknown outcome as open until the exchange says otherwise"
+  },
+  {
+   "area": "failures",
+   "point": "Shows why an old machine that wakes up cannot send alongside its replacement"
+  },
+  {
+   "area": "failures",
+   "point": "Keeps the lost building's share counted, and keeps cancels working during trouble"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Admits that orders may be refused in one building while the firm still has room, and says how often"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Compares waiting for a second machine with writing to local disk, in time and in what can be lost"
+  }
+ ]
+}

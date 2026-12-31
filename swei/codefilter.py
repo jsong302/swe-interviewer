@@ -31,7 +31,7 @@ JAVA_SYSTEM = re.compile(
 JAVA_LITERALS = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|//[^\n]*|/\*[\s\S]*?\*/')
 
 
-def python_problems(source: str) -> list[str]:
+def python_problems(source: str, local: set[str] = frozenset()) -> list[str]:  # type: ignore[assignment]
     try:
         tree = ast.parse(source)
     except (SyntaxError, ValueError) as e:
@@ -39,7 +39,7 @@ def python_problems(source: str) -> list[str]:
     bad = []
     for n in ast.walk(tree):
         mods = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module or "."] if isinstance(n, ast.ImportFrom) else []
-        bad += [f"it imports {m}" for m in mods if m.split(".")[0] not in PY_MODULES]
+        bad += [f"it imports {m}" for m in mods if m.split(".")[0] not in PY_MODULES and m not in local]
         name = n.id if isinstance(n, ast.Name) else n.attr if isinstance(n, ast.Attribute) else None
         if isinstance(n, ast.Name) and name in PY_NAMES or name and name.startswith("__") and name.endswith("__") and name not in PY_DUNDER:
             bad.append(f"it uses {name}")
@@ -78,5 +78,45 @@ def java_problems(source: str) -> list[str]:
     return bad
 
 
-def problems_in(name: str, source: str) -> list[str]:
-    return python_problems(source) if name.endswith(".py") else java_problems(source) if name.endswith(".java") else []
+CPP_HEADERS = set(
+    "algorithm any array atomic bit bitset cassert cctype charconv chrono climits cmath compare concepts condition_variable cstddef cstdint cstdio cstdlib "
+    "cstring deque exception format forward_list functional initializer_list iomanip ios iostream iterator limits list map memory mutex numbers numeric "
+    "optional ostream queue random ranges ratio semaphore set shared_mutex span sstream stack stdexcept string string_view thread tuple type_traits "
+    "typeinfo unordered_map unordered_set utility valarray variant vector version".split()
+)
+# Only what the allowed headers can reach. Names such as open, remove and signal are ordinary in trading code.
+CPP_BANNED = re.compile(
+    r"\b(system|_?popen|exec[lv]p?e?|v?fork|_exit|quick_exit|atexit|getenv|setenv|putenv|_?f(re|d)?open|FILE|tmpfile|tmpnam|rdbuf|f?scanf|getchar|cin|"
+    r"[io]?fstream|filebuf|filesystem|asm|syscall|dlopen|dlsym|mmap|extern|swei|__(?!FILE__|LINE__)\w+)\b|\b(remove|rename)\s*\(\s*\"\""
+)
+CPP_LITERALS = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|//[^\n]*|/\*[\s\S]*?\*/')
+
+
+def cpp_problems(source: str, local: set[str] = frozenset()) -> list[str]:  # type: ignore[assignment]
+    if re.search(r'\\\r?\n|\\u|\?\?[=/\'()!<>-]|%:|\bu?8?[LuU]?R"', source):
+        return ["it uses spellings that hide code"]
+    bad, rest = [], []
+    for line in source.splitlines():
+        m = re.match(r"\s*#\s*(.*)", line)
+        if not m:
+            rest.append(line)
+            continue
+        inc = re.match(r'include\s*(?:<([\w.]+)>|"([\w.]+)")\s*(//.*)?$', m.group(1))
+        if inc and (inc.group(1) in CPP_HEADERS or inc.group(2) in local) or re.match(r"pragma once\s*$", m.group(1)):
+            continue
+        bad.append(f"it uses #{m.group(1)[:60]}")
+    code = CPP_LITERALS.sub(' "" ', "\n".join(rest))
+    return bad + [f"it uses {m.group(0)}" for m in CPP_BANNED.finditer(code)]
+
+
+def problems_in(name: str, source: str, local: set[str] = frozenset()) -> list[str]:  # type: ignore[assignment]
+    """`local` names the program's own modules, for a program of several files."""
+    return (
+        python_problems(source, local - {"sys", "os"})
+        if name.endswith(".py")
+        else java_problems(source)
+        if name.endswith(".java")
+        else cpp_problems(source, local)
+        if name.endswith((".h", ".cpp"))
+        else []
+    )
