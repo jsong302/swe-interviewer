@@ -372,12 +372,14 @@ class Session:
             j = self._judge(p, stage, code, shown)
             fatal = j.fatal
             for i, r in enumerate(j.cases):
+                call, want, got = prompts.first_wrong(shown[i], r["got"]) if not r["ok"] else ("", r["expected"], r["got"])
                 rows.append(
                     {
+                        "call": call,
                         "name": shown[i].get("name") or f"Example {i + 1}",
                         "ok": r["ok"],
-                        "got": r["got"],
-                        "expected": r["expected"],
+                        "got": got,
+                        "expected": want,
                         "error": r["error"],
                         "stdout": r["stdout"],
                     }

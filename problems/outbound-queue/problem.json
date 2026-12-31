@@ -16,7 +16,8 @@
    "prompt": "An exchange accepts only so many messages a second from each firm, so messages wait in a queue. Each time one may be sent, the program calls `next(now)`, which removes one message and returns its id, or null (`None` in Python) when nothing is waiting.\n\nEvery message has a `kind`: 0 cancels an order, 1 changes an order, 2 is a new order. Normally the lowest kind goes first, and within a kind the message added first goes first.\n\nThere is one exception. A message that has waited more than `maxWait` ms is late. Late messages go before all others, whatever their kind, and among late messages the one added first goes first. A message that has waited exactly `maxWait` ms is not late.\n\n`add(id, kind, now)` puts a message in the queue and returns true. If a message with that id is already waiting, it changes nothing and returns false. An id may be used again once its message has been sent or withdrawn, and it then counts as a new message.\n\n`withdraw(id)` takes a message out and returns whether it was waiting. `oldestWait(now)` returns how many ms the message added first among those still waiting has waited, or 0 when nothing is waiting. All times are whole ms. `now` never goes down from one call to the next, but several calls may have the same `now`.\n\nWhat was reported: on busy mornings some new orders wait far longer than `maxWait`, while cancels added after them are sent. On quiet days nobody has seen it. Find the cause and fix it with a small change.",
    "signatures": {
     "python": "OutboundQueue(max_wait); add(id, kind, now) -> bool; withdraw(id) -> bool; next(now) -> str | None; oldestWait(now) -> int",
-    "java": "OutboundQueue(long maxWait); boolean add(String id, int kind, long now); boolean withdraw(String id); String next(long now); long oldestWait(long now)"
+    "java": "OutboundQueue(long maxWait); boolean add(String id, int kind, long now); boolean withdraw(String id); String next(long now); long oldestWait(long now)",
+    "cpp": "OutboundQueue(long long maxWait); bool add(const std::string& id, int kind, long long now); bool withdraw(const std::string& id); std::optional<std::string> next(long long now); long long oldestWait(long long now)"
    },
    "examples": [
     {
@@ -523,7 +524,8 @@
   "context": "`TradeFeed` keeps the last price and the number of shares traded for each symbol. The exchange sends each trade as `symbol|price|shares` followed by a newline, for example `ABC|101.25|300`. Until now another component cut the stream into messages and called `onMessage` (`on_message` in Python) for each one. That component is going away. The new method receives the text exactly as it is read from the network, and a piece can start or end anywhere, even in the middle of a message. The colleague also replaced the decimal parsing, because it was slow.\n\nWhat must hold: every message counts exactly once, in order, however the stream is cut. Messages are never empty. Prices are in dollars with no, one or two decimals, and some products trade below zero, for example `-3.5`. Prices are stored in whole cents.\n\nA message is bad if it does not have three fields or a number cannot be read. A bad message is counted in `bad` and has no other effect. When the exchange has a faulty release, thousands of bad messages can arrive within a second.\n\nAll of this runs on the thread that reads from the network. If that thread falls a few seconds behind, the exchange closes the connection. `log.write` returns when the line is safely on disk, which takes about 2 ms.",
   "file": {
    "python": "feed/trades.py",
-   "java": "TradeFeed.java"
+   "java": "TradeFeed.java",
+   "cpp": "trade_feed.h"
   },
   "entry": {
    "python": "Harness",
@@ -757,6 +759,144 @@
      " ",
      "        volume.merge(f[0], shares, Long::sum);"
     ]
+   ],
+   "cpp": [
+    [
+     "+",
+     "    void onPiece(const std::string& piece) {"
+    ],
+    [
+     "+",
+     "        std::vector<std::string> lines = split(rest_ + piece, '\\n');"
+    ],
+    [
+     "+",
+     "        if (!lines.back().empty()) {"
+    ],
+    [
+     "+",
+     "            rest_ = std::move(lines.back());"
+    ],
+    [
+     "+",
+     "            lines.pop_back();"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     "+",
+     "        try {"
+    ],
+    [
+     "+",
+     "            for (const std::string& line : lines) {"
+    ],
+    [
+     "+",
+     "                if (!line.empty()) onMessage(line);"
+    ],
+    [
+     "+",
+     "            }"
+    ],
+    [
+     "+",
+     "        } catch (const std::invalid_argument& e) {"
+    ],
+    [
+     "+",
+     "            bad_++;"
+    ],
+    [
+     "+",
+     "            log_.write(std::string(\"bad message: \") + e.what());"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     "+",
+     "    }"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     " ",
+     "    void onMessage(const std::string& line) {"
+    ],
+    [
+     " ",
+     "        const std::vector<std::string> f = split(line, '|');"
+    ],
+    [
+     " ",
+     "        if (f.size() != 3) throw std::invalid_argument(line);"
+    ],
+    [
+     "-",
+     "        const long long cents = std::llround(std::stod(f[1]) * 100);"
+    ],
+    [
+     "+",
+     "        const std::size_t dot = f[1].find('.');"
+    ],
+    [
+     "+",
+     "        const std::string part = dot == std::string::npos ? \"00\" : (f[1].substr(dot + 1) + \"00\").substr(0, 2);"
+    ],
+    [
+     "+",
+     "        const long long cents = wholeNumber(f[1].substr(0, dot)) * 100 + wholeNumber(part);"
+    ],
+    [
+     " ",
+     "        const long long shares = wholeNumber(f[2]);"
+    ],
+    [
+     " ",
+     "        last_[f[0]] = cents;"
+    ],
+    [
+     " ",
+     "        volume_[f[0]] += shares;"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "private:"
+    ],
+    [
+     " ",
+     "    /** Throws std::invalid_argument unless all of the text is one whole number. */"
+    ],
+    [
+     " ",
+     "    static long long wholeNumber(std::string_view text) {"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    long long bad_ = 0;"
+    ],
+    [
+     "+",
+     "    std::string rest_;"
+    ]
    ]
   },
   "issues": [
@@ -772,6 +912,10 @@
      "java": [
       10,
       11
+     ],
+     "cpp": [
+      3,
+      4
      ]
     },
     "case": {
@@ -834,6 +978,10 @@
      "java": [
       13,
       17
+     ],
+     "cpp": [
+      7,
+      11
      ]
     },
     "case": {
@@ -880,6 +1028,9 @@
      ],
      "java": [
       29
+     ],
+     "cpp": [
+      23
      ]
     },
     "case": {
@@ -921,6 +1072,9 @@
      ],
      "java": [
       19
+     ],
+     "cpp": [
+      13
      ]
     },
     "argument": "3,000 bad messages in one second need about 6 seconds of log writes on the thread that must not fall behind. The connection is then lost exactly when the exchange is already in trouble. Log the first few and then a count now and then, or hand the lines to another thread through a queue with a size limit. Correcting the loop makes this worse, because then every bad message is logged."

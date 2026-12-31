@@ -267,3 +267,11 @@ def test_own_input_runs_and_counts_as_evidence(s):
 def test_unreadable_own_input_is_explained(s, text):
     with pytest.raises(Refused, match="Type|Start|Use|Write"):
         s.act({"type": "try", "text": text})
+
+
+def test_a_failed_example_names_the_first_wrong_call(s):
+    s.act({"type": "code", "problem": "stale-quotes", "text": REF.replace("out.append(s)", "out.append(s + '!')")})
+    s.act({"type": "run"})
+    rows = until(lambda: s.d["runs"] and s.d["runs"][-1]["rows"])
+    bad = [r for r in rows if not r["ok"]]
+    assert bad and all(", stale(" in r["call"] and r["expected"] != r["got"] for r in bad)

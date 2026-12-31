@@ -55,6 +55,16 @@ def show_case(entry: dict[str, str], case: dict[str, Any]) -> str:
     return "\n".join(out)
 
 
+def first_wrong(case: dict[str, Any], got: Any) -> tuple[str, Any, Any]:
+    """(the call, what it should return, what it returned) for the first wrong call of a long case."""
+    want = case["expected"]
+    if "calls" in case and isinstance(got, list) and len(got) == len(want):
+        for i, ((name, args), a, b) in enumerate(zip(case["calls"], want, got)):
+            if a != b:
+                return f"call {i + 1}, {name}({', '.join(json.dumps(x) for x in args)})", a, b
+    return "", want, got
+
+
 CALL = re.compile(r"^(new\s+)?([A-Za-z_]\w*)\s*\((.*)\)\s*;?$", re.S)
 
 

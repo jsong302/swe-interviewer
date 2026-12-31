@@ -11,7 +11,7 @@ testpaths = ["tests"]
 pythonpath = ["."]
 
 [tool.ruff]
-extend-exclude = ["design"]
+extend-exclude = ["design", "problems"]  # problems hold planted mistakes
 line-length = 140
 
 [tool.ruff.lint]

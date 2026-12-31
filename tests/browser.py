@@ -168,6 +168,7 @@ with sync_playwright() as pw:
         os.environ["FAKE_FILES"] = str(p.path / "fixed" / lang)
         pg.get_by_role("tab", name="README", exact=True).click()
         expect(pg.get_by_role("tab", name="README", exact=True)).to_have_attribute("aria-selected", "true")
+        expect(pg.locator("main table td").first).to_be_visible()
         shot("assist-readme")
         pg.get_by_role("tab", name="Tasks", exact=True).click()
         click("Run visible tests")

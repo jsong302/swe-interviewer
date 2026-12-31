@@ -12,11 +12,13 @@
  },
  "limit_ms": {
   "python": 2000,
-  "java": 1200
+  "java": 1200,
+  "cpp": 500
  },
  "starter": {
   "python": "class Timers:\n    def __init__(self):\n        pass\n\n    def start(self, strategy, name, delay):\n        pass\n\n    def advance(self, now):\n        pass\n",
-  "java": "import java.util.*;\n\nclass Timers {\n    Timers() {\n    }\n\n    void start(String strategy, String name, long delay) {\n    }\n\n    List<String> advance(long now) {\n        return List.of();\n    }\n}\n"
+  "java": "import java.util.*;\n\nclass Timers {\n    Timers() {\n    }\n\n    void start(String strategy, String name, long delay) {\n    }\n\n    List<String> advance(long now) {\n        return List.of();\n    }\n}\n",
+  "cpp": "#include <string>\n#include <vector>\n\nclass Timers {\npublic:\n    Timers() {}\n\n    void start(const std::string& strategy, const std::string& name, long long delay) {\n    }\n\n    std::vector<std::string> advance(long long now) {\n        return {};\n    }\n};\n"
  },
  "stages": [
   {
@@ -24,7 +26,8 @@
    "prompt": "Trading strategies often ask to be called back after a delay, for example to try an order again. Write a class `Timers` that keeps these requests for all strategies.\n\nThe class never reads a real clock. It has its own clock, in whole milliseconds, which starts at 0 and moves only when `advance` is called.\n\n`start(strategy, name, delay)` starts a timer that is due `delay` ms after the current clock. `delay` is 0 or more. A timer is identified by its strategy and its name together, so two strategies may use the same name. If that timer is already running, the new one replaces it: the old due time is forgotten, and the timer counts as started now.\n\n`advance(now)` moves the clock to `now`. It returns the timers that are due at or before `now`, each written as `\"strategy/name\"`, and removes them. The earliest due time comes first. Timers due at the same time come in the order they were started, across all strategies. If nothing is due, it returns an empty list.\n\n`now` is never earlier than the current clock, but it may be equal to it. `start` itself never fires a timer. One with a delay of 0 fires at the next `advance`, even if the clock does not move. A timer that has fired is gone, and its name may be used again.\n\nStrategy names and timer names contain only letters and digits. Expect a few hundred calls.",
    "signatures": {
     "python": "start(strategy, name, delay) -> None; advance(now) -> list[str]",
-    "java": "void start(String strategy, String name, long delay); List<String> advance(long now)"
+    "java": "void start(String strategy, String name, long delay); List<String> advance(long now)",
+    "cpp": "void start(const std::string& strategy, const std::string& name, long long delay); std::vector<std::string> advance(long long now)"
    },
    "opening": "What do you need to remember about each timer to return them in the right order?",
    "hints": [
@@ -297,7 +300,8 @@
    "prompt": "In production, almost no timer fires. A strategy starts a timeout with every order, and the exchange's reply nearly always arrives first.\n\nAdd `cancel(strategy, name)`. It removes a running timer and returns true. It returns false if that timer is not running: it was never started, has already fired, or was already cancelled. The name may be started again afterwards.\n\nThe engine calls `advance` after every message it handles, and usually nothing is due. Expect 40,000 timers running at once, and then tens of thousands of cancels, starts, replacements and advances, all mixed together. The rules of `start` and `advance` stay the same.",
    "signatures": {
     "python": "cancel(strategy, name) -> bool",
-    "java": "boolean cancel(String strategy, String name)"
+    "java": "boolean cancel(String strategy, String name)",
+    "cpp": "bool cancel(const std::string& strategy, const std::string& name)"
    },
    "opening": "With 40,000 timers running, what does each method cost in the code you have now?",
    "hints": [
@@ -443,7 +447,8 @@
    "prompt": "A risk check can now pause a strategy.\n\n`pause(strategy)`: from the current clock on, none of that strategy's timers fire, and the time each has left stops running down. `resume(strategy)`: the time left starts to run down again from the current clock. For example, a timer has 30 ms left when its strategy is paused at 100. If the strategy resumes at 500, the timer is due at 530.\n\nWhile a strategy is paused, it may still start, replace and cancel timers. A timer started during a pause has its full delay left when the strategy resumes. Pausing a paused strategy does nothing, and neither does resuming one that is not paused. A strategy with no timers can also be paused, and then timers it starts later are held.\n\n`advance` still returns timers by due time, where a pause moves the due time as described. Timers due at the same time still come in the order they were started. A pause does not change that order. `pause` and `resume` never fire anything themselves.\n\nExpect up to 1,000 strategies. One of them may have over 30,000 timers and be paused and resumed thousands of times.",
    "signatures": {
     "python": "pause(strategy) -> None; resume(strategy) -> None",
-    "java": "void pause(String strategy); void resume(String strategy)"
+    "java": "void pause(String strategy); void resume(String strategy)",
+    "cpp": "void pause(const std::string& strategy); void resume(const std::string& strategy)"
    },
    "opening": "A strategy with 30,000 timers is paused and then resumed. What would have to change in the data you keep?",
    "hints": [

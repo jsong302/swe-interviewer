@@ -12,7 +12,8 @@
  },
  "limit_ms": {
   "python": 1500,
-  "java": 800
+  "java": 800,
+  "cpp": 800
  },
  "stages": [
   {
@@ -20,7 +21,8 @@
    "prompt": "`OrderDesk` keeps orders that should stop by themselves at a given time. The exchange does not know that time, so the desk must cancel them itself. All times are in milliseconds, and `now` never goes backwards from one call to the next.\n\nAn order is live from the moment it is placed until just before its end time. At its end time it is no longer live, even if `expire` has not run yet. An order also stops being live when it is cancelled or completely filled.\n\n`place(id, qty, endsAt, now)` adds an order. It returns false and does nothing if `endsAt` is not after `now`. An id is never used twice.\n\n`amend(id, endsAt, now)` gives a live order a new end time, earlier or later than before. It returns false and changes nothing if the order is not live or the new time is not after `now`.\n\n`fill(id, qty, now)` records that `qty` was traded. It returns how much was filled: at most what is left of the order, and 0 if the order is not live. `cancel(id, now)` returns whether the order was live.\n\n`expire(now)` returns the ids of all orders whose end time is at or before `now` and that were not cancelled, filled or returned earlier. They are ordered by end time, and orders with the same end time by when they were placed. The service calls it every millisecond, with up to 40,000 orders open, and sends a cancel to the exchange for each id. It has to stay cheap.\n\n`openQuantity()` returns the total quantity left on all orders that were not cancelled, filled or returned by `expire`.\n\nWhat was reported: the exchange's log shows that a few cancels each day went out seconds or even hours after the order's end time. No cancel went out early, and by the evening none was missing. The service was not busy, and `expire` was called on time. Find the cause and fix it with a small change.",
    "signatures": {
     "python": "place(id, qty, ends_at, now) -> bool; amend(id, ends_at, now) -> bool; fill(id, qty, now) -> int; cancel(id, now) -> bool; expire(now) -> list[str]; openQuantity() -> int",
-    "java": "boolean place(String id, long qty, long endsAt, long now); boolean amend(String id, long endsAt, long now); long fill(String id, long qty, long now); boolean cancel(String id, long now); List<String> expire(long now); long openQuantity()"
+    "java": "boolean place(String id, long qty, long endsAt, long now); boolean amend(String id, long endsAt, long now); long fill(String id, long qty, long now); boolean cancel(String id, long now); List<String> expire(long now); long openQuantity()",
+    "cpp": "bool place(const std::string& id, long long qty, long long endsAt, long long now); bool amend(const std::string& id, long long endsAt, long long now); long long fill(const std::string& id, long long qty, long long now); bool cancel(const std::string& id, long long now); std::vector<std::string> expire(long long now); long long openQuantity()"
    },
    "examples": [
     {
@@ -461,7 +463,8 @@
   "context": "A fill is a report that part of an order has traded. Eight threads, one per exchange connection, pass each fill to `add`, which saves it to a file. After a crash the desk rebuilds its positions from that file. Today every `add` waits for the disk.\n\nThe file has two calls. `write` puts a line in memory. `flush` saves everything written since the last flush, and takes about 5 ms however many lines there are. If `flush` raises an error, none of those lines was saved and they are gone from the file's memory. Errors are rare and usually pass, for example when a disk is briefly full.\n\nWith this change `add` only puts the fill in a list. One background thread calls `run`, which saves the list about every 10 ms. The service calls `close` once, from another thread, before it stops.\n\nRules it must keep. When `add` returns true the fill is accepted, and only a crash of the process may lose it. That includes the time when the service is stopping: when `close` returns, every accepted fill must be in the file, and if that is not possible `close` must raise an error. When 10,000 fills are waiting, `add` returns false, and the connection stops reading until there is room. Busy minutes bring 2,000 fills a second.",
   "file": {
    "python": "journal/fills.py",
-   "java": "FillJournal.java"
+   "java": "FillJournal.java",
+   "cpp": "fill_journal.h"
   },
   "entry": {
    "python": "JournalScript",
@@ -783,6 +786,176 @@
      " ",
      "    }"
     ]
+   ],
+   "cpp": [
+    [
+     "-",
+     "    void add(const std::string& fill) {"
+    ],
+    [
+     "-",
+     "        const std::lock_guard lock(mutex_);"
+    ],
+    [
+     "-",
+     "        file_.write(fill);"
+    ],
+    [
+     "-",
+     "        file_.flush();"
+    ],
+    [
+     "+",
+     "    bool add(const std::string& fill) {"
+    ],
+    [
+     "+",
+     "        if (closed_ || waiting_ >= capacity_) return false;"
+    ],
+    [
+     "+",
+     "        waiting_++;"
+    ],
+    [
+     "+",
+     "        pending_.push_back(fill);"
+    ],
+    [
+     "+",
+     "        return true;"
+    ],
+    [
+     "+",
+     "    }"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    void run() {"
+    ],
+    [
+     "+",
+     "        while (!closed_) {"
+    ],
+    [
+     "+",
+     "            drain();"
+    ],
+    [
+     "+",
+     "            std::this_thread::sleep_for(std::chrono::milliseconds(10));"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     "+",
+     "    }"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    void drain() {"
+    ],
+    [
+     "+",
+     "        std::vector<std::string> batch;"
+    ],
+    [
+     "+",
+     "        batch.swap(pending_);"
+    ],
+    [
+     "+",
+     "        try {"
+    ],
+    [
+     "+",
+     "            for (const std::string& fill : batch) {"
+    ],
+    [
+     "+",
+     "                file_.write(fill);"
+    ],
+    [
+     "+",
+     "                file_.flush();"
+    ],
+    [
+     "+",
+     "            }"
+    ],
+    [
+     "+",
+     "        } catch (const FileError& e) {"
+    ],
+    [
+     "+",
+     "            logError(std::string(\"journal write failed: \") + e.what());"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     "+",
+     "        waiting_ -= batch.size();"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "+",
+     "    void close() { closed_ = true; }"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     " ",
+     "private:"
+    ],
+    [
+     " ",
+     "    JournalFile& file_;"
+    ],
+    [
+     "-",
+     "    std::mutex mutex_;"
+    ],
+    [
+     "+",
+     "    const std::size_t capacity_;"
+    ],
+    [
+     "+",
+     "    std::vector<std::string> pending_;"
+    ],
+    [
+     "+",
+     "    std::size_t waiting_ = 0;"
+    ],
+    [
+     "+",
+     "    std::atomic<bool> closed_{false};"
+    ],
+    [
+     " ",
+     "};"
+    ]
    ]
   },
   "issues": [
@@ -800,6 +973,11 @@
       26,
       32,
       33
+     ],
+     "cpp": [
+      21,
+      27,
+      28
      ]
     },
     "case": {
@@ -865,6 +1043,11 @@
       13,
       25,
       26
+     ],
+     "cpp": [
+      8,
+      21,
+      23
      ]
     },
     "argument": "Thread A fetches the list and is paused before it adds. The background thread swaps the list and saves the old one. Thread A then adds to a list that nobody will read again, and has told its caller that the fill is accepted. Several threads adding to one Java `ArrayList` can also overwrite each other or fail. It needs unlucky timing, so tests on one thread always pass."
@@ -881,6 +1064,10 @@
      "java": [
       18,
       39
+     ],
+     "cpp": [
+      13,
+      33
      ]
     },
     "case": {
@@ -937,6 +1124,10 @@
      "java": [
       12,
       35
+     ],
+     "cpp": [
+      7,
+      30
      ]
     },
     "argument": "Two threads can read the same value and both write back that value plus one. If additions are lost, more than 10,000 fills may wait. If a subtraction is lost, up to a whole batch stays counted for ever, and in the end `add` refuses fills although nothing is waiting. In Java, `volatile` makes the value visible to other threads but does not make the change a single step."
@@ -953,6 +1144,10 @@
      "java": [
       28,
       30
+     ],
+     "cpp": [
+      23,
+      25
      ]
     },
     "case": {

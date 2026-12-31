@@ -180,13 +180,14 @@ def cmd_doctor(quick: bool) -> int:
     return 0 if ok else 1
 
 
-def cmd_check(paths: list[str]) -> int:
+def cmd_check(paths: list[str], shard: str = "1/1") -> int:
     from .check import check
     from .problems import SHIPPED, Problem, ProblemError
 
     folders = [Path(p).resolve() for p in paths] or sorted(f.parent for f in SHIPPED.glob("*/problem.json"))
+    part, parts = (int(x) for x in shard.split("/"))
     bad = 0
-    for f in folders:
+    for f in folders[part - 1 :: parts]:
         try:
             p = Problem(f)
             if p.id != f.name:
@@ -218,9 +219,10 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--quick", action="store_true", help="do not ask the agents for a test reply")
     c = sub.add_parser("check", help="prove that problems are sound")
     c.add_argument("paths", nargs="*")
+    c.add_argument("--shard", default="1/1", help=argparse.SUPPRESS)
     a = ap.parse_args(argv or (sys.argv[1:] if argv is None else argv) or ["start"])
     if a.cmd == "check":
-        return cmd_check(a.paths)
+        return cmd_check(a.paths, a.shard)
     if a.cmd == "doctor":
         return cmd_doctor(a.quick)
     if a.cmd == "stop":

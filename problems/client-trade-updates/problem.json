@@ -16,7 +16,8 @@
    "prompt": "`TradeFeed` tells client programs about trades. Clients read at their own speed, so the feed sums up what each client has missed and does not send every trade.\n\n`subscribe(client, symbol)` starts updates for one symbol. Trades before that moment are not reported. Subscribing again to the same symbol changes nothing. `unsubscribe(client, symbol)` stops them and drops anything still waiting for that client in that symbol. It does nothing if the client was not subscribed.\n\n`onTrade(symbol, price, venue, qty)` reports one trade: `qty` shares at `price` cents on `venue`, the exchange where it happened.\n\n`poll(client, limit)` returns what is waiting for this client and removes it, for at most `limit` symbols. There is one row per symbol: `[symbol, last, volume, venues]`. `last` is the price of the latest trade. `volume` is the number of shares traded since this client last received a row for the symbol, or since it subscribed. `venues` splits that volume by venue.\n\nRows come in the order in which the symbols started waiting, meaning by the first trade that this client has not yet received. Symbols past the limit keep waiting and keep their place. A client that never subscribed gets an empty list. `limit` and `qty` are at least 1. All calls come from one thread.\n\nWhat was reported: some clients receive a `volume` higher than what really traded. The amount differs from client to client and from day to day, and many rows are right. `last` has never been wrong. The team cannot reproduce it on the test system, where one test client replays the same day's trades. Find the cause and fix it with a small change.",
    "signatures": {
     "python": "subscribe(client, symbol); unsubscribe(client, symbol); onTrade(symbol, price, venue, qty); poll(client, limit) -> list[list]",
-    "java": "void subscribe(String client, String symbol); void unsubscribe(String client, String symbol); void onTrade(String symbol, long price, String venue, long qty); List<List<Object>> poll(String client, int limit)"
+    "java": "void subscribe(String client, String symbol); void unsubscribe(String client, String symbol); void onTrade(String symbol, long price, String venue, long qty); List<List<Object>> poll(String client, int limit)",
+    "cpp": "void subscribe(const std::string& client, const std::string& symbol); void unsubscribe(const std::string& client, const std::string& symbol); void onTrade(const std::string& symbol, long long price, const std::string& venue, long long qty); std::vector<Row> poll(const std::string& client, int limit), where Row is std::tuple<std::string, long long, long long, std::map<std::string, long long>>"
    },
    "examples": [
     {
@@ -579,7 +580,8 @@
   "context": "`submit` sends one order to a venue (an exchange) through a gateway. Today it sends once and reports the result. This change tries up to four times, because short failures are common.\n\n`send(id, order)` returns normally when the venue has accepted the order, which is then live. Otherwise it raises one of three gateway errors. Refused: the venue said no, and the order is not live. Busy: the gateway did not pass the message on. No reply: nothing came back within 50 ms, and the message may or may not have reached the venue.\n\nThe venue remembers ids. If it gets an id that it has already seen, it does nothing new and repeats its first answer. `new_id` / `newId` returns a number that was never used before.\n\nRules it must keep. One call to `submit` must never lead to two live orders. `REJECTED` means that certainly no order is live, and the strategy then frees the risk limit it had set aside. `UNKNOWN` means that a person must check with the venue. A refused order must not be sent again, because the venue fines repeats. Nothing may be sent at or after the order's `good_until` / `goodUntil` time, because the price is then out of date.\n\nEach strategy has its own sender and its own thread. About 300 strategies share one gateway, which answers busy when too many messages arrive at once, usually just after a market move. The clock gives milliseconds, and `sleep` waits that long.",
   "file": {
    "python": "orders/sender.py",
-   "java": "OrderSender.java"
+   "java": "OrderSender.java",
+   "cpp": "order_sender.h"
   },
   "entry": {
    "python": "SubmitScript",
@@ -837,6 +839,160 @@
      " ",
      "    }"
     ]
+   ],
+   "cpp": [
+    [
+     " ",
+     "class OrderSender {"
+    ],
+    [
+     " ",
+     "public:"
+    ],
+    [
+     "-",
+     "    explicit OrderSender(Gateway& gateway) : gateway_(gateway) {}"
+    ],
+    [
+     "+",
+     "    OrderSender(Gateway& gateway, Clock& clock) : gateway_(gateway), clock_(clock) {}"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    Status submit(const Order& order) {"
+    ],
+    [
+     "-",
+     "        try {"
+    ],
+    [
+     "-",
+     "            gateway_.send(newId(), order);"
+    ],
+    [
+     "-",
+     "            return Status::ACCEPTED;"
+    ],
+    [
+     "-",
+     "        } catch (const NoReply&) {"
+    ],
+    [
+     "-",
+     "            return Status::UNKNOWN;"
+    ],
+    [
+     "-",
+     "        } catch (const GatewayError&) {"
+    ],
+    [
+     "-",
+     "            return Status::REJECTED;"
+    ],
+    [
+     "-",
+     "        }"
+    ],
+    [
+     "+",
+     "        long long delayMs = 10;"
+    ],
+    [
+     "+",
+     "        for (int attempt = 1; attempt <= kMaxAttempts; attempt++) {"
+    ],
+    [
+     "+",
+     "            if (attempt > 1) {"
+    ],
+    [
+     "+",
+     "                clock_.sleep(delayMs);"
+    ],
+    [
+     "+",
+     "                delayMs *= 2;"
+    ],
+    [
+     "+",
+     "            }"
+    ],
+    [
+     "+",
+     "            try {"
+    ],
+    [
+     "+",
+     "                gateway_.send(newId(), order);"
+    ],
+    [
+     "+",
+     "                return Status::ACCEPTED;"
+    ],
+    [
+     "+",
+     "            } catch (const GatewayError& e) {"
+    ],
+    [
+     "+",
+     "                logWarning(\"send failed, attempt \" + std::to_string(attempt) + \": \" + e.what());"
+    ],
+    [
+     "+",
+     "            }"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     "+",
+     "        return Status::REJECTED;"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "private:"
+    ],
+    [
+     " ",
+     "    long long newId() { return ++lastId_; }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "+",
+     "    static constexpr int kMaxAttempts = 4;"
+    ],
+    [
+     " ",
+     "    Gateway& gateway_;"
+    ],
+    [
+     "+",
+     "    Clock& clock_;"
+    ],
+    [
+     " ",
+     "    long long lastId_ = 0;"
+    ],
+    [
+     " ",
+     "};"
+    ]
    ]
   },
   "issues": [
@@ -850,6 +1006,9 @@
      ],
      "java": [
       28
+     ],
+     "cpp": [
+      22
      ]
     },
     "case": {
@@ -886,6 +1045,9 @@
      ],
      "java": [
       34
+     ],
+     "cpp": [
+      28
      ]
     },
     "case": {
@@ -918,6 +1080,10 @@
      "java": [
       22,
       24
+     ],
+     "cpp": [
+      16,
+      18
      ]
     },
     "case": {
@@ -953,6 +1119,9 @@
      ],
      "java": [
       30
+     ],
+     "cpp": [
+      24
      ]
     },
     "case": {
@@ -990,6 +1159,10 @@
      "java": [
       21,
       24
+     ],
+     "cpp": [
+      15,
+      18
      ]
     },
     "argument": "After a market move, 300 senders get a busy answer in the same few milliseconds. With equal waits, the second, third and fourth attempts arrive as the same crowd, so retrying adds load exactly when the gateway has none to spare. One sender alone shows nothing wrong. A random part in each wait spreads them out."

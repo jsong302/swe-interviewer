@@ -16,7 +16,8 @@
    "prompt": "A feed sends updates numbered 1, 2, 3 and so on. Each one adds `change` to the quantity of one symbol. The network may lose an update, deliver it twice, or deliver it late. `FeedHandler` must apply every update exactly once and in number order.\n\n`onUpdate(number, symbol, change)` is called for each update that arrives. An update that was already applied, or already covered by a snapshot, is ignored. If an earlier number is missing, the update is kept until it can be applied.\n\n`onSnapshot(number, quantities)` is called now and then. It gives the correct quantity of every symbol after update `number`. Symbols not in it have quantity 0. If `number` is higher than the last update applied, the snapshot replaces all quantities, and the handler goes on from there with the updates it kept. Otherwise it is ignored.\n\nThe handler is live when no update is known to be missing: it has not received any number that it cannot apply yet. Otherwise it is recovering. It becomes live again as soon as the missing updates, or a snapshot that covers them, have arrived.\n\n`isLive()` returns whether it is live. `quantity(symbol)` returns the quantity, 0 for a symbol never seen, or null (`None` in Python) while recovering. `lastApplied()` returns the number of the last update included in the quantities, 0 at the start. `gaps()` returns how many times the handler has gone from live to recovering.\n\nWhat was reported: after a few bad minutes on the network, the handler sometimes stays in recovery for the rest of the day, although good snapshots keep arriving. Other days it recovers at once. Find the cause and fix it with a small change.",
    "signatures": {
     "python": "onUpdate(number, symbol, change) -> None; onSnapshot(number, quantities) -> None; isLive() -> bool; quantity(symbol) -> int | None; lastApplied() -> int; gaps() -> int",
-    "java": "void onUpdate(long number, String symbol, long change); void onSnapshot(long number, Map<String, Long> snapshot); boolean isLive(); Long quantity(String symbol); long lastApplied(); long gaps()"
+    "java": "void onUpdate(long number, String symbol, long change); void onSnapshot(long number, Map<String, Long> snapshot); boolean isLive(); Long quantity(String symbol); long lastApplied(); long gaps()",
+    "cpp": "void onUpdate(long long number, const std::string& symbol, long long change); void onSnapshot(long long number, const std::unordered_map<std::string, long long>& snapshot); bool isLive(); std::optional<long long> quantity(const std::string& symbol); long long lastApplied(); long long gaps()"
    },
    "examples": [
     {
@@ -467,7 +468,8 @@
   "context": "Every order passes through `allow` before it is sent. `shares` is above zero for a buy and below zero for a sell, and `price` is in whole cents. If `allow` returns false, the order is never sent. If it returns true, the order is open until it is filled or cancelled. `onFill` and `onCancel` (`on_fill` and `on_cancel` in Python) report shares of an open order with the same sign as the order. All these methods run on one thread.\n\nUntil now only the shares already held counted towards the position limit. This change adds the orders that are still open, and a price check that catches typing mistakes.\n\nWhat must hold: whatever part of the open orders is filled, in any combination, the position stays between `-maxPosition` and `+maxPosition`. The price may differ from the last trade price of the symbol by at most `maxPercent` percent. An order that cannot be checked must be refused.\n\n`allow` should take no more than 50 microseconds. The limits are in a small file on a shared network drive, and `read` takes 1 to 20 ms, or raises an error if the drive is away. So far a change to the file needed a restart. From now on it must take effect within one minute.",
   "file": {
    "python": "risk/check.py",
-   "java": "RiskCheck.java"
+   "java": "RiskCheck.java",
+   "cpp": "risk_check.h"
   },
   "entry": {
    "python": "Harness",
@@ -741,6 +743,140 @@
      " ",
      "    }"
     ]
+   ],
+   "cpp": [
+    [
+     " ",
+     "public:"
+    ],
+    [
+     "-",
+     "    explicit RiskCheck(const LimitsFile& limitsFile) : limits_(limitsFile.read()) {}"
+    ],
+    [
+     "+",
+     "    explicit RiskCheck(const LimitsFile& limitsFile) : limitsFile_(limitsFile) {}"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    void onTradePrice(const std::string& symbol, long long price) { last_[symbol] = price; }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    bool allow(const std::string& symbol, long long shares, long long price) {"
+    ],
+    [
+     "-",
+     "        const long long after = valueOr(position_, symbol, 0) + shares;"
+    ],
+    [
+     "-",
+     "        return std::abs(after) <= limits_.maxPosition;"
+    ],
+    [
+     "+",
+     "        const Limits limits = limitsFile_.read();"
+    ],
+    [
+     "+",
+     "        const long long openAfter = valueOr(open_, symbol, 0) + shares;"
+    ],
+    [
+     "+",
+     "        const long long after = valueOr(position_, symbol, 0) + openAfter;"
+    ],
+    [
+     "+",
+     "        if (std::abs(after) > limits.maxPosition) return false;"
+    ],
+    [
+     "+",
+     "        open_[symbol] = openAfter;"
+    ],
+    [
+     "+",
+     "        const long long last = valueOr(last_, symbol, price);"
+    ],
+    [
+     "+",
+     "        if (std::abs(price - last) * 100 > last * limits.maxPercent) return false;"
+    ],
+    [
+     "+",
+     "        return true;"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    void onFill(const std::string& symbol, long long shares) {"
+    ],
+    [
+     " ",
+     "        position_[symbol] += shares;"
+    ],
+    [
+     "+",
+     "        open_[symbol] -= shares;"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "+",
+     "    void onCancel(const std::string& symbol, long long shares) { open_[symbol] -= shares; }"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     " ",
+     "private:"
+    ],
+    [
+     "-",
+     "    const Limits limits_;"
+    ],
+    [
+     "+",
+     "    const LimitsFile& limitsFile_;"
+    ],
+    [
+     " ",
+     "    BySymbol position_;  // shares held, negative when short"
+    ],
+    [
+     "+",
+     "    BySymbol open_;      // shares in open orders, sells negative"
+    ],
+    [
+     "+",
+     "    BySymbol last_;      // last trade price"
+    ],
+    [
+     " ",
+     "};"
+    ]
    ]
   },
   "issues": [
@@ -756,6 +892,10 @@
      "java": [
       20,
       21
+     ],
+     "cpp": [
+      11,
+      12
      ]
     },
     "case": {
@@ -805,6 +945,9 @@
      ],
      "java": [
       24
+     ],
+     "cpp": [
+      15
      ]
     },
     "case": {
@@ -854,6 +997,9 @@
      ],
      "java": [
       23
+     ],
+     "cpp": [
+      14
      ]
     },
     "case": {
@@ -903,6 +1049,9 @@
      ],
      "java": [
       19
+     ],
+     "cpp": [
+      10
      ]
     },
     "argument": "The read alone is 20 to 400 times the time allowed, and it makes trading depend on a shared drive. The limits only have to be at most a minute old: keep them in memory, read the file again from another thread every 30 seconds or so, replace them in one step, and on a failed read keep the last good limits and raise an alarm."

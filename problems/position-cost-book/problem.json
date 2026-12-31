@@ -16,7 +16,8 @@
    "prompt": "`PositionBook` tracks what a trading desk paid for its shares and what it made by selling them. All money is in whole cents. Wherever a rule says rounded, it means to the nearest cent, with exact halves going up.\n\n`PositionBook(commission)` takes the commission, a charge on every trade, in hundredths of a cent per share. The charge for one trade is quantity times commission, rounded.\n\n`buy(symbol, qty, price)` adds the shares. The position's cost grows by quantity times price, plus the charge.\n\n`sell(symbol, qty, price)` takes shares out. It releases part of the position's cost: total cost times shares sold, divided by shares held before the sale, rounded. The rest of the cost stays with the remaining shares. It returns the profit: quantity times price, minus the charge, minus the released cost.\n\n`split(symbol, ratio)` handles a share split, where each share becomes `ratio` shares. The quantity is multiplied and the cost does not change. It does nothing for a symbol that is not held.\n\n`averageCost(symbol)` returns cost per share for the screen, rounded, or null when no shares are held. `openCost(symbol)` returns the cost of the shares still held, and 0 when there are none. `realised()` returns the profit of all sales so far, over all symbols.\n\nQuantities, prices and ratios are positive. Nobody sells more than they hold. A position never passes 1,000,000 shares or 1,000,000,000,000 cents.\n\nWhat was reported: each night, finance compares the book with the bank. On days when the desk ends with no shares, `realised()` should equal the money received minus the money paid, charges included. Often it does. On other days it is off, by a few cents or by many dollars, sometimes too high and sometimes too low. Find the cause and fix it with a small change.",
    "signatures": {
     "python": "buy(symbol, qty, price); sell(symbol, qty, price) -> int; split(symbol, ratio); averageCost(symbol) -> int | None; openCost(symbol) -> int; realised() -> int",
-    "java": "void buy(String symbol, long qty, long price); long sell(String symbol, long qty, long price); void split(String symbol, long ratio); Long averageCost(String symbol); long openCost(String symbol); long realised()"
+    "java": "void buy(String symbol, long qty, long price); long sell(String symbol, long qty, long price); void split(String symbol, long ratio); Long averageCost(String symbol); long openCost(String symbol); long realised()",
+    "cpp": "void buy(const std::string& symbol, long long qty, long long price); long long sell(const std::string& symbol, long long qty, long long price); void split(const std::string& symbol, long long ratio); std::optional<long long> averageCost(const std::string& symbol); long long openCost(const std::string& symbol); long long realised()"
    },
    "examples": [
     {
@@ -353,7 +354,8 @@
   "context": "Before each order, the order service looks up the instrument record (lot size, price step, whether it may trade). Today every lookup calls the reference service. That takes about 20 ms, and up to 2 seconds when the service is struggling. This change keeps records in memory. `Entry` is a small class that holds a record and a time in ms.\n\nRules it must keep. A record may be used for 60 seconds after it was loaded, and must then be loaded again, because lot sizes and trading status change during the day. `load` raises `ServiceDown` when it cannot reach the service. The desk must then keep trading on the last record it has, however old, and may only fail if it has none.\n\n`load` returns null for a symbol that the service does not know. Some client programs repeat a mistyped symbol hundreds of times a second. The reference service allows this process 100 calls a second in total. A newly listed symbol must be found within 60 seconds.\n\nSixteen order threads share one cache. About 8,000 symbols trade. Records cannot be modified.",
   "file": {
    "python": "refdata/instruments.py",
-   "java": "InstrumentCache.java"
+   "java": "InstrumentCache.java",
+   "cpp": "instrument_cache.h"
   },
   "entry": {
    "python": "CacheScript",
@@ -583,6 +585,124 @@
      " ",
      "}"
     ]
+   ],
+   "cpp": [
+    [
+     " ",
+     "class InstrumentCache {"
+    ],
+    [
+     " ",
+     "public:"
+    ],
+    [
+     "-",
+     "    explicit InstrumentCache(ReferenceService& service) : service_(service) {}"
+    ],
+    [
+     "+",
+     "    InstrumentCache(ReferenceService& service, Clock clock) : service_(service), clock_(std::move(clock)) {}"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    std::optional<Instrument> get(const std::string& symbol) {"
+    ],
+    [
+     "-",
+     "        return service_.load(symbol);"
+    ],
+    [
+     "+",
+     "        const std::lock_guard lock(mutex_);"
+    ],
+    [
+     "+",
+     "        const long long now = clock_();"
+    ],
+    [
+     "+",
+     "        if (const auto found = entries_.find(symbol); found != entries_.end()) {"
+    ],
+    [
+     "+",
+     "            Entry& entry = found->second;"
+    ],
+    [
+     "+",
+     "            if (now - entry.usedAt < kMaxAgeMs) {"
+    ],
+    [
+     "+",
+     "                entry.usedAt = now;"
+    ],
+    [
+     "+",
+     "                return entry.instrument;"
+    ],
+    [
+     "+",
+     "            }"
+    ],
+    [
+     "+",
+     "            entries_.erase(found);"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     "+",
+     "        const std::optional<Instrument> instrument = service_.load(symbol);"
+    ],
+    [
+     "+",
+     "        if (instrument) entries_.emplace(symbol, Entry{*instrument, now});"
+    ],
+    [
+     "+",
+     "        return instrument;"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "private:"
+    ],
+    [
+     "+",
+     "    static constexpr long long kMaxAgeMs = 60'000;"
+    ],
+    [
+     " ",
+     "    ReferenceService& service_;"
+    ],
+    [
+     "+",
+     "    Clock clock_;"
+    ],
+    [
+     "+",
+     "    std::mutex mutex_;"
+    ],
+    [
+     "+",
+     "    std::unordered_map<std::string, Entry> entries_;"
+    ],
+    [
+     " ",
+     "};"
+    ]
    ]
   },
   "issues": [
@@ -598,6 +718,10 @@
      "java": [
       19,
       20
+     ],
+     "cpp": [
+      12,
+      13
      ]
     },
     "case": {
@@ -671,6 +795,10 @@
      "java": [
       23,
       25
+     ],
+     "cpp": [
+      16,
+      18
      ]
     },
     "case": {
@@ -729,6 +857,10 @@
      "java": [
       15,
       25
+     ],
+     "cpp": [
+      8,
+      18
      ]
     },
     "argument": "With a 2 second load, all orders stop for 2 seconds. With 8,000 symbols each loaded once a minute at 20 ms, the lock would be needed for 160 seconds in every 60, so the cache cannot keep up even on a good day. It takes timing and several threads to show, so a simple test will not catch it. Lock per symbol instead, and check again after getting the lock."
@@ -743,6 +875,9 @@
      ],
      "java": [
       26
+     ],
+     "cpp": [
+      19
      ]
     },
     "case": {

@@ -1,0 +1,66 @@
+#include <algorithm>
+#include <list>
+#include <map>
+#include <optional>
+#include <string>
+#include <unordered_map>
+
+/** One message waiting to go to the exchange. Numbers run 1, 2, 3, ... through the day. */
+struct Message {
+    std::string id;
+    int kind;
+    long long added;
+    long long number;
+};
+
+class OutboundQueue {
+public:
+    explicit OutboundQueue(long long maxWait) : maxWait_(maxWait) {}
+
+    bool add(const std::string& id, int kind, long long now) {
+        if (byId_.contains(id)) return false;
+        const Message message{id, kind, now, ++count_};
+        const auto next = std::find_if(queue_.begin(), queue_.end(),
+                                       [&](const Message& other) { return message.kind < other.kind; });
+        const auto place = queue_.insert(next, message);
+        byId_.emplace(id, place);
+        byNumber_.emplace(message.number, place);
+        return true;
+    }
+
+    bool withdraw(const std::string& id) {
+        const auto found = byId_.find(id);
+        if (found == byId_.end()) return false;
+        take(found->second);
+        return true;
+    }
+
+    std::optional<std::string> next(long long now) {
+        if (queue_.empty()) return std::nullopt;
+        // If anything is late, the oldest message is, and it goes first.
+        if (oldestWait(now) > maxWait_) return take(byNumber_.begin()->second);
+        return take(queue_.begin());
+    }
+
+    long long oldestWait(long long now) const {
+        return byNumber_.empty() ? 0 : now - byNumber_.begin()->second->added;
+    }
+
+private:
+    using Place = std::list<Message>::iterator;
+
+    /** Takes a message out of the queue and returns its id. */
+    std::string take(Place place) {
+        const std::string id = place->id;
+        byId_.erase(id);
+        byNumber_.erase(place->number);
+        queue_.erase(place);
+        return id;
+    }
+
+    long long maxWait_;
+    long long count_ = 0;
+    std::list<Message> queue_;  // by kind, then oldest first: fields that never change
+    std::unordered_map<std::string, Place> byId_;
+    std::map<long long, Place> byNumber_;  // oldest first
+};

@@ -12,11 +12,13 @@
  },
  "limit_ms": {
   "python": 2500,
-  "java": 1000
+  "java": 1000,
+  "cpp": 500
  },
  "starter": {
   "python": "class FeedTracker:\n    def __init__(self):\n        pass\n\n    def receive(self, first, last):\n        pass\n\n    def nextNeeded(self):\n        pass\n\n    def missing(self):\n        pass\n",
-  "java": "import java.util.*;\n\nclass FeedTracker {\n    FeedTracker() {\n    }\n\n    long receive(long first, long last) {\n        return 0;\n    }\n\n    long nextNeeded() {\n        return 0;\n    }\n\n    List<long[]> missing() {\n        return null;\n    }\n}\n"
+  "java": "import java.util.*;\n\nclass FeedTracker {\n    FeedTracker() {\n    }\n\n    long receive(long first, long last) {\n        return 0;\n    }\n\n    long nextNeeded() {\n        return 0;\n    }\n\n    List<long[]> missing() {\n        return null;\n    }\n}\n",
+  "cpp": "#include <utility>\n#include <vector>\n\nclass FeedTracker {\npublic:\n    FeedTracker() {}\n\n    long long receive(long long first, long long last) {\n        return 0;\n    }\n\n    long long nextNeeded() {\n        return 0;\n    }\n\n    std::vector<std::pair<long long, long long>> missing() {\n        return {};\n    }\n};\n"
  },
  "stages": [
   {
@@ -24,7 +26,8 @@
    "prompt": "An exchange numbers its price messages 1, 2, 3 and so on. It sends them in packets, and one packet holds several messages with consecutive numbers. To survive network trouble, it sends everything on two separate lines. Packets can be lost, arrive late, or arrive twice. The two lines also cut the messages into packets differently, so one packet may hold some messages we already have and some we do not.\n\nBuild the tracker that knows which messages have arrived. The messages themselves are stored elsewhere.\n\n`receive(first, last)` records a packet holding the messages `first` to `last`, both included, with 1 <= `first` <= `last`. It returns how many of those messages had not arrived before.\n\n`nextNeeded()` returns the lowest number that has not arrived yet. At the start this is 1.\n\n`missing()` returns every number that has not arrived although a higher number has. Return them as ranges `[from, to]`, both ends included, lowest first. Each range must be as long as possible, so two ranges never sit directly next to each other. Return an empty list if nothing is missing.\n\nFor now, expect a few hundred packets and numbers up to 10,000.",
    "signatures": {
     "python": "receive(first, last) -> int; nextNeeded() -> int; missing() -> list[list[int]]",
-    "java": "long receive(long first, long last); long nextNeeded(); List<long[]> missing()"
+    "java": "long receive(long first, long last); long nextNeeded(); List<long[]> missing()",
+    "cpp": "long long receive(long long first, long long last); long long nextNeeded(); std::vector<std::pair<long long, long long>> missing()"
    },
    "examples": [
     {
@@ -313,7 +316,8 @@
    "prompt": "The tracker now runs on the full feed. Numbers go up to 1,000,000,000,000 (ten to the power 12). There are hundreds of thousands of packets a day. Most hold a few messages, but after an outage the exchange sends the whole day again, and one call to `receive` may then cover a billion messages or more. This can happen many times in a day.\n\nOn a bad day, tens of thousands of separate ranges are missing at the same time, and the missing messages arrive in any order.\n\nThe results do not change. `receive` and `nextNeeded` are called for every packet and must be fast. `missing` is called rarely, and may take time in proportion to the number of ranges it returns.",
    "signatures": {
     "python": "unchanged",
-    "java": "unchanged"
+    "java": "unchanged",
+    "cpp": "unchanged"
    },
    "examples": [
     {
@@ -602,7 +606,8 @@
    "prompt": "The exchange has a separate replay connection. We send it ranges of numbers, and it sends those messages again. It limits how many messages we may ask for at a time, and it disconnects clients that ask for the same message twice on one connection.\n\nAdd `request(maxCount)`. It chooses the numbers to ask for now and returns them as ranges in the same form as `missing()`: lowest first, each as long as possible. It takes the lowest numbers that are missing (in the sense of `missing()`) and have not been asked for yet. It takes `maxCount` numbers in total, or all of them if there are fewer. A range may be cut to fit. `maxCount` is from 1 to 1,000,000,000. The numbers returned now count as asked for. Return an empty list if there is nothing to ask for.\n\nAdd `replayLost()`, which returns nothing. The replay connection has dropped, and answers still on their way will not come. Every number asked for so far that is still missing may be asked for again.\n\nNumbers that were asked for remain in `missing()` until they arrive. Messages from a replay come in through `receive` like any others, and may also arrive on the normal lines first.\n\n`request` is called very often with a small `maxCount`, while tens of thousands of ranges are missing and many of them have already been asked for. It must be fast then. `replayLost` happens a few times a day and may take time in proportion to the number of missing ranges.",
    "signatures": {
     "python": "request(max_count) -> list[list[int]]; replayLost() -> None",
-    "java": "List<long[]> request(long maxCount); void replayLost()"
+    "java": "List<long[]> request(long maxCount); void replayLost()",
+    "cpp": "std::vector<std::pair<long long, long long>> request(long long maxCount); void replayLost()"
    },
    "examples": [
     {

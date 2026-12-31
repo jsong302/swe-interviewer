@@ -27,7 +27,7 @@ WHO = {
 ap = argparse.ArgumentParser()
 ap.add_argument("--agent", choices=sorted(agents.KNOWN), required=True)
 ap.add_argument("--player", choices=sorted(agents.KNOWN), default="claude")
-ap.add_argument("--round", choices=("live", "review", "design"), required=True)
+ap.add_argument("--round", choices=("live", "review", "design", "assist"), required=True)
 ap.add_argument("--who", choices=sorted(WHO), required=True)
 ap.add_argument("--lang", default="python")
 ap.add_argument("--problem")
@@ -45,7 +45,7 @@ def settle(limit=150):
     while time.time() < end:
         s.last_key = 0
         s.tick()
-        if not s.pending and not s.busy and not s.held:
+        if not s.pending and not s.busy and not s.held and not s.helping:
             return
         time.sleep(0.1)
 
@@ -69,8 +69,11 @@ def code(text, action="submit"):
     settle()
 
 
-ext = ".py" if a.lang == "python" else ".java"
-wrong = [f.read_text(encoding="utf-8") for f in sorted((p.path / "wrong").glob("*" + ext)) or sorted((p.path / "wrong").glob("*"))]
+ext = {"python": ".py", "java": ".java", "cpp": ".cpp"}[a.lang]
+wrong = [
+    f.read_text(encoding="utf-8")
+    for f in sorted((p.path / "wrong").glob("*" + ext)) or sorted(f for f in (p.path / "wrong").glob("*") if f.is_file())
+]
 if a.round == "live":
     for stage in range(3 if a.who == "strong" else 2):
         talk()
@@ -81,7 +84,7 @@ if a.round == "live":
         elif a.who == "stuck":
             s.act({"type": "hint"})
             talk()
-            code(p.source("simple", "python") if a.lang == "python" else p.data["starter"]["java"])
+            code(p.source("simple", "python") if a.lang == "python" else p.data["starter"][a.lang])
             if s.d["stage"] == stage:
                 s.act({"type": "hint"})
                 talk()
@@ -106,15 +109,62 @@ elif a.round == "review":
         for x in issues:
             s.act({"type": "comment", "line": x["lines"][a.lang][0], "text": x["why"], "severity": x["severity"]})
     else:
-        s.act({"type": "comment", "line": 2, "text": "Could use a better variable name here." if a.who == "stuck" else "This is definitely slow, lists are always slower than tuples.", "severity": "must"})
+        s.act(
+            {
+                "type": "comment",
+                "line": 2,
+                "text": "Could use a better variable name here."
+                if a.who == "stuck"
+                else "This is definitely slow, lists are always slower than tuples.",
+                "severity": "must",
+            }
+        )
     s.act({"type": "send_review"})
+    settle()
+    talk()
+elif a.round == "assist":
+    names = ["README.md", *s.d["code"]]
+    HOW = {
+        "strong": "Ask the assistant for one precise change to one or two named files. Say what the rule is and what must not change.",
+        "stuck": "Ask the assistant vaguely to fix everything.",
+        "wrong": "Tell the assistant to make a change based on a false belief about the code.",
+    }
+    for i in range(3):
+        talk()
+        files = "\n\n".join(f"=== {n} ===\n{t}" for n, t in s.d["code"].items())
+        wish = agents.ask_json(
+            player,
+            f"Play a candidate who steers an AI coding assistant. {WHO[a.who]} {HOW[a.who]} Reply with one JSON object.",
+            f"README\n{p.text('repo/README.md')}\n\nTASKS\n{prompts.wording(p, 2, a.lang)}\n\nFILES\n{files}\n\nYou are on task {i + 1}."
+            + (f"\n\nWHAT YOU KNOW\n{p.text('model.md')}" if a.who == "strong" else "")
+            + f'\n\nKeys: "text" (the request) and "shared" (names from {names}).',
+        )
+        t = time.time()
+        s.act({"type": "ask", "text": str(wish["text"]), "shared": wish["shared"] if a.who == "strong" else names[1:3]})
+        settle(260)
+        print(f"  assistant took {time.time() - t:.0f}s and proposed {[c['file'] for c in s.d['changes'] if c['state'] == 'open']}")
+        for c in [c for c in s.d["changes"] if c["state"] == "open"]:
+            s.act({"type": "decide", "id": c["id"], "accept": True})
+        s.act({"type": "run" if a.who == "strong" else "submit"})
+        settle()
+        if a.who == "strong":
+            talk("Say what you checked in the change before you accepted it, and answer the interviewer.")
+    s.act({"type": "submit"})
     settle()
     talk()
 else:
     for i in range(7):
-        talk("Ask what you need to know, or carry on with your design, and answer the last question." if i < 3 else "Reply to the interviewer, then push the design forward.")
+        talk(
+            "Ask what you need to know, or carry on with your design, and answer the last question."
+            if i < 3
+            else "Reply to the interviewer, then push the design forward."
+        )
         if a.who == "strong" and i == 4:
-            note = agents.ask_json(player, "You take structured notes. Reply with one JSON object.", f"Write short design notes for the candidate's own design.\n{p.text('model.md')}\nKeys, each a string: {prompts.SECTIONS}")
+            note = agents.ask_json(
+                player,
+                "You take structured notes. Reply with one JSON object.",
+                f"Write short design notes for the candidate's own design.\n{p.text('model.md')}\nKeys, each a string: {prompts.SECTIONS}",
+            )
             for k in prompts.SECTIONS:
                 s.act({"type": "notes", "section": k, "text": str(note.get(k, ""))})
 
@@ -129,7 +179,9 @@ prepared = sum(m["kind"] == "prepared" for m in s.d["chat"])
 a.out.mkdir(parents=True, exist_ok=True)
 PRAISE = re.compile(r"\b(good|great|exactly|correct|nice|right)\b[.,!]", re.I)
 name = f"{a.agent}-{a.round}-{a.who}-{p.id}"
-(a.out / f"{name}.txt").write_text(f"{prompts.transcript(s.d)}\n\n{json.dumps(r, indent=1, ensure_ascii=False)}\n\nTUTOR\n{s.d['tutor']}\n", encoding="utf-8")
+(a.out / f"{name}.txt").write_text(
+    f"{prompts.transcript(s.d)}\n\n{json.dumps(r, indent=1, ensure_ascii=False)}\n\nTUTOR\n{s.d['tutor']}\n", encoding="utf-8"
+)
 print(
     f"{name}: verdict {r['verdict']}; {len(lines)} agent lines, {prepared} prepared; words avg {sum(len(x.split()) for x in lines) / max(1, len(lines)):.0f} max {max((len(x.split()) for x in lines), default=0)}; "
     f"praise {sum(bool(PRAISE.search(x)) for x in lines)}; reply avg {sum(waits) / len(waits):.0f}s max {max(waits):.0f}s; review {review_s:.0f}s; "

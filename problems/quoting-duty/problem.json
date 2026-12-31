@@ -14,11 +14,13 @@
  },
  "limit_ms": {
   "python": 4000,
-  "java": 1500
+  "java": 1500,
+  "cpp": 1000
  },
  "starter": {
   "python": "def credit(bids, asks, halts, depth, shortest):\n    pass\n",
-  "java": "import java.util.*;\n\nclass QuotingDuty {\n    static int credit(int[][] bids, int[][] asks, int[][] halts, int depth, int shortest) {\n        return 0;\n    }\n}\n"
+  "java": "import java.util.*;\n\nclass QuotingDuty {\n    static int credit(int[][] bids, int[][] asks, int[][] halts, int depth, int shortest) {\n        return 0;\n    }\n}\n",
+  "cpp": "#include <array>\n#include <vector>\n\nint credit(const std::vector<std::array<int, 3>>& bids, const std::vector<std::array<int, 3>>& asks, const std::vector<std::array<int, 2>>& halts, int depth, int shortest) {\n    return 0;\n}\n"
  },
  "stages": [
   {
@@ -26,7 +28,8 @@
    "prompt": "An exchange pays a market maker (a firm that offers to buy and to sell all day) for the time it really does both. Write `credit(bids, asks, halts, depth, shortest)`, which returns how many ms of one day are paid.\n\nEach row of `bids` is one buy order, `[start, end, size]`. Each row of `asks` is one sell order, in the same form. An order is live from `start` up to, but not including, `end`. Orders on the same side may overlap, and the sizes of all live orders on a side add up.\n\nEach row of `halts` is a time when the exchange stopped trading, `[start, end]`, also up to but not including `end`. Halts may overlap too.\n\nThe maker is quoting at a moment when all three are true: the live buy size is at least `depth`, the live sell size is at least `depth`, and no halt is on.\n\nA stretch is a period of quoting without a break. If one order ends at the same moment as another starts, and the size on that side is still enough, there is no break. A stretch of `shortest` ms or more is paid in full. A shorter one is not paid at all. Return the total length of the paid stretches.\n\nIn the first example, the maker is quoting from 50 to 250. That is one stretch of 200 ms, although one buy order replaced another at 100. In the third, the halts leave stretches of 300 ms and 600 ms, and only the second is long enough.\n\nLimits: each list has 0 to 50,000 rows, in no particular order. `0 <= start < end <= 86,400,000`. Sizes are whole numbers from 1 to 10,000. `depth` and `shortest` are from 1 to 1,000,000,000.",
    "signatures": {
     "python": "credit(bids, asks, halts, depth, shortest) -> int",
-    "java": "static int credit(int[][] bids, int[][] asks, int[][] halts, int depth, int shortest)"
+    "java": "static int credit(int[][] bids, int[][] asks, int[][] halts, int depth, int shortest)",
+    "cpp": "int credit(const std::vector<std::array<int, 3>>& bids, const std::vector<std::array<int, 3>>& asks, const std::vector<std::array<int, 2>>& halts, int depth, int shortest)"
    },
    "examples": [
     {

@@ -14,11 +14,13 @@
  },
  "limit_ms": {
   "python": 3000,
-  "java": 2500
+  "java": 2500,
+  "cpp": 1000
  },
  "starter": {
   "python": "def reconcile(ours, broker, tolerance):\n    pass\n",
-  "java": "import java.util.*;\n\nclass TwoTradeLogs {\n    static List<String> reconcile(List<String> ours, List<String> broker, long tolerance) {\n        return null;\n    }\n}\n"
+  "java": "import java.util.*;\n\nclass TwoTradeLogs {\n    static List<String> reconcile(List<String> ours, List<String> broker, long tolerance) {\n        return null;\n    }\n}\n",
+  "cpp": "#include <string>\n#include <vector>\n\nstd::vector<std::string> reconcile(const std::vector<std::string>& ours, const std::vector<std::string>& broker, long long tolerance) {\n    return {};\n}\n"
  },
  "stages": [
   {
@@ -26,7 +28,8 @@
    "prompt": "Every evening, a firm compares the trades in its own log with those in its broker's log. Write `reconcile(ours, broker, tolerance)`, which takes the lines of both logs and returns the differences.\n\nLines in our log have two forms, with single spaces between the fields:\n\n`TRADE T17 10:15:03.250 BUY 300 ACME 101.5` gives the id, the time of day, the side (`BUY` or `SELL`), the quantity, the symbol and the price.\n\n`CANCEL T17` means that trade `T17`, from an earlier line, never counted. Leave it out completely. A trade is cancelled at most once.\n\nLines in the broker's log have one form, with commas between the fields:\n\n`B9,36903250,ACME,B,300,101.5000` gives the id, the time in ms since midnight, the symbol, the side (`B` or `S`), the quantity and the price.\n\nPrices have one or more digits, then possibly a point and one to four decimals. The same price can be written in several ways: `101.5`, `101.50` and `101.5000` are equal, and so are `20` and `20.0`.\n\nOne of our trades and a broker trade fit when symbol, side, quantity and price are equal and their times are at most `tolerance` ms apart, in either direction.\n\nPair the trades like this. Take our trades from the earliest to the latest. If two have the same time, take the one on the earlier line of our log first. Give each one the earliest broker trade that fits and is not yet taken. If two of those have the same time, use the one on the earlier line of the broker's log. If none fits, our trade stays without a partner.\n\nReturn a list of text lines. First comes `MISSING T17` for each of our trades without a partner, in the order of our log. Then comes `EXTRA B9` for each broker trade without a partner, in the order of the broker's log.\n\nNeither log is sorted by time. In the second example, `T2` is earlier, so it takes `B1`, and `T1` takes `B2`.\n\nLimits: each log has 0 to 50,000 lines, and all lines are valid. Ids and symbols contain no spaces or commas. An id is used for only one trade in its log. Our times are written as `HH:MM:SS.mmm`, always with all the digits, from `00:00:00.000` to `23:59:59.999`. Both logs cover the same day, so nothing passes midnight. Quantities are from 1 to 1,000,000, prices are below 1,000,000 and `tolerance` is from 0 to 60,000. Most of the lines may have the same symbol and price.",
    "signatures": {
     "python": "reconcile(ours, broker, tolerance) -> list[str]",
-    "java": "static List<String> reconcile(List<String> ours, List<String> broker, long tolerance)"
+    "java": "static List<String> reconcile(List<String> ours, List<String> broker, long tolerance)",
+    "cpp": "std::vector<std::string> reconcile(const std::vector<std::string>& ours, const std::vector<std::string>& broker, long long tolerance)"
    },
    "examples": [
     {

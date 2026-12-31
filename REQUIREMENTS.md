@@ -52,3 +52,13 @@ Python keep working on a computer without a C++ compiler. Our defaults, open to 
 
 - A question written by the agent is prepared in Python plus the language the candidate chose, not in all three.
 - On Windows we support `g++` and `clang++`, not Visual Studio's own compiler.
+
+## User testing before publishing, added 2026-12-31 by the owner
+
+After the build, nine simulated users go through every part in the real page: installing, all five rounds, generating, pasting,
+searching, the debrief and the tutoring. Codex, Claude Code and Antigravity play three each. Between them: a strong, a stuck and an
+overconfident candidate, a first-time installer, someone pasting a question, someone searching by company, a C++ user, someone in
+the AI-assisted round, and someone who refreshes, quits midway and tries to break things. Every problem they report is checked
+before anything is changed. Antigravity may be used for this beyond "a few test runs".
+
+A question given to the agent in the chat opens the page with that question filled in (`start --question`).

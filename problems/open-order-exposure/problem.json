@@ -16,7 +16,8 @@
    "prompt": "`OrderTable` holds the open orders of one trading desk. The risk screen asks it for the exposure of a symbol: for each open order in that symbol, the shares still open times the price in cents, added up.\n\n`add(id, symbol, qty, price)` adds an order and returns true. It changes nothing and returns false if an order with that id is open, or if the table already holds `capacity` open orders. `qty` and `price` are whole numbers above zero.\n\n`fill(id, qty)` records that some shares were traded and returns how many are still open. If `qty` is at least what is still open, the order is finished and the answer is 0. `cancel(id)` finishes an order and returns true. For an id that is not open, `fill` returns -1 and `cancel` returns false. The id of a finished order may be used again.\n\n`exposure(symbol)` returns 0 when the symbol has no open orders. `orders(symbol)` returns the ids of its open orders, in the order they were added. `symbolOf(id)` returns the symbol of an open order, or null (`None` in Python).\n\nWhat was reported: on busy days the risk screen shows too much exposure for some symbols, now and then even for a symbol with no open orders. After a restart, with the same open orders loaded again, the numbers are right. Find the cause and fix it with a small change.",
    "signatures": {
     "python": "OrderTable(capacity); add(id, symbol, qty, price) -> bool; fill(id, qty) -> int; cancel(id) -> bool; symbolOf(id) -> str | None; exposure(symbol) -> int; orders(symbol) -> list[str]",
-    "java": "OrderTable(int capacity); boolean add(String id, String symbol, long shares, long cents); long fill(String id, long shares); boolean cancel(String id); String symbolOf(String id); long exposure(String symbol); List<String> orders(String symbol)"
+    "java": "OrderTable(int capacity); boolean add(String id, String symbol, long shares, long cents); long fill(String id, long shares); boolean cancel(String id); String symbolOf(String id); long exposure(String symbol); List<String> orders(String symbol)",
+    "cpp": "OrderTable(int capacity); bool add(const std::string& id, const std::string& symbol, long long shares, long long cents); long long fill(const std::string& id, long long shares); bool cancel(const std::string& id); std::optional<std::string> symbolOf(const std::string& id); long long exposure(const std::string& symbol); std::vector<std::string> orders(const std::string& symbol)"
    },
    "examples": [
     {
@@ -374,7 +375,8 @@
   "context": "A fill is a report that some of our shares were traded. `FillWriter` stores every fill in a database. Today it makes one insert per fill, and the trading thread waits for it. An insert usually takes 1 to 3 ms, and up to 2 seconds when the database is busy. This change exists so that the trading thread no longer waits for the database.\n\nWhat must hold: every fill ends up in the database exactly once, in the order `onFill` (`on_fill` in Python) was called. While the database works, a fill is written at the first timer call at which it has waited `maxWait` ms or more, or earlier. One insert may hold at most `maxRows` rows, because the database refuses more.\n\n`insert` either stores all its rows or raises an error and stores none. This happens a few times a month, when the database is away for up to a minute.\n\nThreads: `onFill` is called by the trading thread. `onTimer` is called by another thread every 10 ms. `close` is called once at the end of the day, after the last fill and after the timer has stopped. `now` is the time in ms and never goes down.",
   "file": {
    "python": "fills/writer.py",
-   "java": "FillWriter.java"
+   "java": "FillWriter.java",
+   "cpp": "fill_writer.h"
   },
   "entry": {
    "python": "Harness",
@@ -668,6 +670,152 @@
      " ",
      "    }"
     ]
+   ],
+   "cpp": [
+    [
+     " ",
+     "public:"
+    ],
+    [
+     "-",
+     "    explicit FillWriter(Db& db) : db_(db) {}"
+    ],
+    [
+     "+",
+     "    FillWriter(Db& db, std::size_t maxRows, long long maxWait) : db_(db), maxRows_(maxRows), maxWait_(maxWait) {}"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "-",
+     "    void onFill(long long fill) { db_.insert({fill}); }"
+    ],
+    [
+     "+",
+     "    void onFill(long long fill, long long now) {"
+    ],
+    [
+     "+",
+     "        const std::lock_guard lock(mutex_);"
+    ],
+    [
+     "+",
+     "        pending_.push_back(fill);"
+    ],
+    [
+     "+",
+     "        lastFill_ = now;"
+    ],
+    [
+     "+",
+     "        if (pending_.size() == maxRows_) flush();"
+    ],
+    [
+     "+",
+     "    }"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     "+",
+     "    void onTimer(long long now) {"
+    ],
+    [
+     "+",
+     "        const std::lock_guard lock(mutex_);"
+    ],
+    [
+     "+",
+     "        if (!pending_.empty() && now - lastFill_ >= maxWait_) flush();"
+    ],
+    [
+     "+",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    void close() { db_.close(); }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "private:"
+    ],
+    [
+     "+",
+     "    void flush() {"
+    ],
+    [
+     "+",
+     "        std::vector<long long> rows;"
+    ],
+    [
+     "+",
+     "        rows.swap(pending_);"
+    ],
+    [
+     "+",
+     "        try {"
+    ],
+    [
+     "+",
+     "            db_.insert(rows);"
+    ],
+    [
+     "+",
+     "        } catch (const DbError& e) {"
+    ],
+    [
+     "+",
+     "            logWarning(\"insert of \" + std::to_string(rows.size()) + \" fills failed: \" + e.what());"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     "+",
+     "    }"
+    ],
+    [
+     "+",
+     ""
+    ],
+    [
+     " ",
+     "    Db& db_;"
+    ],
+    [
+     "+",
+     "    const std::size_t maxRows_;"
+    ],
+    [
+     "+",
+     "    const long long maxWait_;"
+    ],
+    [
+     "+",
+     "    std::mutex mutex_;"
+    ],
+    [
+     "+",
+     "    std::vector<long long> pending_;"
+    ],
+    [
+     "+",
+     "    long long lastFill_ = 0;"
+    ]
    ]
   },
   "issues": [
@@ -683,6 +831,10 @@
      "java": [
       28,
       31
+     ],
+     "cpp": [
+      23,
+      26
      ]
     },
     "case": {
@@ -765,6 +917,9 @@
      "java": [
       36,
       37
+     ],
+     "cpp": [
+      18
      ]
     },
     "case": {
@@ -828,6 +983,11 @@
       19,
       22,
       23
+     ],
+     "cpp": [
+      10,
+      14,
+      15
      ]
     },
     "argument": "The change is meant to take the database off the trading thread, but `onFill` can still wait up to 2 seconds, now less often and so harder to notice. Let `onFill` only add to the list. Let the timer thread copy a batch under the lock, let go of the lock, insert, and take the lock again to remove what was stored."
@@ -844,6 +1004,10 @@
      "java": [
       18,
       23
+     ],
+     "cpp": [
+      9,
+      15
      ]
     },
     "case": {

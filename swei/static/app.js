@@ -58,6 +58,11 @@ function rich(text) {
   return text.split(/(```[\s\S]*?```)/).flatMap(part => {
     if (part.startsWith("```")) return [h("pre", {}, part.replace(/^```\w*\n?/, "").replace(/\n?```$/, ""))];
     return part.split(/\n\s*\n/).filter(x => x.trim()).flatMap(b => {
+      const rows = b.trim().split("\n");
+      if (rows.length > 2 && rows.every(x => x.startsWith("|")) && /^[|\s:-]+$/.test(rows[1])) {
+        const cells = x => x.replace(/^\||\|\s*$/g, "").split("|").map(c => inline(c.trim()));
+        return [h("table", {}, h("tr", {}, cells(rows[0]).map(c => h("th", {}, c))), rows.slice(2).map(x => h("tr", {}, cells(x).map(c => h("td", {}, c)))))];
+      }
       const out = []; let list = null, para = [];
       const flush = () => { if (para.length) out.push(h("p", {}, inline(para.join(" ")))); para = []; };
       for (const line of b.trim().split("\n")) {
@@ -306,7 +311,7 @@ function runParts(p) {
   ui.tryRun = btn("Run it", tryTo(async () => { await flush(); await act("try", {text: ui.own.value}); }));
   ui.ownOut = h("div", {"aria-live": "polite"});
   ui.ownBox = h("details", {class: "own"}, h("summary", {}, "Try your own input"), h("p", {class: "mut"}, "Edit the calls below. You decide whether the answer is right."), ui.own, h("div", {class: "below"}, ui.tryRun), ui.ownOut);
-  return [h("div", {class: "out"}, ui.out, ui.ownBox), h("div", {class: "act"}, ui.run, ui.submit, ui.tip)];
+  return [ui.results = h("div", {class: "out"}, ui.out, ui.ownBox), h("div", {class: "act"}, ui.run, ui.submit, ui.tip)];
 }
 function editorPanel(p) {
   if (editor && ui.editorFor === p.id) return ui.panel; // a new stage keeps the text, the cursor and undo
@@ -336,7 +341,7 @@ function openFile(name) {
   if (!ui.editors[name]) ui.editors[name] = edit(ui.hosts[name] = ui.cm.appendChild(h("div", {class: "cm"})), name, files[name], name);
   for (const [n, e] of Object.entries(ui.hosts)) e.hidden = n !== name;
   editor = ui.editors[name]; ui.file = name; ui.viewing = null;
-  ui.cm.hidden = false; ui.change.hidden = true;
+  ui.cm.hidden = ui.results.hidden = false; ui.change.hidden = true;
   drawNames();
 }
 function drawNames() {
@@ -344,7 +349,7 @@ function drawNames() {
 }
 function viewChange(id) {
   const c = v.changes[id];
-  ui.viewing = id; ui.cm.hidden = true; ui.change.hidden = false;
+  ui.viewing = id; ui.cm.hidden = ui.results.hidden = true; ui.change.hidden = false;
   const decide = accept => tryTo(async () => { await flush(); await act("decide", {id, accept}); });
   ui.change.replaceChildren(
     h("div", {class: "act top"}, h("b", {}, `${c.isNew ? "New file" : "Proposed change to"} ${c.file}`), h("span", {class: "mut"}, count(c))),
@@ -393,7 +398,7 @@ function drawAssist() {
   if (key !== ui.asksKey) {
     ui.asksKey = key;
     ui.asks.replaceChildren(...v.asks.flatMap(m => m.who === "you" ? [h("div", {class: "m y"}, m.text), h("div", {class: "sys", style: "align-self:flex-end"}, m.shared.length ? `Shared ${m.shared.join(", ")}` : "Shared no files")]
-      : [m.text && h("div", {class: "m i"}, rich(m.text)), ...m.changes.map(id => { const c = v.changes[id]; return h("div", {class: "card"}, h("div", {}, h("b", {}, c.file), h("span", {class: "mut"}, count(c))), h("span", {class: c.state === "accepted" ? "ok" : "mut"}, {open: "", accepted: "Accepted", rejected: "Rejected"}[c.state]), btn(c.state === "open" ? "Review" : "View", () => viewChange(id), c.state === "open" ? "go" : "")); })].filter(Boolean)),
+      : [m.text && h("div", {class: "m i"}, rich(m.text)), ...m.changes.map(id => { const c = v.changes[id]; return h("div", {class: "card"}, h("div", {}, h("b", {}, c.file), h("span", {class: "mut"}, count(c))), h("span", {class: c.state === "accepted" ? "ok" : "mut"}, {open: "", accepted: "Accepted", rejected: "Rejected"}[c.state]), btn(c.state === "open" ? "Review" : "View", () => viewChange(id))); })].filter(Boolean)),
       v.helping ? h("div", {class: "sys"}, "Assistant is working.") : v.asks.length ? "" : h("div", {class: "sys"}, "It has not seen any of your files yet. Choose what to share, then ask."));
     ui.asks.scrollTop = ui.asks.scrollHeight;
   }
@@ -466,7 +471,7 @@ function update() {
     ui.tip.textContent = v.over ? "Time is up" : v.busy === "submit" ? "Running the hidden tests" : v.busy === "run" ? "Running" : v.round === "assist" ? "Submitting judges all three tasks" : v.round === "test" ? (p.submitted ? "Submitted. You can submit again." : "You see hidden test results after the test") : v.finished ? "All stages finished" : "Submitting runs the hidden tests";
     const r = p.run;
     ui.out.hidden = !r;
-    if (r) ui.out.replaceChildren(r.fatal ? h("pre", {class: "bad", style: "font-weight:400"}, r.fatal) : h("div", {}, r.rows.map(x => h("div", {}, h("div", {class: "res"}, h("span", {class: x.ok ? "ok" : "bad"}, x.ok ? "Pass" : "Fail"), h("span", {}, x.name), !x.ok && h("code", {}, x.error ? x.error : `expected ${JSON.stringify(x.expected)}, got ${JSON.stringify(x.got)}`)), x.stdout && h("pre", {class: "ex"}, x.stdout)))));
+    if (r) ui.out.replaceChildren(r.fatal ? h("pre", {class: "bad", style: "font-weight:400"}, r.fatal) : h("div", {}, r.rows.map(x => h("div", {}, h("div", {class: "res"}, h("span", {class: x.ok ? "ok" : "bad"}, x.ok ? "Pass" : "Fail"), h("span", {}, x.name), !x.ok && h("code", {}, x.error ? x.error : `${x.call ? `${x.call}: ` : ""}expected ${JSON.stringify(x.expected)}, got ${JSON.stringify(x.got)}`)), x.stdout && h("pre", {class: "ex"}, x.stdout)))));
   }
   if (editor) { const o = p.own; ui.ownOut.replaceChildren(...(o ? [h("pre", {class: "ex", style: "margin-top:9px"}, o.error || o.result), o.stdout && h("pre", {class: "ex"}, o.stdout)].filter(Boolean) : [])); }
   if (v.round === "review" && v.part === 2) drawDiff(p.review.diff);

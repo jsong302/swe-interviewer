@@ -12,11 +12,13 @@
  },
  "limit_ms": {
   "python": 2000,
-  "java": 1000
+  "java": 1000,
+  "cpp": 500
  },
  "starter": {
   "python": "class OrderGate:\n    def __init__(self, window, trader_limit, firm_limit):\n        pass\n\n    def submit(self, time, trader, value):\n        pass\n",
-  "java": "import java.util.*;\n\nclass OrderGate {\n    OrderGate(long window, long traderLimit, long firmLimit) {\n    }\n\n    boolean submit(long time, String trader, long value) {\n        return false;\n    }\n}\n"
+  "java": "import java.util.*;\n\nclass OrderGate {\n    OrderGate(long window, long traderLimit, long firmLimit) {\n    }\n\n    boolean submit(long time, String trader, long value) {\n        return false;\n    }\n}\n",
+  "cpp": "#include <string>\n\nclass OrderGate {\npublic:\n    OrderGate(long long window, long long traderLimit, long long firmLimit) {}\n\n    bool submit(long long time, const std::string& trader, long long value) {\n        return false;\n    }\n};\n"
  },
  "stages": [
   {
@@ -24,7 +26,8 @@
    "prompt": "Every order our traders send passes through a gate before it goes to the exchange. The gate refuses orders that would let too much value out in a short time. The value of an order is its price times its size, in cents.\n\nCreate the gate with `window` (in ms), `traderLimit` and `firmLimit` (both in cents). All three are at least 1, and either limit may be the larger one.\n\n`submit(time, trader, value)` returns `true` and accepts the order if both of these hold, counting this order too:\n\nThe value accepted for this trader within the window is at most `traderLimit`.\n\nThe value accepted for all traders together within the window is at most `firmLimit`.\n\nOtherwise it returns `false`. A refused order counts towards neither limit.\n\nAn order accepted at time `t` counts from `t` up to, but not including, `t + window`. So with a window of 1000, an order accepted at 5000 still counts at 5999 and no longer counts at 6000.\n\n`time` is in ms, 0 or more, and never goes backwards from one call to the next. Many calls may share the same time, and they are decided in the order they arrive. `value` is at least 1. Values and limits may be as large as 1,000,000,000,000 (ten to the power 12). For now, expect a few hundred orders in total.",
    "signatures": {
     "python": "OrderGate(window, trader_limit, firm_limit); submit(time, trader, value) -> bool",
-    "java": "OrderGate(long window, long traderLimit, long firmLimit); boolean submit(long time, String trader, long value)"
+    "java": "OrderGate(long window, long traderLimit, long firmLimit); boolean submit(long time, String trader, long value)",
+    "cpp": "OrderGate(long long window, long long traderLimit, long long firmLimit); bool submit(long long time, const std::string& trader, long long value)"
    },
    "examples": [
     {
@@ -347,7 +350,8 @@
    "prompt": "The gate sits in the path of every order, so its own delay matters. Automated strategies now send hundreds of thousands of orders a day through it, from thousands of trader names. As many as 100,000 accepted orders can be inside the window at once.\n\nThe results do not change. Make `submit` fast, no matter how many orders are inside the window. Orders that no longer count must not fill up the memory.",
    "signatures": {
     "python": "unchanged",
-    "java": "unchanged"
+    "java": "unchanged",
+    "cpp": "unchanged"
    },
    "examples": [
     {
@@ -631,7 +635,8 @@
    "prompt": "Strategies react to a refusal by trying again every ms, which floods the gate. Give them a better answer.\n\nAdd `earliest(time, trader, value)`. It returns the smallest time, `time` or later, at which `submit` with the same trader and value would return `true`, if no other order is accepted before then. If it would be accepted right now, return `time`. If it can never be accepted, return `-1`.\n\nThe call only asks. It accepts nothing and counts towards nothing. Its `time` follows the same rule as before: across all calls to `submit` and `earliest`, time never goes backwards. The time it returns is only a prediction and does not move the clock.\n\nIt is called about as often as `submit`, often when both limits are nearly used up and with values large enough that tens of thousands of orders have to stop counting first. It must stay fast then too.",
    "signatures": {
     "python": "earliest(time, trader, value) -> int",
-    "java": "long earliest(long time, String trader, long value)"
+    "java": "long earliest(long time, String trader, long value)",
+    "cpp": "long long earliest(long long time, const std::string& trader, long long value)"
    },
    "examples": [
     {

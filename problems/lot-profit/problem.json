@@ -12,11 +12,13 @@
  },
  "limit_ms": {
   "python": 1500,
-  "java": 700
+  "java": 700,
+  "cpp": 500
  },
  "starter": {
   "python": "class Position:\n    def __init__(self):\n        pass\n\n    def fill(self, qty, price):\n        pass\n\n    def openProfit(self, mark):\n        pass\n",
-  "java": "import java.util.*;\n\nclass Position {\n    Position() {\n    }\n\n    long fill(long qty, long price) {\n        return 0;\n    }\n\n    long openProfit(long mark) {\n        return 0;\n    }\n}\n"
+  "java": "import java.util.*;\n\nclass Position {\n    Position() {\n    }\n\n    long fill(long qty, long price) {\n        return 0;\n    }\n\n    long openProfit(long mark) {\n        return 0;\n    }\n}\n",
+  "cpp": "class Position {\npublic:\n    Position() {}\n\n    long long fill(long long qty, long long price) {\n        return 0;\n    }\n\n    long long openProfit(long long mark) {\n        return 0;\n    }\n};\n"
  },
  "stages": [
   {
@@ -24,7 +26,8 @@
    "prompt": "We trade one stock and want to know what each trade earned. Write a class `Position`. It starts with no shares.\n\n`fill(qty, price)` records one of our trades. `qty` is a number of shares: positive for a buy, negative for a sell, never zero. `price` is a positive whole number of cents per share.\n\nWe can be long, which means we own shares, or short, which means we sold shares we did not own and must buy them back later.\n\nA trade that adds to our position, or starts one, opens a lot. A lot is a block of shares with one entry price. A trade in the other direction closes open shares, oldest lot first. It may close only part of a lot. The rest of that lot stays open with the same entry price and the same age. If the trade is larger than our whole position, it closes everything, and the shares left over open a new lot in the new direction at the trade's price.\n\nClosing one share of a long lot earns the trade's price minus the entry price. Closing one share of a short lot earns the entry price minus the trade's price. `fill` returns the total earned by the shares it closed, in cents. This can be negative. It is 0 if nothing was closed.\n\n`openProfit(mark)` returns what we would earn, in cents, if every open share were closed at the price `mark`. It changes nothing, and returns 0 when we hold nothing.\n\nExpect a few hundred calls. Every total fits in a 64-bit integer.",
    "signatures": {
     "python": "fill(qty, price) -> int; openProfit(mark) -> int",
-    "java": "long fill(long qty, long price); long openProfit(long mark)"
+    "java": "long fill(long qty, long price); long openProfit(long mark)",
+    "cpp": "long long fill(long long qty, long long price); long long openProfit(long long mark)"
    },
    "opening": "We are long, and a sell arrives that is larger than our whole position. Walk me through what should happen.",
    "hints": [
@@ -282,7 +285,8 @@
    "prompt": "The strategy now builds its position from many small trades and holds it for hours. The risk screen calls `openProfit` on every price change, which is far more often than we trade.\n\nThe rules and answers stay the same. Now expect up to 40,000 open lots and 40,000 calls to `openProfit`, with small trades that close part of the position mixed in. A single trade may also close the whole position at once.",
    "signatures": {
     "python": "unchanged",
-    "java": "unchanged"
+    "java": "unchanged",
+    "cpp": "unchanged"
    },
    "opening": "Before you change anything: what does each of your two methods cost when 40,000 lots are open?",
    "hints": [
@@ -422,7 +426,8 @@
    "prompt": "Near the end of the tax year the desk wants to take its worst losses first. Add `closeWorst(qty, price)`.\n\nIt closes `qty` shares at `price`, starting with the lot that has the worst entry price: the highest when we are long, the lowest when we are short. If two lots have the same entry price, the older one is closed first. `qty` is always positive, whichever way we hold. As before, a partly closed lot keeps its entry price and its age.\n\nIf `qty` is larger than the position, it closes everything and stops. It never opens a lot. It returns the total earned by the shares it closed, in cents, or 0 if we hold nothing.\n\n`fill` still closes the oldest lot first. Calls to all three methods are mixed. Expect up to 40,000 open lots, 40,000 further calls, and closes that are usually small.",
    "signatures": {
     "python": "closeWorst(qty, price) -> int",
-    "java": "long closeWorst(long qty, long price)"
+    "java": "long closeWorst(long qty, long price)",
+    "cpp": "long long closeWorst(long long qty, long long price)"
    },
    "opening": "The same open lots now leave in two different orders. What does that do to the design you have?",
    "hints": [
