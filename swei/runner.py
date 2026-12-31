@@ -61,6 +61,12 @@ def stop_tree(p: subprocess.Popen[Any]) -> None:
         p.kill()
 
 
+def _capped(argv: list[str], timeout: float) -> list[str]:
+    """The same command with a limit on its processor time, far above what it may use. An endless loop then ends
+    by itself, even if this program was killed and can no longer stop it. Windows has `_job` for that."""
+    return argv if WINDOWS else ["/bin/sh", "-c", f'ulimit -t {int(timeout) * 8 + 30}; exec "$@"', "sh", *argv]
+
+
 def _job(p: subprocess.Popen[Any]) -> Any:
     """Windows only: puts a process that has not started yet into a job, then lets it run. Closing the job ends
     everything the process started, even after the process itself has gone."""
@@ -324,7 +330,7 @@ def run_program(lang: str, source: str, *, start: bool = True, timeout: float = 
             argv = [tools[1], "-cp", built.name, "Program"] if lang == "java" else [str(Path(built.name) / "main.exe")]
         if not start:
             return "", None
-        code, out, err = run_process(argv, cwd=d, timeout=timeout, env=clean_env())
+        code, out, err = run_process(_capped(argv, timeout), cwd=d, timeout=timeout, env=clean_env())
         return out.replace("\r\n", "\n"), None if code == 0 else "It ran out of time." if code is None else err[
             -1500:
         ].strip() or f"Exit code {code}."
@@ -391,7 +397,7 @@ def run_solution(lang: str, source: str | dict[str, str], entry: dict[str, str],
                 if lang == "java"
                 else [str(Path(built.name) / "main.exe"), str(job), str(res)]
             )
-        code, _, err = run_process(argv, cwd=d, timeout=timeout + 5, env=clean_env())
+        code, _, err = run_process(_capped(argv, timeout), cwd=d, timeout=timeout + 5, env=clean_env())
         # Printed text may hold other line separators, so only a real newline ends a record.
         lines = [] if err == TOO_MUCH or not res.exists() else res.read_text(encoding="utf-8", errors="replace").split("\n")
         recs = []

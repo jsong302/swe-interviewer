@@ -153,3 +153,11 @@ def test_an_answer_nested_too_deeply_is_an_error():
     code = "def f():\n    x = []\n    for _ in range(990):\n        x = [x]\n    return x"
     out = runner.run_solution("python", code, {"python": "f", "java_class": "F", "java_method": "f"}, [{"args": []}] * 2, 10)
     assert len(out.results) == 2 or out.fatal
+
+
+@pytest.mark.skipif(runner.WINDOWS, reason="Windows ends the program together with ours")
+def test_an_endless_loop_ends_even_when_nobody_is_left_to_stop_it():
+    argv = runner._capped([sys.executable, "-I", "-c", "while True: pass"], 0)
+    assert "ulimit -t 30;" in argv[2]
+    argv[2] = argv[2].replace("-t 30", "-t 1")
+    assert subprocess.run(argv, timeout=30, capture_output=True).returncode != 0
