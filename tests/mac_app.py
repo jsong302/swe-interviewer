@@ -53,7 +53,14 @@ for name in ("QuoteSubstitution", "DashSubstitution", "PeriodSubstitution"):
     sh("defaults", "write", "-g", f"NSAutomatic{name}Enabled", "-bool", "true")
 
 test = macapp.build(tmp / "Test.app", ["-D", "TESTING", str(HERE / "app_test.swift")])
-sh("open", "-n", "-W", "-a", test, "--env", f"SWEI_TEST_OUT={shots}", timeout=500)
+running = subprocess.Popen(["open", "-n", "-W", "-a", str(test), "--env", f"SWEI_TEST_OUT={shots}"])
+time.sleep(8)
+front = f'tell application "System Events" to set frontmost of (first process whose name is "{macapp.NAME}") to true'
+sh("osascript", "-e", front, timeout=60)
+who = 'tell application "System Events" to get name of first process whose frontmost is true'
+sh("osascript", "-e", who, timeout=60)
+sh("screencapture", "-x", shots / "test-screen.png")
+running.wait(timeout=500)
 log = (shots / "log.txt").read_text() if (shots / "log.txt").exists() else "The app wrote nothing."
 print(log, flush=True)
 assert log.endswith("done") and "FAIL" not in log

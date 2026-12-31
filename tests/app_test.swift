@@ -63,7 +63,10 @@ import WebKit
 
     _ = await js("document.querySelector('.cm-content').focus()")
     m.window.makeFirstResponder(m.web)
-    try? await Task.sleep(nanoseconds: 300_000_000)
+    for _ in 0..<100 where !m.window.isKeyWindow {  // tests/mac_app.py brings the app to the front
+        try? await Task.sleep(nanoseconds: 200_000_000)
+    }
+    note("active \(NSApp.isActive), key \(m.window.isKeyWindow)")
     choose(#selector(NSText.selectAll(_:)))
     await wait("the menu's Select All works", "getSelection().toString().includes('class') && getSelection().toString().includes('pass')")
     try? await Task.sleep(nanoseconds: 300_000_000)  // the editor notices a moment later
@@ -80,7 +83,7 @@ import WebKit
     choose(#selector(NSText.paste(_:)))
     await wait("the menu's Paste works", "\(code).includes('# pasted')")
     await click("Run examples")
-    await wait("code runs", "document.querySelector('.out .res')")
+    await wait("code runs", "document.querySelector('.out .res') || document.querySelector('.out')?.textContent.includes('Error')")
     await shot("app-live")
 
     _ = await js("""

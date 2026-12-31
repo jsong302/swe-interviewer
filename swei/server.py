@@ -6,6 +6,7 @@ from __future__ import annotations
 import hmac
 import json
 import mimetypes
+import os
 import random
 import secrets
 import threading
@@ -444,7 +445,7 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
-    allow_reuse_address = False
+    allow_reuse_address = os.name != "nt"  # elsewhere it only means: right after a stop. On Windows it would share the port.
 
 
 def serve(app: App, port: int = 0) -> Server:

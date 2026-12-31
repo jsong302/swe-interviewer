@@ -76,6 +76,16 @@ def test_the_same_program_opened_through_a_link_is_the_same(tmp_path):
     assert out == {cli._build() + "\n"}
 
 
+def test_the_same_port_can_be_used_again_at_once(stopped):
+    swei("start", "--no-open")
+    info = store.read(cli._state())
+    cli._call(info, "/api/home")
+    swei("stop")
+    out = swei("start", "--no-open", "--port", str(info["port"]))
+    assert f"127.0.0.1:{info['port']}/" in out.stdout, out.stderr
+    assert store.read(cli._state())["pid"] != info["pid"]
+
+
 def test_a_very_long_question_is_cut_as_announced(stopped, tmp_path):
     (tmp_path / "q.txt").write_text("word " * 500_000)
     out = swei("start", "--no-open", "--question", str(tmp_path / "q.txt"))
