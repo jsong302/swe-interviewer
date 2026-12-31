@@ -20,8 +20,6 @@ from swei import cli, macapp, store  # noqa: E402
 shots = Path(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()).resolve()
 shots.mkdir(parents=True, exist_ok=True)
 tmp = Path(tempfile.mkdtemp(prefix="swei-app-")).resolve()
-data = tmp / "data"
-os.environ["SWEI_HOME"] = str(data)
 RUN = [sys.executable, str(HERE.parent / "run.py")]
 
 
@@ -47,7 +45,7 @@ def until(what, fn, seconds=90):
 said = json.dumps({"type": "result", "result": "What will you keep?"})
 (tmp / "bin" / "claude").write_text(f"#!/bin/sh\ncat > /dev/null\necho '{said}'\n")
 (tmp / "bin" / "claude").chmod(0o755)
-settings = f'echo welcome\n(sleep 600 &)\nexport PATH="{tmp}/bin:{Path(sys.executable).parent}:$PATH"\nexport SWEI_HOME="{data}"\n'
+settings = f'echo welcome\n(sleep 600 &)\nexport PATH="{tmp}/bin:{Path(sys.executable).parent}:$PATH"\n'
 for name in (".zshrc", ".bash_profile"):
     with open(Path.home() / name, "a") as f:
         f.write("\n" + settings)
@@ -60,7 +58,7 @@ log = (shots / "log.txt").read_text() if (shots / "log.txt").exists() else "The 
 print(log, flush=True)
 assert log.endswith("done") and "FAIL" not in log
 code = "".join(t for s in store.sessions() for t in s["code"].values())
-assert "# the last words" in code, f"Lost on closing: {code!r}"
+assert "# the last words" in code and code.count("x" * 70_000) == 1, f"Lost on closing: {code[:300]!r}"
 print("ok   the last words are saved on closing")
 cli.main(["stop"])
 

@@ -40,10 +40,13 @@ func terminalEnvironment() -> [String: String] {
     // The shell reads the user's settings, then becomes this program, which writes down what it was given.
     _ = run(shell, ["-l", "-i", "-c", "exec \"$SWEI_APP\" --environment"], mine, seconds: 20)
     var found = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
-    if found.isEmpty {
-        found = myEnvironment
-        found["PATH"] = "\(NSHomeDirectory())/.local/bin:/opt/homebrew/bin:/usr/local/bin:" + (found["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
-    }
+    if found.isEmpty { found = myEnvironment }
+    // Some settings only count in a real terminal, so the usual places are always there, after the user's own.
+    var places = (found["PATH"] ?? "").split(separator: ":").map(String.init)
+    let system = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+    if places.allSatisfy(system.contains) { places = [] }  // nothing of the user's own
+    for place in ["\(NSHomeDirectory())/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"] + system where !places.contains(place) { places.append(place) }
+    found["PATH"] = places.joined(separator: ":")
     found["SWEI_APP"] = nil
     found["SWEI_ENVIRONMENT"] = nil
     return found
@@ -54,7 +57,7 @@ if CommandLine.arguments.contains("--environment"), let file = myEnvironment["SW
     exit(0)
 }
 
-final class Main: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
+final class Main: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
     var window: NSWindow!
     var web: WKWebView!
     var page: URL?  // the page's address, once it is known
@@ -82,6 +85,7 @@ final class Main: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
             backing: .buffered, defer: false)
         window.title = "SWE Interviewer"
         window.isReleasedWhenClosed = false
+        window.delegate = self
         window.contentMinSize = NSSize(width: 390, height: 480)
         window.contentView = web
         window.center()
@@ -96,18 +100,30 @@ final class Main: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         open()
+        // The server stops by itself some hours after the last sign of a page, for example while the Mac was asleep.
+        Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { _ in self.check() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in self.check() }
     }
 
     /// Starts the server if it is not running, and shows its page.
     @objc func open() {
         if starting || leaving { return }
         starting = true
+        let port = page?.port
         DispatchQueue.global(qos: .userInitiated).async {
-            let done = run("/usr/bin/env", ["python3", folder + "/run.py", "start", "--no-open"], terminalEnvironment(), seconds: 150)
-            let address = done?.out.range(of: #"http://127\.0\.0\.1:\d+/#\S+"#, options: .regularExpression).flatMap { URL(string: String(done!.out[$0])) }
+            let environment = terminalEnvironment()
+            func start(_ more: [String]) -> (address: URL?, said: String) {
+                let done = run("/usr/bin/env", ["python3", folder + "/run.py", "start", "--no-open"] + more, environment, seconds: 150)
+                let said = done?.out ?? "It took too long to start."
+                return (said.range(of: #"http://127\.0\.0\.1:\d+/#\S+"#, options: .regularExpression).flatMap { URL(string: String(said[$0])) }, said)
+            }
+            // At the same port the page still has what it had not saved yet.
+            var got = port.map { start(["--port", String($0)]) } ?? start([])
+            if got.address == nil, port != nil { got = start([]) }
+            let (address, said) = got
             DispatchQueue.main.async {
                 self.starting = false
-                if let address { self.show(address) } else { self.failed(done?.out ?? "It took too long to start.") }
+                if let address { self.show(address) } else { self.failed(said) }
             }
         }
     }
@@ -134,24 +150,47 @@ final class Main: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDel
         if page != nil { open() }
     }
 
-    /// The server stops by itself after some hours without a page, for example while the Mac was asleep.
-    func applicationDidBecomeActive(_ note: Notification) {
-        guard let page, !starting, !leaving else { return }
-        var ask = URLRequest(url: page, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
-        ask.httpMethod = "HEAD"
-        URLSession.shared.dataTask(with: ask) { _, _, e in
-            if (e as? URLError)?.code == .cannotConnectToHost { DispatchQueue.main.async { self.open() } }
+    func applicationDidBecomeActive(_ note: Notification) { check() }
+
+    /// Starts the server again if it has stopped. Asking also keeps it running for as long as the app is open.
+    func check() {
+        guard let page, let key = page.fragment, !starting, !leaving, let url = URL(string: "/api/ping", relativeTo: page) else { return }
+        var ask = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+        ask.setValue(key, forHTTPHeaderField: "X-Swei-Key")
+        URLSession.shared.dataTask(with: ask) { _, answer, e in
+            let gone = (e as? URLError)?.code == .cannotConnectToHost
+            let other = (answer as? HTTPURLResponse).map { $0.statusCode != 200 } ?? false  // something else at this port
+            if gone || other { DispatchQueue.main.async { if self.page == page { self.open() } } }
         }.resume()
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
+    func windowShouldClose(_ w: NSWindow) -> Bool {
+        NSApp.terminate(nil)
+        return false  // it closes with the app, once everything is saved
+    }
 
-    /// Leaves the page first, so that it can save the last thing typed.
     func applicationShouldTerminate(_ app: NSApplication) -> NSApplication.TerminateReply {
         if page == nil || leaving { return .terminateNow }
         leaving = true
-        web.load(URLRequest(url: URL(string: "about:blank")!))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { app.reply(toApplicationShouldTerminate: true) }
+        var answered = false
+        func finish(_ saved: Bool) {
+            if answered { return }
+            answered = true
+            if saved { return app.reply(toApplicationShouldTerminate: true) }
+            let a = NSAlert()
+            a.messageText = "The last thing you typed could not be saved"
+            a.informativeText = "The program behind the page did not answer. Go back to start it again and keep your text."
+            a.addButton(withTitle: "Go back")
+            a.addButton(withTitle: "Quit anyway")
+            let quit = a.runModal() == .alertSecondButtonReturn
+            leaving = quit
+            app.reply(toApplicationShouldTerminate: quit)
+            if !quit { check() }
+        }
+        web.callAsyncJavaScript("return globalThis.saveAll ? await saveAll() : true", arguments: [:], in: nil, in: .page) { result in
+            if case .success = result { finish(true) } else { finish(false) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { finish(false) }
         return .terminateLater
     }
 

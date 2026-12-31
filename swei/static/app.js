@@ -143,9 +143,15 @@ async function goHome(first) {
   leave();
   home = await call("/api/home");
   if (home.live || first === true && home.reviewing) return openSession(home.live || home.reviewing);
+  const was = first === true && sessionStorage.getItem("swei-live"); // open here before the program was started again
+  if (was && home.recent.some(x => x.id === was && x.result === "Unfinished")) return openSession(was);
   if (home.job) return home.job.kind === "search" ? findScreen(home.job) : prepareScreen(home.job); // the page was reloaded
   if (set.language !== "python" && !home[set.language]) set.language = "python";
-  if (home.question) { draft.text = home.question; sessionStorage.setItem("swei-pasted", draft.text); await call("/api/question", {text: ""}); return pasteScreen(); }
+  if (home.question) {
+    if (!draft.text.trim() || draft.text === home.question || await confirmBox("Your agent sent a question. It would replace the one you were writing.", "Replace mine")) { draft.text = home.question; sessionStorage.setItem("swei-pasted", draft.text); }
+    else toast("Yours was kept. Ask your agent to send its question again when you want it.");
+    await call("/api/question", {text: ""}); return pasteScreen();
+  }
   drawHome();
 }
 async function begin(more = {}) {
@@ -319,12 +325,14 @@ function store(s) {
   return s.p || Promise.resolve();
 }
 const flush = () => Promise.all(Object.values(saving).map(store));
+globalThis.saveAll = async () => { await queue.catch(() => {}); await flush(); return true; }; // the Mac app calls this before it closes
 addEventListener("hashchange", () => location.reload()); // a new address was opened in this tab
 addEventListener("pageshow", () => { leaving = false; });
 addEventListener("pagehide", () => { leaving = true; sessionStorage.setItem("swei-tab", TAB); flush().catch(() => {}); });
 
 function enter(view) {
   leave(); v = view; saving = {};
+  v.state === "live" ? sessionStorage.setItem("swei-live", v.id) : sessionStorage.removeItem("swei-live");
   if (v.state === "done") return debrief();
   ui = {editorFor: null, chatSeen: 0, notes: null};
   ui.clock = h("span", {class: "clock", role: "timer", "aria-label": "Time left"});
@@ -343,8 +351,12 @@ async function poll() {
       const was = v; v = next; v.got = performance.now();
       if (was.tab === TAB && v.tab && v.tab !== TAB && v.state === "live") {
         for (const s of Object.values(saving)) clearTimeout(s.t);
-        saving = {}; sessionStorage.removeItem(`swei-unsaved-${v.id}`); leave(); // the other tab has the newer text
-        return show(h("header", {}, h("b", {}, "Mock interview")), h("div", {class: "wait", role: "status"}, h("p", {}, "This interview is now open in another tab."), btn("Continue here instead", tryTo(goHome), "go")));
+        const id = `swei-unsaved-${v.id}`, last = sessionStorage.getItem(id);
+        saving = {}; sessionStorage.removeItem(id); leave(); // the other tab may have newer text, so ours needs a decision
+        const back = mine => tryTo(async () => { if (mine) sessionStorage.setItem(id, last); await goHome(); });
+        return show(h("header", {}, h("b", {}, "Mock interview")), h("div", {class: "wait", role: "status"}, h("p", {}, "This interview is now open in another tab."),
+          last && h("p", {}, "The last thing you typed here had not been saved yet."),
+          h("div", {class: "below"}, btn("Continue here instead", back(false), "go"), last && btn("Continue here with what I typed last", back(true)))));
       }
       if (v.state === "done" && was.state !== "done") return enter(v);
       if (was.state === "done") debrief(); else { if (was.part !== v.part || was.stage !== v.stage || was.current !== v.current || was.state !== v.state) layout(); update(); }

@@ -42,10 +42,16 @@ def built() -> Path | None:
     return next((a for a in _spots() if _made_from(a)), None) if sys.platform == "darwin" else None
 
 
+def ours() -> bool:
+    """Whether the app belongs to this folder, or to one that has been moved or deleted."""
+    app = built()
+    return bool(app) and (_made_from(app) == str(HERE) or not Path(str(_made_from(app)), "run.py").exists())
+
+
 def open_it() -> bool:
     """Shows the page in the app, if there is one for this folder."""
     app = built()
-    if not app or _made_from(app) != str(HERE):
+    if not app or _made_from(app) != str(HERE) or os.environ.get("SWEI_HOME"):  # the app would look in the usual place
         return False
     return subprocess.run(["/usr/bin/open", "-a", str(app), f"{LINK}://open"], capture_output=True, check=False).returncode == 0
 
@@ -77,6 +83,8 @@ def build(app: Path | None = None, extra: list[str] | None = None) -> Path:
     """Compiles the app and puts it in Applications, in place of an earlier one."""
     if subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True, check=False).returncode:
         raise CannotBuild("it needs Apple's free command line tools. Run xcode-select --install, then this again.")
+    if not app and built() and not ours():
+        raise CannotBuild(f"it belongs to another copy of this folder, {_made_from(built())}. Run install.py --remove there first.")
     system, own = _spots()
     app = app or built() or (system if os.access(str(system.parent), os.W_OK) else own)
     if os.path.lexists(str(app)) and not _made_from(app):
@@ -98,12 +106,24 @@ def build(app: Path | None = None, extra: list[str] | None = None) -> Path:
             p = subprocess.run(step, capture_output=True, text=True, check=False)
             if p.returncode:
                 raise CannotBuild("Apple's tools reported:\n" + (p.stderr or p.stdout).strip()[:1500])
+        # The old one goes only when the new one is in its place.
+        ready, old = app.with_name(f".{NAME}.new"), app.with_name(f".{NAME}.old")
         try:
             app.parent.mkdir(exist_ok=True)
+            for left in (ready, old):
+                shutil.rmtree(str(left), ignore_errors=True)
+            shutil.copytree(str(new), str(ready), symlinks=True)
             if app.exists():
-                shutil.rmtree(str(app))
-            shutil.copytree(str(new), str(app), symlinks=True)
+                app.rename(old)
+            try:
+                ready.rename(app)
+            except OSError:
+                if old.exists():
+                    old.rename(app)
+                raise
+            shutil.rmtree(str(old), ignore_errors=True)
         except OSError as e:
+            shutil.rmtree(str(ready), ignore_errors=True)
             raise CannotBuild(f"{app} could not be replaced ({e}). Quit the app, move it to the Trash, then run this again.") from e
     return app
 
@@ -111,7 +131,7 @@ def build(app: Path | None = None, extra: list[str] | None = None) -> Path:
 def remove() -> Path | None:
     """Takes away the app, unless it belongs to another copy of this folder."""
     app = built()
-    if not app or _made_from(app) != str(HERE) and Path(str(_made_from(app))).exists():
+    if not app or not ours():
         return None
     shutil.rmtree(str(app))
     return app

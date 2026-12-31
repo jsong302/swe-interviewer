@@ -81,17 +81,24 @@ import WebKit
     try? await Task.sleep(nanoseconds: 1_000_000_000)
     note((outside == ["https://example.com/x"] ? "ok   " : "FAIL ") + "links open in the browser: \(outside)")
 
-    let port = m.page!.port!
+    func paste(_ text: String) async {
+        _ = await js("document.querySelector('.cm-content').focus()")
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
+    }
+    let port = m.page!.port!, key = m.page!.fragment!
     _ = await js("await fetch('/api/quit', {method: 'POST', headers: {'X-Swei-Key': sessionStorage.getItem('swei'), 'Content-Type': 'application/json'}, body: '{}'})")
     try? await Task.sleep(nanoseconds: 7_000_000_000)
+    await paste("# while it was away ")
+    await wait("typing goes on without the server", "\(code).includes('# while it was away')")
     m.applicationDidBecomeActive(Notification(name: NSApplication.didBecomeActiveNotification))
-    await wait("a stopped server is started again", "location.port !== '\(port)' && \(code).includes('# pasted')")
+    await wait("a stopped server is started again, and the interview goes on with the unsaved text",
+               "location.hash !== '#\(key)' && location.port === '\(port)' && document.querySelector('.clock') && \(code).includes('# while it was away')")
+    await wait("that text is saved", "document.querySelector('.tab .mut')?.textContent === 'Saved'")
 
-    _ = await js("document.querySelector('.cm-content').focus()")
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString("# the last words ", forType: .string)
-    NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
+    await paste("# the last words " + String(repeating: "x", count: 70_000))  // more than a page may send while it closes
     await wait("the last words are typed", "\(code).includes('# the last words')")
     note("done")
-    m.window.performClose(nil)  // at once, so that only the way out can save them
+    m.window.performClose(nil)  // at once, before the page saves by itself
 }

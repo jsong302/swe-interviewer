@@ -5,6 +5,7 @@
 Set CHROME to a browser binary if Playwright's own is not installed, or BROWSER to webkit for the engine of Safari and the Mac app."""
 
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -191,6 +192,23 @@ with sync_playwright() as pw:
         expect(first.locator(".cm-content")).to_contain_text("from the second tab")
         expect(pg.get_by_text("now open in another tab")).to_be_visible()
         pg = first
+        app.session = None  # the program was started again, at the same port
+        pg.reload()
+        expect(pg.locator(".cm-content")).to_contain_text("from the second tab")
+        pg.route("**/api/act", lambda r: r.abort() if "not yet saved" in (r.request.post_data or "") else r.continue_())
+        type_code("# not yet saved")
+        pg.wait_for_timeout(100)
+        other = b.new_page()
+        other.goto(url)
+        expect(other.locator(".cm-content")).to_contain_text("from the second tab")
+        expect(pg.get_by_text("had not been saved yet")).to_be_visible()
+        pg.unroute("**/api/act")
+        click("Continue here with what I typed last")
+        expect(pg.locator(".cm-content")).to_contain_text("not yet saved")
+        expect(pg.locator(".tab .mut").last).to_have_text("Saved")
+        type_code("# saved by the app")
+        assert pg.evaluate("saveAll()") is True and "saved by the app" in str(app.session.d["code"])
+        errors.clear()
         finish()
 
     elif round_ == "design":
@@ -328,6 +346,13 @@ with sync_playwright() as pw:
         click("Back")
         expect(pg.get_by_role("heading", name="What are you practising today?")).to_be_visible()
         assert pg.get_by_role("radio", name="Search online").is_disabled()
+        for answer, kept in (("Go back", "the last k prices"), ("Replace mine", "From the agent")):
+            app.question = "From the agent"
+            pg.reload()
+            pg.locator("dialog").get_by_role("button", name=answer, exact=True).click()
+            expect(pg.get_by_label("Your question")).to_have_value(re.compile(kept))
+            assert not app.question
+            click("Back")
 
     for w in (800, 390):
         pg.set_viewport_size({"width": w, "height": 850})

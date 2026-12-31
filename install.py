@@ -50,11 +50,11 @@ def mac_app(wanted, remove):
         if gone:
             print("ok   Mac app: removed %s" % gone)
         return True
-    if not wanted and not macapp.built():
+    if not wanted and not macapp.ours():
         return True
     print("     Building the Mac app. This can take a minute.")
     try:
-        print("ok   Mac app: %s" % macapp.build())
+        print("ok   Mac app: %s. If it is open, quit it and open it again." % macapp.build())
     except macapp.CannotBuild as e:
         print("FIX  Mac app: %s" % e)
         return False
