@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from . import __version__, agents, prepare, runner, store
+from . import __version__, agents, macapp, prepare, runner, store
 from .problems import NAMES
 
 
@@ -144,6 +144,8 @@ def cmd_start(a: argparse.Namespace) -> int:
     url = _address(info)
     opened = False
     if not a.no_open:
+        opened = not a.browser and macapp.open_it()
+    if not a.no_open and not opened:
         # Other people on this computer may be able to read the browser's command line, so that address works once.
         once = _call(info, "/api/once", {})["once"]
         try:
@@ -306,6 +308,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--port", type=int, choices=range(1024, 65536), metavar="1024-65535")
     s.add_argument("--question", metavar="FILE", help="open the page with this question filled in, or - to read it from stdin")
     s.add_argument("--no-open", action="store_true", help="print the address without opening a browser")
+    s.add_argument("--browser", action="store_true", help="open the browser even if the Mac app is installed")
     s.add_argument("--foreground", action="store_true", help=argparse.SUPPRESS)
     sub.add_parser("stop", help="stop the program behind the page")
     d = sub.add_parser("doctor", help="check that this computer is ready")

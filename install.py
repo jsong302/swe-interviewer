@@ -1,7 +1,8 @@
 """Adds swe-interviewer to the coding agents on this computer: python3 install.py
 
 It makes a link to this folder in each agent's skill folder, so `git pull` here updates all of them.
-`python3 install.py --remove` takes the links away again. Nothing else is changed."""
+`python3 install.py --app` also builds a Mac app that shows the page in a window of its own.
+`python3 install.py --remove` takes the links and the app away again. Nothing else is changed."""
 
 import os
 import subprocess
@@ -36,6 +37,30 @@ def is_link(spot):
     )
 
 
+def mac_app(wanted, remove):
+    """False if an app was wanted and could not be made."""
+    if sys.platform != "darwin":
+        if wanted:
+            print("FIX  --app works only on a Mac. Here the page opens in your browser.")
+        return not wanted
+    from swei import macapp
+
+    if remove:
+        gone = macapp.remove()
+        if gone:
+            print("ok   Mac app: removed %s" % gone)
+        return True
+    if not wanted and not macapp.built():
+        return True
+    print("     Building the Mac app. This can take a minute.")
+    try:
+        print("ok   Mac app: %s" % macapp.build())
+    except macapp.CannotBuild as e:
+        print("FIX  Mac app: %s" % e)
+        return False
+    return True
+
+
 def main():
     remove = "--remove" in sys.argv[1:]
     if hasattr(sys.stdout, "reconfigure"):
@@ -68,6 +93,7 @@ def main():
             os.makedirs(folder)
         link(spot)
         print("ok   %s: added" % label)
+    failed = not mac_app("--app" in sys.argv[1:], remove) or failed
     if failed or remove:
         return int(failed)
     print("\nChecking this computer:")

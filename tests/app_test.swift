@@ -1,0 +1,94 @@
+// Drives the Mac app from inside. tests/mac_app.py compiles it into a copy of the app that is only for testing.
+import Cocoa
+import WebKit
+
+@MainActor func test(_ m: Main) async {
+    let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SWEI_TEST_OUT"]!)
+    var log: [String] = [], outside: [String] = []
+    m.openOutside = { outside.append($0.absoluteString) }
+
+    func js(_ code: String) async -> Any? { try? await m.web.callAsyncJavaScript(code, arguments: [:], in: nil, contentWorld: .page) }
+    func note(_ line: String) {
+        log.append(line)
+        try? log.joined(separator: "\n").write(to: folder.appendingPathComponent("log.txt"), atomically: true, encoding: .utf8)
+    }
+    func shot(_ name: String) async {
+        guard let image = try? await m.web.takeSnapshot(configuration: nil), let tiff = image.tiffRepresentation else { return }
+        try? NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name + ".png"))
+    }
+    func wait(_ what: String, _ condition: String, seconds: Double = 60) async {
+        let end = Date().addingTimeInterval(seconds)
+        while Date() < end {
+            if await js("return !!(\(condition))") as? Bool == true { return note("ok   " + what) }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        note("FAIL \(what): \(await js("return document.body.innerText") ?? "no page")")
+        await shot("failed")
+        exit(1)
+    }
+    func press(_ text: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) {
+        for kind in [NSEvent.EventType.keyDown, .keyUp] {
+            m.window.sendEvent(NSEvent.keyEvent(
+                with: kind, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: m.window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!)
+        }
+    }
+    func click(_ name: String) async {
+        _ = await js("[...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('\(name)') && b.checkVisibility()).click()")
+    }
+    let code = "[...document.querySelectorAll('.cm-line')].map(x => x.textContent).join('\\n')"
+
+    await wait("the page opens", "document.querySelector('h1')?.textContent.includes('What are you practising')", seconds: 170)
+    await wait("the agent on the user's PATH is found", "document.querySelector('#agent')?.selectedOptions[0].textContent === 'Claude Code'")
+    await shot("app-start")
+    await click("Python")
+    await click("Start 45-minute")
+    await wait("an interview starts", "document.querySelector('.clock') && document.querySelector('.cm-content')")
+    await wait("the agent answers", "document.body.innerText.includes('What will you keep?')")
+
+    _ = await js("document.querySelector('.cm-content').focus()")
+    m.window.makeFirstResponder(m.web)
+    NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil)
+    for (text, key, flags) in [
+        ("x", 7, []), (" ", 49, []), ("=", 24, []), (" ", 49, []), ("\"", 39, .shift), ("a", 0, []), ("\"", 39, .shift), (" ", 49, []), (" ", 49, []),
+        ("-", 27, []), ("-", 27, []), ("b", 11, []), (" ", 49, []),
+    ] as [(String, UInt16, NSEvent.ModifierFlags)] { press(text, key, flags) }
+    try? await Task.sleep(nanoseconds: 1_000_000_000)
+    note("typed: \(await js("return \(code)") ?? "")")
+    await wait("typed code is left as it is", "/^x = \"a\"+  --b $/.test(\(code))")
+
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString("# pasted", forType: .string)
+    NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
+    await wait("the menu's Paste works", "\(code).includes('# pasted')")
+    await click("Run examples")
+    await wait("code runs", "document.querySelector('.out .res')")
+    await shot("app-live")
+
+    _ = await js("""
+        const a = document.createElement("a"); a.href = "https://example.com/x"; a.target = "_blank"; a.id = "far"; a.textContent = "far";
+        a.style = "position:fixed;left:0;bottom:0;width:80px;height:40px;z-index:99;background:#fff"; document.body.append(a);
+        """)
+    try? await Task.sleep(nanoseconds: 500_000_000)
+    for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        m.window.sendEvent(NSEvent.mouseEvent(
+            with: kind, location: NSPoint(x: 20, y: 20), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: m.window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
+    }
+    try? await Task.sleep(nanoseconds: 1_000_000_000)
+    note((outside == ["https://example.com/x"] ? "ok   " : "FAIL ") + "links open in the browser: \(outside)")
+
+    let port = m.page!.port!
+    _ = await js("await fetch('/api/quit', {method: 'POST', headers: {'X-Swei-Key': sessionStorage.getItem('swei'), 'Content-Type': 'application/json'}, body: '{}'})")
+    try? await Task.sleep(nanoseconds: 7_000_000_000)
+    m.applicationDidBecomeActive(Notification(name: NSApplication.didBecomeActiveNotification))
+    await wait("a stopped server is started again", "location.port !== '\(port)' && \(code).includes('# pasted')")
+
+    _ = await js("document.querySelector('.cm-content').focus()")
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString("# the last words ", forType: .string)
+    NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
+    await wait("the last words are typed", "\(code).includes('# the last words')")
+    note("done")
+    m.window.performClose(nil)  // at once, so that only the way out can save them
+}

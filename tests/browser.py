@@ -2,7 +2,7 @@
 
     uv run --with playwright python tests/browser.py live|test|review|design|assist|offline|paste|tabs [screenshot folder]
 
-Set CHROME to a browser binary if Playwright's own is not installed."""
+Set CHROME to a browser binary if Playwright's own is not installed, or BROWSER to webkit for the engine of Safari and the Mac app."""
 
 import os
 import sys
@@ -31,7 +31,7 @@ url = f"http://127.0.0.1:{web.server_address[1]}/#{app.key}"
 OVERFLOW = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
 
 with sync_playwright() as pw:
-    b = pw.chromium.launch(executable_path=os.environ.get("CHROME"))
+    b = getattr(pw, os.environ.get("BROWSER", "chromium")).launch(executable_path=os.environ.get("CHROME"))
     pg = b.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2 if shots else 1)
     errors, outside = [], []
     pg.on("pageerror", lambda e: errors.append(str(e)))
