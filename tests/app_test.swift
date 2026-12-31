@@ -51,7 +51,10 @@ import WebKit
 
     _ = await js("document.querySelector('.cm-content').focus()")
     m.window.makeFirstResponder(m.web)
+    try? await Task.sleep(nanoseconds: 300_000_000)
     NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil)
+    await wait("the menu's Select All works", "getSelection().toString().includes('class') && getSelection().toString().includes('pass')")
+    try? await Task.sleep(nanoseconds: 300_000_000)  // the editor notices a moment later
     for (text, key, flags) in [
         ("x", 7, []), (" ", 49, []), ("=", 24, []), (" ", 49, []), ("\"", 39, .shift), ("a", 0, []), ("\"", 39, .shift), (" ", 49, []), (" ", 49, []),
         ("-", 27, []), ("-", 27, []), ("b", 11, []), (" ", 49, []),
