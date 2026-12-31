@@ -253,13 +253,13 @@ def _design(p: Problem) -> None:
     _need({"requirements", "numbers", "design", "failures", "trade-offs"} <= areas, "The checklist does not cover all five areas.")
 
 
-def check(p: Problem, report: Report = lambda step, state: None, *, count: int = AGREE_CASES) -> None:
+def check(p: Problem, report: Report = lambda step, state: None, *, count: int | None = None) -> None:
     """Raises ProblemError at the first failed check. `report(step, state)` drives the page."""
     steps: list[tuple[str, Callable[[], None]]] = [("Check it is complete", lambda: check_shape(p))]
     if p.round == "design":
         steps.append(("Check the arithmetic", lambda: _design(p)))
     else:
-        steps.append(("Check that all solutions agree", lambda: _refs_agree(p, count)))
+        steps.append(("Check that all solutions agree", lambda: _refs_agree(p, count or AGREE_CASES)))
         if p.round == "assist":
             steps.append(("Check the bugs, the wrong answers and the slow ones", lambda: _assist(p)))
         else:
