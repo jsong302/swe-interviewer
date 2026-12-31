@@ -261,14 +261,15 @@ const opened = new Set();
 let genTopic = "";
 
 // Question bank -----------------------------------------------------------------------------
-const bank = {text: "", round: "", topic: "", language: "", done: "", by: "title", up: true, picked: null};
+const bank = {text: "", round: "", topic: "", language: "", done: "", kind: "", by: "title", up: true, picked: null};
+const KINDS = {"": "Classic or not", classic: "Classics", own: "Not classics"};
 const DONE = {"": "Done or not", no: "Not done yet", yes: "Done before", bad: "Did not go well"};
 function drawBank() {
   const all = [...home.problems, ...home.library.filter(p => !p.tested)], roundOf = k => home.rounds.find(r => r.key === k), order = k => home.rounds.findIndex(r => r.key === k);
   if (home.agent && checked?.key !== home.agent.key) checkAgent();
   if (!home.agent) checkNote.replaceChildren();
   const SORT = {title: p => p.title, round: p => order(p.round), topic: p => p.topics[0] || "", time: p => roundOf(p.round).minutes, last: p => !p.last ? 3 : p.last.good === false ? 0 : p.last.good ? 2 : 1};
-  const fits = p => (!bank.round || p.round === bank.round) && (!bank.topic || p.topics.includes(bank.topic)) && (!bank.language || p.round === "design" || p.languages.includes(bank.language))
+  const fits = p => (!bank.kind || (bank.kind === "classic") === p.classic) && (!bank.round || p.round === bank.round) && (!bank.topic || p.topics.includes(bank.topic)) && (!bank.language || p.round === "design" || p.languages.includes(bank.language))
     && (!bank.done || (bank.done === "bad" ? p.last?.good === false : (bank.done === "yes") === p.seen)) && bank.text.toLowerCase().split(/\s+/).every(w => [p.title, p.about, ...p.topics].join(" ").toLowerCase().includes(w));
   const count = h("span", {class: "mut", role: "status"}), body = h("tbody", {}), head = h("tr", {}), panel = h("div", {class: "panel"});
   const narrow = matchMedia("(max-width:1080px)");
@@ -281,7 +282,7 @@ function drawBank() {
     const r = roundOf(p.round), start = language => tryTo(async () => { if (p.round !== "design" && language !== set.language) { set.language = language; keep({language}); } await begin({round: p.round, language, problems: [p.id], minutes: null}); });
     const can = k => p.languages.includes(k) && (k === "python" || home[k]), first = can(set.language) ? set.language : p.languages.find(can), others = {test: "The test adds a second question.", language: "Five other questions about the language come with it."}[p.round];
     panel.replaceChildren(...[checkNote, h("h1", {}, p.title), h("p", {}, p.about),
-      h("dl", {class: "facts"}, h("dt", {}, "Round"), h("dd", {}, h("span", {class: `tag r-${p.round}`}, r.name)), h("dt", {}, "Time"), h("dd", {}, `${r.minutes} minutes`), h("dt", {}, "Topics"), h("dd", {}, p.topics.join(", ") || "None"), p.label && [h("dt", {}, "Note"), h("dd", {}, p.label)]),
+      h("dl", {class: "facts"}, h("dt", {}, "Round"), h("dd", {}, h("span", {class: `tag r-${p.round}`}, r.name)), h("dt", {}, "Time"), h("dd", {}, `${r.minutes} minutes`), h("dt", {}, "Topics"), h("dd", {}, p.topics.join(", ") || "None"), p.classic && [h("dt", {}, "Classic"), h("dd", {}, "A well-known problem that many firms ask")], p.label && [h("dt", {}, "Note"), h("dd", {}, p.label)]),
       p.round === "design" ? h("div", {}, btn("Start", start(set.language), "go"), h("p", {class: "mut", style: "margin:10px 0 0"}, "This round needs no code."))
         : [h("h2", {}, "Start in"), h("div", {class: "starts"}, Object.entries(NAMES).filter(([k]) => p.languages.includes(k)).map(([k, name]) => btn(name, start(k), k === first ? "go" : "", {disabled: !can(k), "aria-label": `Start in ${name}`}))),
           p.languages.some(k => !can(k)) && h("p", {class: "mut"}, `${p.languages.filter(k => !can(k)).map(k => NAMES[k]).join(" and ")} ${p.languages.filter(k => !can(k)).length > 1 ? "are" : "is"} not installed on this computer.`)],
@@ -293,7 +294,7 @@ function drawBank() {
   const rows = () => {
     const key = SORT[bank.by], way = bank.up ? 1 : -1, found = all.filter(fits).sort((a, b) => { const x = key(a), y = key(b); return (typeof x === "string" ? x.localeCompare(y) : x - y) * way || a.title.localeCompare(b.title); });
     redraw(head, () => head.replaceChildren(...[["title", "Question"], ["round", "Round"], ["topic", "Topic"], ["time", "Time"], ["last", "Last result"]].map(([k, name]) => h("th", {class: `c-${k}`, "aria-sort": k === bank.by ? bank.up ? "ascending" : "descending" : null}, btn([name, k === bank.by && h("span", {"aria-hidden": "true"}, bank.up ? " ↑" : " ↓")], () => { bank.up = k !== bank.by || !bank.up; bank.by = k; rows(); }, "", {"aria-label": `Sort by ${name.toLowerCase()}`})))));
-    body.replaceChildren(...found.map(p => { const e = h("tr", {onclick: () => { pick(p); if (narrow.matches) panel.scrollIntoView({block: "nearest"}); }}, h("td", {class: "c-title"}, btn(p.title, () => {})), h("td", {class: "c-round"}, h("span", {class: `tag r-${p.round}`}, roundOf(p.round).name)), h("td", {class: "c-topic"}, p.topics[0] || ""), h("td", {class: "c-time"}, `${roundOf(p.round).minutes} min`), h("td", {class: "c-last"}, p.last ? ended(p.last) : h("span", {class: "mut"}, p.seen ? "Done before" : "Not done"))); e.dataset.id = p.id; return e; }));
+    body.replaceChildren(...found.map(p => { const e = h("tr", {onclick: () => { pick(p); if (narrow.matches) panel.scrollIntoView({block: "nearest"}); }}, h("td", {class: "c-title"}, btn(p.title, () => {}), p.classic && h("span", {class: "mut"}, " Classic")), h("td", {class: "c-round"}, h("span", {class: `tag r-${p.round}`}, roundOf(p.round).name)), h("td", {class: "c-topic"}, p.topics[0] || ""), h("td", {class: "c-time"}, `${roundOf(p.round).minutes} min`), h("td", {class: "c-last"}, p.last ? ended(p.last) : h("span", {class: "mut"}, p.seen ? "Done before" : "Not done"))); e.dataset.id = p.id; return e; }));
     count.textContent = found.length === all.length ? `${all.length} questions` : `${found.length} of ${all.length} questions`;
     none.hidden = found.length > 0; table.hidden = !found.length;
     const now = found.find(p => p.id === bank.picked) || found[0];
@@ -301,7 +302,7 @@ function drawBank() {
   };
   const filter = (name, label, options) => h("select", {"aria-label": label, onchange: e => { bank[name] = e.target.value; rows(); }}, options.map(([k, text]) => h("option", {value: k, selected: k === bank[name]}, text)));
   const names = home.topics.filter(t => all.some(p => p.topics.includes(t)));
-  const none = h("p", {class: "mut pad", hidden: true}, "No question fits. ", btn("Show all questions", () => { Object.assign(bank, {text: "", round: "", topic: "", language: "", done: ""}); drawBank(); }, "link"));
+  const none = h("p", {class: "mut pad", hidden: true}, "No question fits. ", btn("Show all questions", () => { Object.assign(bank, {text: "", round: "", topic: "", language: "", done: "", kind: ""}); drawBank(); }, "link"));
   const table = h("table", {class: "bank", onkeydown: e => {
     const step = {ArrowDown: 1, ArrowUp: -1}[e.key], row = e.target.closest("tbody tr"), next = step === 1 ? row?.nextElementSibling : step && row?.previousElementSibling;
     if (next) { e.preventDefault(); pick(all.find(p => p.id === next.dataset.id), true); }
@@ -309,7 +310,7 @@ function drawBank() {
   show(top("bank"), h("main", {class: "find bankpage"}, h("div", {class: "list"}, h("div", {class: "filters"},
     h("input", {type: "search", "aria-label": "Search the questions", placeholder: "Search", value: bank.text, oninput: e => { bank.text = e.target.value.trim(); rows(); }}),
     filter("round", "Round", [["", "All rounds"], ...home.rounds.map(r => [r.key, r.name])]), filter("topic", "Topic", [["", "All topics"], ...names.map(t => [t, t])]),
-    filter("language", "Language", [["", "Any language"], ...Object.entries(NAMES)]), filter("done", "Done or not", Object.entries(DONE)), count), table, none), panel));
+    filter("language", "Language", [["", "Any language"], ...Object.entries(NAMES)]), filter("kind", "Classic or not", Object.entries(KINDS)), filter("done", "Done or not", Object.entries(DONE)), count), table, none), panel));
   rows();
 }
 const ended = t => h("span", {class: t.good == null ? "mut" : t.good ? "res1 ok" : "res1 bad"}, t.result);

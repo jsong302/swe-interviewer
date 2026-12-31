@@ -194,6 +194,7 @@ class Problem:
             "languages": self.langs,
             "origin": d.get("origin", "shipped"),
             "label": d.get("label", ""),
+            "classic": d.get("classic") is True,
         }
 
     def cases(self, stage: int, *, seed: int = 1, count: int = RANDOM_CASES, large: bool = True) -> list[dict[str, Any]]:

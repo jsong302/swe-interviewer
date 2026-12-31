@@ -52,6 +52,7 @@ def _parts(p: Problem) -> None:
     d = p.data
     _need(d.get("round") in ROUNDS, "The round is not one we know.")
     _need(isinstance(d.get("title"), str) and d["title"].strip(), "It needs a title.")
+    _need(isinstance(d.get("classic", False), bool), "The classic mark must be true or false.")
     _texts(d.get("topics"), 1, "It needs topics, each a short text.")
     _need(len(p.text("model.md")) > 400, "The model answer is missing or too short.")
     _need(len(d.get("checklist", [])) >= 3, "The review checklist needs at least three points.")
