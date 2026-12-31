@@ -1,0 +1,2037 @@
+{
+ "id": "formula-calculator",
+ "round": "live",
+ "classic": true,
+ "title": "Formula calculator",
+ "about": "Work out calculations written as text, and later formulas that use each other by name.",
+ "topics": [
+  "Parsing text",
+  "Data structures",
+  "Algorithms",
+  "Numbers and rounding",
+  "Performance"
+ ],
+ "entry": {
+  "python": "Calculator",
+  "java_class": "Calculator"
+ },
+ "limit_ms": {
+  "python": 2500,
+  "java": 1000,
+  "cpp": 500
+ },
+ "starter": {
+  "python": "class Calculator:\n    def __init__(self):\n        pass\n\n    def evaluate(self, text):\n        pass\n",
+  "java": "import java.util.*;\n\nclass Calculator {\n    Calculator() {\n    }\n\n    Long evaluate(String text) {\n        return null;\n    }\n}\n",
+  "cpp": "#include <optional>\n#include <string>\n#include <vector>\n\nclass Calculator {\npublic:\n    Calculator() {}\n\n    std::optional<long long> evaluate(const std::string& text) {\n        return std::nullopt;\n    }\n};\n"
+ },
+ "stages": [
+  {
+   "title": "Four operators",
+   "prompt": "Write a class `Calculator`. `evaluate(text)` works out a calculation such as `2 + 3 * 4` and returns its value.\n\nIn this stage, the text holds whole numbers without a sign, with one of the operators `+`, `-`, `*` and `/` between each two of them. `*` and `/` are done before `+` and `-`. Operators of the same rank are done from left to right.\n\n`/` divides whole numbers and drops everything after the decimal point, so `7 / 2` is 3.\n\nThere may be spaces anywhere except inside a number, or none at all. No number begins with a needless 0. The text always follows these rules, holds at least one number and has at most 1,000 characters.\n\nIf the text divides by zero anywhere, there is no value and `evaluate` returns null.\n\nAll numbers in the text are between 0 and 9,000,000,000,000,000,000 (9 * 10^18). Every result on the way, worked out in the order above, is between -9 * 10^18 and 9 * 10^18.\n\nDo not use a ready-made evaluator such as `eval`.",
+   "signatures": {
+    "python": "evaluate(text) -> int | None",
+    "java": "Long evaluate(String text)",
+    "cpp": "std::optional<long long> evaluate(const std::string& text)"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "2 + 3 * 4"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "20/3*3-1"
+       ]
+      ]
+     ],
+     "expected": [
+      14,
+      17
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "  10 - 4 - 3"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "5 / 0 + 1"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "0 / 5"
+       ]
+      ]
+     ],
+     "expected": [
+      3,
+      null,
+      0
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "0"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        " 42 "
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "3 - 10"
+       ]
+      ]
+     ],
+     "expected": [
+      0,
+      42,
+      -7
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "3000000000 * 3000000000"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "9000000000000000000 / 7"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "0 - 9000000000000000000 + 1"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "9000000000000000000 / 1"
+       ]
+      ]
+     ],
+     "expected": [
+      9000000000000000000,
+      1285714285714285714,
+      -8999999999999999999,
+      9000000000000000000
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "100 / 10 / 5"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "100 / 10 * 5"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "1 - 2 * 3 / 4 - 5"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "7 * 0 / 0"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "0 * 5 + 3 / 4"
+       ]
+      ]
+     ],
+     "expected": [
+      2,
+      50,
+      -5,
+      null,
+      0
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1 "
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*2+0*7+1"
+       ]
+      ]
+     ],
+     "expected": [
+      -498,
+      3
+     ]
+    }
+   ],
+   "opening": "Take `2 + 3 * 4 - 5`. When you reach the `+`, what can you already work out, and what has to wait?",
+   "hints": [
+    "Work out `10 - 4 - 3` and `2 + 3 * 4` by hand, reading from left to right. When did you have to wait for the next number?",
+    "A calculation is a sum of parts, and each part is made of `*` and `/` only. When do you know that a part is complete?",
+    "Go through the text once. Which few values must you remember between two numbers?"
+   ],
+   "probes": [
+    "How would you report a text that breaks the rules, so that a user can find the mistake?",
+    "What would you do if a result could be larger than 64 bits?",
+    "Which short texts would you test first, and what does each one check?"
+   ]
+  },
+  {
+   "title": "Brackets and signs",
+   "prompt": "The text may now hold brackets, nested up to 100 deep. What is inside a pair of brackets is worked out first. There is always something inside.\n\nA `-` or a `+` may also be a sign. It is a sign when it stands where a value would begin: at the start of the text, after an operator, after an open bracket, or after another sign. It belongs only to the value right behind it, which is a number or a pair of brackets. `-` changes the sign of that value, and `+` changes nothing. So `2 * -3` is -6, `4 - -1` is 5 and `--4` is 4. There are never more than three signs in a row.\n\nDivision drops everything after the decimal point for negative values too, so `-7 / 2` is -3 and not -4.\n\nEverything else stays the same.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged",
+    "cpp": "unchanged"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "2 * (3 + 4)"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "-7 / 2"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "2 * -3"
+       ]
+      ]
+     ],
+     "expected": [
+      14,
+      -3,
+      -6
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "-(4 - 10) * 2"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "(8 - (3 - 1)) / +4"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "5 / (2 - 2)"
+       ]
+      ]
+     ],
+     "expected": [
+      12,
+      1,
+      null
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "--4"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "-+-4 - -1"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "(((7)))"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "-2 + 3"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "7 / -2"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "-7 / -2"
+       ]
+      ]
+     ],
+     "expected": [
+      4,
+      5,
+      7,
+      1,
+      -3,
+      3
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "-(9000000000000000000)"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "-9000000000000000000 / -7"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "(0 - 3000000000) * 3000000000"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "-1 / 9000000000000000000"
+       ]
+      ]
+     ],
+     "expected": [
+      -9000000000000000000,
+      1285714285714285714,
+      -9000000000000000000,
+      0
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((5))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(5))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+(1+0))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"
+       ]
+      ]
+     ],
+     "expected": [
+      5,
+      5,
+      100
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "10 - (2 - 3) - 4"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "2 * (3 - 1 / (1 - 1))"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "12 / -(3 - 9) * 2"
+       ]
+      ]
+     ],
+     "expected": [
+      7,
+      null,
+      4
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(---(5))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "2 - ---1"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "6 / - + -2"
+       ]
+      ]
+     ],
+     "expected": [
+      5,
+      3,
+      3
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "1000000000 * (2000000000 + 2000000000)"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "4294967297 - 4294967296"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "-4294967296 / 4294967296"
+       ]
+      ]
+     ],
+     "expected": [
+      4000000000000000000,
+      1,
+      -1
+     ]
+    }
+   ],
+   "opening": "What does an open bracket do to the work you have not finished yet?",
+   "hints": [
+    "Put your finger on the open bracket in `10 - 2 * (3 + 4)`. What must you remember while you work on the inside?",
+    "How do you decide whether a `-` is a sign or an operator? Look at what stands in front of it.",
+    "The inside of a pair of brackets is a calculation of its own. How can the code you have take care of it?",
+    "A sign belongs to one value only. At which point of your code is that value just complete?"
+   ],
+   "probes": [
+    "What limits how deep the brackets may go in your version?",
+    "How would you add an operator for powers, which is done from right to left?",
+    "Why do languages disagree about `-7 / 2`, and how do you make sure of the answer in yours?"
+   ]
+  },
+  {
+   "title": "Names for formulas",
+   "prompt": "Add `define(name, text)`. It gives a name to a calculation, or replaces its old one. A name has 1 to 10 lowercase letters, with no spaces between them. From now on, names can stand wherever a number can, in `define` and in `evaluate`. A name stands for its value, as if that were in brackets.\n\nA text may use names that are defined later. `evaluate` always uses the latest text of every name.\n\nA name has no value if it is not defined, if its text divides by zero, if its text uses a name without a value, or if it leads back to itself. This can happen directly or through other names. If a text given to `evaluate` divides by zero or uses a name without a value, `evaluate` returns null, even for `0 * name`. A later `define` can repair this.\n\nExpect up to 10,000 names and 20,000 calls. One name may depend on all others, but following names from text to text passes at most 100 names before it ends or comes back to a name already passed. All together, at most 100 brackets are open at any point on this way. Most changes affect only a few names, so do not work out everything again after each one. A name may be used many times.\n\nThe limits for numbers and results hold for every defined text at all times.",
+   "signatures": {
+    "python": "define(name, text) -> None",
+    "java": "void define(String name, String text)",
+    "cpp": "void define(const std::string& name, const std::string& text)"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "define",
+       [
+        "cost",
+        "size * price"
+       ]
+      ],
+      [
+       "define",
+       [
+        "size",
+        "20"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "cost"
+       ]
+      ],
+      [
+       "define",
+       [
+        "price",
+        "3"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "cost + 1"
+       ]
+      ],
+      [
+       "define",
+       [
+        "size",
+        "5 + 5"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "cost"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      61,
+      null,
+      30
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "define",
+       [
+        "a",
+        "b + 1"
+       ]
+      ],
+      [
+       "define",
+       [
+        "b",
+        "a - 1"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "a"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "0 * b"
+       ]
+      ],
+      [
+       "define",
+       [
+        "b",
+        "6"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "a / 2"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "-a"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      3,
+      -7
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "evaluate",
+       [
+        "x"
+       ]
+      ],
+      [
+       "define",
+       [
+        "x",
+        "x"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "x"
+       ]
+      ],
+      [
+       "define",
+       [
+        "x",
+        "4"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "x*x"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      16
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "define",
+       [
+        "a",
+        "1"
+       ]
+      ],
+      [
+       "define",
+       [
+        "b",
+        "a + a"
+       ]
+      ],
+      [
+       "define",
+       [
+        "c",
+        "b + a"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "c"
+       ]
+      ],
+      [
+       "define",
+       [
+        "a",
+        "2"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "c"
+       ]
+      ],
+      [
+       "define",
+       [
+        "b",
+        "1"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "c"
+       ]
+      ],
+      [
+       "define",
+       [
+        "a",
+        "5"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "b"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "c"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      3,
+      null,
+      6,
+      null,
+      3,
+      null,
+      1,
+      6
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "define",
+       [
+        "d",
+        "1"
+       ]
+      ],
+      [
+       "define",
+       [
+        "c",
+        "d + 1"
+       ]
+      ],
+      [
+       "define",
+       [
+        "b",
+        "c + 1"
+       ]
+      ],
+      [
+       "define",
+       [
+        "a",
+        "b + 1"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "a"
+       ]
+      ],
+      [
+       "define",
+       [
+        "d",
+        "5"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "a"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "c"
+       ]
+      ],
+      [
+       "define",
+       [
+        "c",
+        "0"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "a"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "b"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      4,
+      null,
+      8,
+      6,
+      null,
+      2,
+      1
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "define",
+       [
+        "a",
+        "b"
+       ]
+      ],
+      [
+       "define",
+       [
+        "b",
+        "c"
+       ]
+      ],
+      [
+       "define",
+       [
+        "c",
+        "b"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "a"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "b"
+       ]
+      ],
+      [
+       "define",
+       [
+        "c",
+        "2"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "a"
+       ]
+      ],
+      [
+       "define",
+       [
+        "b",
+        "a"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "c"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "a"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      2,
+      null,
+      2,
+      null
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "define",
+       [
+        "z",
+        "1 / y"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "z"
+       ]
+      ],
+      [
+       "define",
+       [
+        "y",
+        "0"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "z"
+       ]
+      ],
+      [
+       "define",
+       [
+        "y",
+        "-1"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "z"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "z - z"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      -1,
+      0
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "define",
+       [
+        "n",
+        "2 - 5"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "10 - n"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "-n * 2"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "7 / n"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      13,
+      6,
+      -2
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "define",
+       [
+        "p",
+        "9000000000000000000"
+       ]
+      ],
+      [
+       "define",
+       [
+        "q",
+        "-p"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "q + p"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "q"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      0,
+      -9000000000000000000
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "define",
+       [
+        "a",
+        "2"
+       ]
+      ],
+      [
+       "define",
+       [
+        "aa",
+        "3"
+       ]
+      ],
+      [
+       "define",
+       [
+        "abcdefghij",
+        "aa * a"
+       ]
+      ],
+      [
+       "define",
+       [
+        "abcdefghi",
+        "1"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "abcdefghij - abcdefghi"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "neg"
+       ]
+      ],
+      [
+       "define",
+       [
+        "z",
+        "a+aa"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "z"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      5,
+      null,
+      null,
+      5
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "define",
+       [
+        "a",
+        "9000000000000000000"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "a / 7"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "-a / 7"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      1285714285714285714,
+      -1285714285714285714
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "define",
+       [
+        "naa",
+        "(((((((((((((((((((((((((nab)))))))))))))))))))))))))"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nab",
+        "(((((((((((((((((((((((((nac)))))))))))))))))))))))))"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nac",
+        "(((((((((((((((((((((((((nad)))))))))))))))))))))))))"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nad",
+        "(((((((((((((((((((((((((nae)))))))))))))))))))))))))"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nae",
+        "naf"
+       ]
+      ],
+      [
+       "define",
+       [
+        "naf",
+        "nag"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nag",
+        "nah"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nah",
+        "nai"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nai",
+        "naj"
+       ]
+      ],
+      [
+       "define",
+       [
+        "naj",
+        "nak"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nak",
+        "nal"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nal",
+        "nam"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nam",
+        "nan"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nan",
+        "nao"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nao",
+        "nap"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nap",
+        "naq"
+       ]
+      ],
+      [
+       "define",
+       [
+        "naq",
+        "nar"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nar",
+        "nas"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nas",
+        "nat"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nat",
+        "nau"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nau",
+        "nav"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nav",
+        "naw"
+       ]
+      ],
+      [
+       "define",
+       [
+        "naw",
+        "nax"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nax",
+        "nay"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nay",
+        "naz"
+       ]
+      ],
+      [
+       "define",
+       [
+        "naz",
+        "nba"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nba",
+        "nbb"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbb",
+        "nbc"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbc",
+        "nbd"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbd",
+        "nbe"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbe",
+        "nbf"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbf",
+        "nbg"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbg",
+        "nbh"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbh",
+        "nbi"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbi",
+        "nbj"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbj",
+        "nbk"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbk",
+        "nbl"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbl",
+        "nbm"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbm",
+        "nbn"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbn",
+        "nbo"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbo",
+        "nbp"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbp",
+        "nbq"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbq",
+        "nbr"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbr",
+        "nbs"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbs",
+        "nbt"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbt",
+        "nbu"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbu",
+        "nbv"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbv",
+        "nbw"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbw",
+        "nbx"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbx",
+        "nby"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nby",
+        "nbz"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nbz",
+        "nca"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nca",
+        "ncb"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncb",
+        "ncc"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncc",
+        "ncd"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncd",
+        "nce"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nce",
+        "ncf"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncf",
+        "ncg"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncg",
+        "nch"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nch",
+        "nci"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nci",
+        "ncj"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncj",
+        "nck"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nck",
+        "ncl"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncl",
+        "ncm"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncm",
+        "ncn"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncn",
+        "nco"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nco",
+        "ncp"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncp",
+        "ncq"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncq",
+        "ncr"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncr",
+        "ncs"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncs",
+        "nct"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nct",
+        "ncu"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncu",
+        "ncv"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncv",
+        "ncw"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncw",
+        "ncx"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncx",
+        "ncy"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncy",
+        "ncz"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ncz",
+        "nda"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nda",
+        "ndb"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndb",
+        "ndc"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndc",
+        "ndd"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndd",
+        "nde"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nde",
+        "ndf"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndf",
+        "ndg"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndg",
+        "ndh"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndh",
+        "ndi"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndi",
+        "ndj"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndj",
+        "ndk"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndk",
+        "ndl"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndl",
+        "ndm"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndm",
+        "ndn"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndn",
+        "ndo"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndo",
+        "ndp"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndp",
+        "ndq"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndq",
+        "ndr"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndr",
+        "nds"
+       ]
+      ],
+      [
+       "define",
+       [
+        "nds",
+        "ndt"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndt",
+        "ndu"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndu",
+        "ndv"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndv",
+        "8"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "naa"
+       ]
+      ],
+      [
+       "define",
+       [
+        "ndv",
+        "-3"
+       ]
+      ],
+      [
+       "evaluate",
+       [
+        "naa + 1"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      8,
+      null,
+      -2
+     ]
+    }
+   ],
+   "opening": "One name changes. Which other values may now be wrong, and how would you find them?",
+   "hints": [
+    "Think of a name that is used twice in each text above it, for 20 levels. How often would you work it out?",
+    "If you keep values between calls, a change makes some of them wrong. What would you need to know about each name to find exactly those?",
+    "A changed value may never be asked for. What is the least you can do inside `define`, and what can wait?",
+    "While you work out a name, you may meet it again. How could you notice this without a separate search?"
+   ],
+   "probes": [
+    "Many changes arrive and nobody asks for a value. What does each change cost in your version?",
+    "How would you tell a user which names form the circle?",
+    "What would have to change if a chain of names could be 100,000 long?"
+   ]
+  }
+ ],
+ "checklist": [
+  "Splits the text into numbers, names and operators separately from the order of work",
+  "Tests operators of the same rank, such as `10 - 4 - 3` and `100 / 10 * 5`",
+  "Checks how the language divides negative numbers before relying on it",
+  {
+   "point": "Uses 64-bit numbers from reading the text to the result",
+   "languages": [
+    "java",
+    "cpp"
+   ]
+  },
+  {
+   "point": "Avoids decimals in the division, because they are not exact for large numbers",
+   "languages": [
+    "python"
+   ]
+  },
+  "Tells a sign from an operator by what stands in front of it",
+  "Reads the text of a name once, or says what reading it again costs",
+  "Follows a change through all levels of names, not only to the direct users",
+  "Explains why a circle, a missing name and a division by zero can be handled in the same way",
+  "Shows that a name used many times is still worked out only once"
+ ]
+}
