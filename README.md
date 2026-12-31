@@ -19,7 +19,18 @@ python3 install.py
 On Windows, type `py` wherever this page says `python3`.
 
 Then ask your agent for a mock interview, or start it yourself with `python3 run.py`. `git pull` updates it.
-If you move the folder, run `install.py` again. `python3 install.py --remove` takes it out of your agents.
+If you move the folder, run `install.py` again. `python3 install.py --remove` takes it out of your agents, and removes the Mac app.
+
+### Mac app
+
+```
+python3 install.py --app
+```
+
+This builds a small app on your Mac and puts it in Applications. It shows the same page in a window of its own, with the same saved
+sessions, and your agent opens it in place of the browser. It needs Apple's free command line tools (`xcode-select --install`). For one
+time in the browser, use `python3 run.py start --browser`. If the window's title says that the app is out of date, run
+`python3 install.py` again.
 
 | Language | What it needs | macOS | Windows | Debian, Ubuntu |
 |---|---|---|---|---|

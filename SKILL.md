@@ -21,6 +21,7 @@ python3 SKILL_DIR/run.py start --agent YOU
 - If it says that your own command was not found, the page still works with another agent or without one. Tell the user which.
 - **Run it outside your sandbox.** It starts a small local server, opens the browser and starts an agent in the background. If you
   cannot, give the user the command and ask them to run it in a terminal.
+- On a Mac where the user has added the app, the page opens there and not in the browser.
 - It prints an address and returns at once. The server stops by itself some time after the page is closed. Running the command again
   reopens the same page, and an interview in progress continues.
 - Give the user the address. It works only on this computer and holds a secret, so do not post it anywhere.

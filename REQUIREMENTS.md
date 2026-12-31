@@ -68,3 +68,9 @@ the AI-assisted round, and someone who refreshes, quits midway and tries to brea
 before anything is changed. Antigravity may be used for this beyond "a few test runs".
 
 A question given to the agent in the chat opens the page with that question filled in (`start --question`).
+
+## Mac app, added 2026-12-31 by the owner
+
+An app that is built on the user's own Mac by `install.py --app`, not a download, so that it needs no paid Apple account. It is a window
+around the same page and the same server. The browser version stays. It finds the tools that the user's terminal finds, and closing it
+keeps the work, as closing the tab does.

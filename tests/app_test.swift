@@ -44,6 +44,9 @@ import WebKit
     await click("Python")
     await click("Start 45-minute")
     await wait("an interview starts", "document.querySelector('.clock') && document.querySelector('.cm-content')")
+    _ = await js("document.querySelector('[aria-label=\"Message to the interviewer\"]').focus()")
+    m.window.makeFirstResponder(m.web)
+    press("h", 4); press("i", 34); press("\r", 36)
     await wait("the agent answers", "document.body.innerText.includes('What will you keep?')")
 
     _ = await js("document.querySelector('.cm-content').focus()")
