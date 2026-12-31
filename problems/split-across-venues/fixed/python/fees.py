@@ -7,16 +7,18 @@ class Fees:
     def __init__(self, base: int) -> None:
         self._tiers = [(0, base)]  # (shares filled before it applies, fee), in order
         self._filled = 0
+        self._next_fee = base  # kept ready, because every ranking asks for it
 
     def add_tier(self, volume: int, fee: int) -> bool:
         if any(start == volume for start, _ in self._tiers):
             return False
         insort(self._tiers, (volume, fee))
+        self._next_fee = self._tiers[self._tier()][1]
         return True
 
     def current(self) -> int:
         """The fee of the next share."""
-        return self._tiers[self._tier()][1]
+        return self._next_fee
 
     def charge(self, quantity: int) -> int:
         """Counts a fill and returns the fee for all of it."""
@@ -30,6 +32,7 @@ class Fees:
             total += part * fee
             self._filled += part
             quantity -= part
+        self._next_fee = self._tiers[self._tier()][1]
         return total
 
     def _tier(self) -> int:

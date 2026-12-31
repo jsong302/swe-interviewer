@@ -7,9 +7,9 @@ An *order* comes from a trader. The router cuts it into *children*: a child is o
 quantity at the price the venue shows. A venue answers with fills, and in the end says that it is done with the child.
 Venues send their messages late and sometimes twice.
 
-Everything is in memory and single-threaded. Quantities are shares. A quote may show size 0; all other quantities, and
-lots, are at least 1, and a `done` may have total 0. Prices are whole cents. Fees and money totals are in
-hundredths of a cent, so that a fee of 30 is 0.30 cents a share. A negative fee is money the venue pays us.
+Everything is in memory and single-threaded. Quantities are shares. A quote may show size 0 and a `done` may have total 0.
+All other quantities, and lots, are at least 1. Prices are whole cents. Fees and money totals are in hundredths of a cent,
+so a fee of 30 is 0.30 cents a share. A negative fee is money the venue pays us.
 
 ## Calls
 

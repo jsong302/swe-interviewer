@@ -15,7 +15,9 @@ ROOT = Path(__file__).parent.parent
 
 def swei(*args, **kw):
     env = os.environ | {"PATH": os.path.dirname(sys.executable)} if kw.pop("bare", False) else os.environ
-    return subprocess.run([sys.executable, str(ROOT / "run.py"), *args], capture_output=True, text=True, encoding="utf-8", timeout=120, env=env, **kw)
+    return subprocess.run(
+        [sys.executable, str(ROOT / "run.py"), *args], capture_output=True, text=True, encoding="utf-8", timeout=120, env=env, **kw
+    )
 
 
 @pytest.fixture

@@ -20,7 +20,7 @@ the latest state of each symbol. Everything is kept in memory. Prices are whole 
 | Quote | What a screen shows for one symbol |
 | Screens | What each screen is watching and what it still has to be sent |
 
-Methods of `PriceBoard` are in camelCase in both languages, because other programs call them by name.
+Methods of `PriceBoard` are in camelCase in every language, because other programs call them by name.
 
 ## Using it
 

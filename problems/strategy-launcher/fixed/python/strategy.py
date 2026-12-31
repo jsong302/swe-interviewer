@@ -33,11 +33,7 @@ class Strategy:
 
     def may_run(self) -> bool:
         """Whether only a delay or a slot can keep this strategy from starting."""
-        return (
-            self.state is State.WAITING
-            and not self.held
-            and all(need.state is State.RUNNING for need in self.needs)
-        )
+        return self.state is State.WAITING and not self.held and all(need.state is State.RUNNING for need in self.needs)
 
     def can_start(self, now: int) -> bool:
         return self.retry_at <= now and self.may_run()

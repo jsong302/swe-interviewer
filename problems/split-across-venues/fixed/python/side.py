@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class Side(Enum):
+class Side(StrEnum):
     """The side of our own order."""
 
     BUY = "buy"

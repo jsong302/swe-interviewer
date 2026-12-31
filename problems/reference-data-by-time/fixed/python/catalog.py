@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from item import Item
 from fact import Fact
+from item import Item
 from resolver import SYMBOL, Resolver
 from symbols import Symbols
 

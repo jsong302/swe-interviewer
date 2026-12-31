@@ -14,8 +14,8 @@
   "cpp_file": "launcher.h"
  },
  "limit_ms": {
-  "python": 3000,
-  "java": 2000,
+  "python": 4000,
+  "java": 2500,
   "cpp": 800
  },
  "opening": "Before you ask the assistant for anything, walk me through what happens in this code when a strategy dies.",
@@ -822,7 +822,7 @@
   },
   {
    "title": "Thirty thousand strategies",
-   "prompt": "The firm now runs one launcher for 30,000 strategies, and `tick` is called every few milliseconds. Most ticks have little or nothing to start, although many strategies may be waiting for a slot.\n\nMake it fast without changing any answer. A day with 30,000 strategies and up to 150,000 calls in total must finish within 3 seconds in Python, 2 seconds in Java or 0.8 seconds in C++. Each strategy needs only a few others, but hundreds may need the same one.",
+   "prompt": "The firm now runs one launcher for 30,000 strategies, and `tick` is called every few milliseconds. Most ticks have little or nothing to start, although many strategies may be waiting for a slot.\n\nMake it fast without changing any answer. A day with 30,000 strategies and up to 150,000 calls in total must finish within 4 seconds in Python, 2.5 seconds in Java or 0.8 seconds in C++. Each strategy needs only a few others, but hundreds may need the same one.",
    "signatures": {
     "python": "unchanged",
     "java": "unchanged",

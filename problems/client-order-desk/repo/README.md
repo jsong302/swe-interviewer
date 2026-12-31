@@ -21,7 +21,7 @@ did not have. All prices, limits and exposures are whole cents. All sizes are wh
 | LimitCheck | Whether a client may add shares to the market |
 | Journal | The record of the day |
 
-Methods of `OrderDesk` are in camelCase in both languages, because other programs call them by name.
+Methods of `OrderDesk` are in camelCase in every language, because other programs call them by name.
 
 ## Using it
 

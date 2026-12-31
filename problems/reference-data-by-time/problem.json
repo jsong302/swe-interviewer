@@ -1,1 +1,950 @@
-{"id":"reference-data-by-time","round":"assist","entry":{"python":"Catalog","python_file":"catalog.py","java_class":"Catalog","cpp_file":"catalog.h"},"stages":[]}
+{
+ "id": "reference-data-by-time",
+ "round": "assist",
+ "title": "Reference data by time",
+ "topics": [
+  "reference data",
+  "data quality",
+  "time"
+ ],
+ "entry": {
+  "python": "Catalog",
+  "python_file": "catalog.py",
+  "java_class": "Catalog",
+  "cpp_file": "catalog.h"
+ },
+ "limit_ms": {
+  "python": 4000,
+  "java": 2500,
+  "cpp": 1000
+ },
+ "opening": "Take one instrument and one field. Walk me through what this code does to answer a question about it, and which files are involved.",
+ "stages": [
+  {
+   "title": "Fix the bugs",
+   "prompt": "Two separate problems were reported.\n\nThe vendor took back a wrong lot size. Later that morning the wrong lot size was in use again, although nobody had loaded it by hand.\n\nThe vendor corrected an exchange's margin rate. Some instruments showed the new rate at once. Others kept the old one until the evening restart, and nobody could see a pattern.\n\nFind and fix both. The README is right and the code is wrong.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged",
+    "cpp": "unchanged"
+   },
+   "examples": [
+    {
+     "name": "Children take their parent's facts",
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "exch",
+        null,
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        "fut",
+        "exch",
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        "ESZ",
+        "fut",
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        "NQZ",
+        "fut",
+        100
+       ]
+      ],
+      [
+       "load",
+       [
+        "exch",
+        "currency",
+        0,
+        "USD",
+        1
+       ]
+      ],
+      [
+       "load",
+       [
+        "ESZ",
+        "lot",
+        200,
+        "50",
+        1
+       ]
+      ],
+      [
+       "load",
+       [
+        "fut",
+        "lot",
+        0,
+        "10",
+        1
+       ]
+      ],
+      [
+       "value",
+       [
+        "ESZ",
+        "lot",
+        199
+       ]
+      ],
+      [
+       "value",
+       [
+        "ESZ",
+        "lot",
+        200
+       ]
+      ],
+      [
+       "value",
+       [
+        "NQZ",
+        "currency",
+        200
+       ]
+      ],
+      [
+       "value",
+       [
+        "ESZ",
+        "lot",
+        99
+       ]
+      ],
+      [
+       "load",
+       [
+        "ESZ",
+        "lot",
+        300,
+        null,
+        1
+       ]
+      ],
+      [
+       "value",
+       [
+        "ESZ",
+        "lot",
+        300
+       ]
+      ],
+      [
+       "facts",
+       [
+        "NQZ",
+        150
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      "10",
+      "50",
+      "USD",
+      null,
+      true,
+      "10",
+      {
+       "currency": "USD",
+       "lot": "10"
+      }
+     ]
+    },
+    {
+     "name": "A symbol moves on",
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "exch",
+        null,
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        "fut",
+        "exch",
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        "ESZ",
+        "fut",
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        "NQZ",
+        "fut",
+        100
+       ]
+      ],
+      [
+       "load",
+       [
+        "ESZ",
+        "symbol",
+        100,
+        "ES",
+        1
+       ]
+      ],
+      [
+       "load",
+       [
+        "NQZ",
+        "symbol",
+        500,
+        "ES",
+        1
+       ]
+      ],
+      [
+       "find",
+       [
+        "ES",
+        99
+       ]
+      ],
+      [
+       "find",
+       [
+        "ES",
+        499
+       ]
+      ],
+      [
+       "find",
+       [
+        "ES",
+        500
+       ]
+      ],
+      [
+       "end",
+       [
+        "NQZ",
+        600
+       ]
+      ],
+      [
+       "find",
+       [
+        "ES",
+        599
+       ]
+      ],
+      [
+       "find",
+       [
+        "ES",
+        600
+       ]
+      ],
+      [
+       "value",
+       [
+        "fut",
+        "symbol",
+        500
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null,
+      "ESZ",
+      "NQZ",
+      true,
+      "NQZ",
+      "ESZ",
+      null
+     ]
+    },
+    {
+     "name": "An old message arrives after a withdrawal",
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "exch",
+        null,
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        "fut",
+        "exch",
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        "ESZ",
+        "fut",
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        "NQZ",
+        "fut",
+        100
+       ]
+      ],
+      [
+       "load",
+       [
+        "ESZ",
+        "lot",
+        100,
+        "50",
+        1
+       ]
+      ],
+      [
+       "load",
+       [
+        "ESZ",
+        "lot",
+        200,
+        "500",
+        3
+       ]
+      ],
+      [
+       "withdraw",
+       [
+        "ESZ",
+        "lot",
+        200,
+        4
+       ]
+      ],
+      [
+       "value",
+       [
+        "ESZ",
+        "lot",
+        250
+       ]
+      ],
+      [
+       "load",
+       [
+        "ESZ",
+        "lot",
+        200,
+        "5",
+        2
+       ]
+      ],
+      [
+       "value",
+       [
+        "ESZ",
+        "lot",
+        250
+       ]
+      ],
+      [
+       "load",
+       [
+        "ESZ",
+        "lot",
+        200,
+        "25",
+        5
+       ]
+      ],
+      [
+       "value",
+       [
+        "ESZ",
+        "lot",
+        250
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      "50",
+      false,
+      "50",
+      true,
+      "25"
+     ]
+    },
+    {
+     "name": "A corrected margin reaches every instrument",
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "exch",
+        null,
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        "fut",
+        "exch",
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        "ESZ",
+        "fut",
+        100
+       ]
+      ],
+      [
+       "add",
+       [
+        "NQZ",
+        "fut",
+        100
+       ]
+      ],
+      [
+       "load",
+       [
+        "exch",
+        "margin",
+        0,
+        "8",
+        1
+       ]
+      ],
+      [
+       "value",
+       [
+        "ESZ",
+        "margin",
+        300
+       ]
+      ],
+      [
+       "load",
+       [
+        "exch",
+        "margin",
+        0,
+        "9",
+        2
+       ]
+      ],
+      [
+       "value",
+       [
+        "NQZ",
+        "margin",
+        300
+       ]
+      ],
+      [
+       "value",
+       [
+        "ESZ",
+        "margin",
+        300
+       ]
+      ],
+      [
+       "value",
+       [
+        "exch",
+        "margin",
+        300
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      "8",
+      true,
+      "9",
+      "9",
+      "9"
+     ]
+    }
+   ]
+  },
+  {
+   "title": "What did we know then?",
+   "prompt": "Research must be able to repeat an old run exactly, with the data as it was known then, mistakes included.\n\nThe catalog gets a version. It starts at 0 and goes up by one with every call to `add`, `end`, `load` or `withdraw` that returns true. Add `version()`, which returns it.\n\nAdd `valueAtVersion(id, field, time, version)`. It returns exactly what `value(id, field, time)` would have returned when the catalog was at that version. For a version that has not been reached yet, that is the same as now.\n\nThis call is used by a nightly job, so it need not be fast. All other calls keep their answers.",
+   "signatures": {
+    "python": "version() -> int; valueAtVersion(id, field, time, version) -> str | None",
+    "java": "int version(); String valueAtVersion(String id, String field, long time, int version)",
+    "cpp": "int version() const; std::optional<std::string> valueAtVersion(const std::string& id, const std::string& field, long long time, int version) const"
+   },
+   "examples": [
+    {
+     "name": "A correction does not change the past",
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "fut",
+        null,
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        "ESZ",
+        "fut",
+        0
+       ]
+      ],
+      [
+       "load",
+       [
+        "fut",
+        "margin",
+        10,
+        "8",
+        1
+       ]
+      ],
+      [
+       "load",
+       [
+        "fut",
+        "margin",
+        10,
+        "9",
+        2
+       ]
+      ],
+      [
+       "version",
+       []
+      ],
+      [
+       "valueAtVersion",
+       [
+        "ESZ",
+        "margin",
+        10,
+        4
+       ]
+      ],
+      [
+       "valueAtVersion",
+       [
+        "ESZ",
+        "margin",
+        10,
+        3
+       ]
+      ],
+      [
+       "valueAtVersion",
+       [
+        "ESZ",
+        "margin",
+        10,
+        2
+       ]
+      ],
+      [
+       "value",
+       [
+        "ESZ",
+        "margin",
+        10
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      4,
+      "9",
+      "8",
+      null,
+      "9"
+     ]
+    },
+    {
+     "name": "Rejected messages do not count",
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "ESZ",
+        null,
+        0
+       ]
+      ],
+      [
+       "load",
+       [
+        "ESZ",
+        "lot",
+        0,
+        "50",
+        2
+       ]
+      ],
+      [
+       "load",
+       [
+        "ESZ",
+        "lot",
+        0,
+        "5",
+        1
+       ]
+      ],
+      [
+       "version",
+       []
+      ],
+      [
+       "withdraw",
+       [
+        "ESZ",
+        "lot",
+        0,
+        3
+       ]
+      ],
+      [
+       "version",
+       []
+      ],
+      [
+       "valueAtVersion",
+       [
+        "ESZ",
+        "lot",
+        5,
+        2
+       ]
+      ],
+      [
+       "valueAtVersion",
+       [
+        "ESZ",
+        "lot",
+        5,
+        3
+       ]
+      ],
+      [
+       "valueAtVersion",
+       [
+        "ESZ",
+        "lot",
+        5,
+        99
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      false,
+      2,
+      true,
+      3,
+      "50",
+      null,
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Every hour for years",
+   "prompt": "Some facts, such as a borrow rate, now change every hour. One field of one item can have 30,000 records, and most arrive in time order but not all. There are 20,000 instruments. Systems ask about all of them, at many different times, while new records keep coming in.\n\nMake `load`, `withdraw`, `value` and `find` fast without changing any answer. A test with 30,000 records in one history, 20,000 instruments and up to 150,000 calls in total must finish within 4 seconds in Python, 2.5 seconds in Java or 1 second in C++. Over the years only a few items ever have the same symbol, and no item has more than a few levels of parents.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged",
+    "cpp": "unchanged"
+   },
+   "examples": [
+    {
+     "name": "Records arrive out of order",
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "ESZ",
+        null,
+        0
+       ]
+      ],
+      [
+       "load",
+       [
+        "ESZ",
+        "margin",
+        180,
+        "3",
+        1
+       ]
+      ],
+      [
+       "load",
+       [
+        "ESZ",
+        "margin",
+        60,
+        "1",
+        1
+       ]
+      ],
+      [
+       "value",
+       [
+        "ESZ",
+        "margin",
+        179
+       ]
+      ],
+      [
+       "load",
+       [
+        "ESZ",
+        "margin",
+        120,
+        "2",
+        1
+       ]
+      ],
+      [
+       "value",
+       [
+        "ESZ",
+        "margin",
+        179
+       ]
+      ],
+      [
+       "withdraw",
+       [
+        "ESZ",
+        "margin",
+        120,
+        2
+       ]
+      ],
+      [
+       "value",
+       [
+        "ESZ",
+        "margin",
+        179
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      "1",
+      true,
+      "2",
+      true,
+      "1"
+     ]
+    },
+    {
+     "name": "A symbol comes back",
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "old",
+        null,
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        "new",
+        null,
+        0
+       ]
+      ],
+      [
+       "load",
+       [
+        "new",
+        "symbol",
+        50,
+        "AB",
+        1
+       ]
+      ],
+      [
+       "load",
+       [
+        "old",
+        "symbol",
+        50,
+        "AB",
+        1
+       ]
+      ],
+      [
+       "find",
+       [
+        "AB",
+        60
+       ]
+      ],
+      [
+       "load",
+       [
+        "new",
+        "symbol",
+        70,
+        "CD",
+        1
+       ]
+      ],
+      [
+       "find",
+       [
+        "AB",
+        80
+       ]
+      ],
+      [
+       "load",
+       [
+        "old",
+        "symbol",
+        50,
+        "EF",
+        2
+       ]
+      ],
+      [
+       "find",
+       [
+        "AB",
+        80
+       ]
+      ],
+      [
+       "find",
+       [
+        "AB",
+        60
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      "old",
+      true,
+      "old",
+      true,
+      null,
+      "new"
+     ]
+    }
+   ]
+  }
+ ],
+ "hints": [
+  "Task 1: for each reported problem, write the shortest list of calls that shows it. Then follow those calls through the files by hand.",
+  "Task 1: rule 2 talks about every message ever accepted. What does the program still know about a message after each kind of call?",
+  "Task 1: when a fact changes on one item, whose answers can change?",
+  "Task 2: list everything that `value` depends on. For each part, ask whether the program still knows its older states.",
+  "Task 2: compare a version just before and just after each of the four calls that move it.",
+  "Task 3: is remembering answers still worth it when the questions are spread over years and new records keep arriving?",
+  "Task 3: find both places that look at everything to answer one question. For each one, what would you keep, and which call must keep it up to date?"
+ ],
+ "probes": [
+  "How would you convince me that the second bug is gone for every level of parents, and not only in the visible test?",
+  "What did you have to share with the assistant for the version task, and what did it miss at first?",
+  "How does memory grow now, and what would you do after five years of hourly corrections?",
+  "Prices of thousands of instruments depend on one exchange record. How would you tell the systems that use it about a correction?",
+  "What changes if one thread loads vendor messages while ten others ask for values?",
+  "Would you let research ask by clock time instead of version? What could go wrong?"
+ ],
+ "checklist": [
+  "Reads the README rules and can say how a null value differs from a withdrawn record",
+  "Reproduces each reported problem with a few calls before changing code",
+  "Explains each cause in one or two sentences, naming the rule it breaks",
+  "Gives the assistant the rule and all files that a change touches, not only the file being edited",
+  "Checks a fix against parents of parents and against a withdrawal that arrives first",
+  "Notices that old lifetimes are needed for an old version, not only old records",
+  "Says why remembered answers stop paying off, and removes or limits them",
+  "Finds both full scans and gives the cost of a question before and after",
+  "Keeps late records, reused symbols and corrected symbols right in the fast version",
+  "Tests the fast version against the slow one on random calls, or proposes to"
+ ]
+}

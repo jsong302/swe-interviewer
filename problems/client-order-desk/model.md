@@ -1,6 +1,6 @@
 ## Read first
 
-Follow one order from `submit` to `filled` and write down which file holds which fact. Two sets of orders look alike and are not the same. The lists that clients see hold *working* orders. The limit must count every order that *may still be filled*, and that includes orders waiting for the answer to a cancel request.
+Two sets of orders look alike and are not the same. The lists that clients see hold *working* orders. The limit must count every order that *may still be filled*, and that includes orders waiting for the answer to a cancel request.
 
 ## Task 1
 
@@ -17,7 +17,7 @@ Follow one order from `submit` to `filled` and write down which file holds which
 - An accepted request writes one journal line.
 - A refused one changes nothing, so check first and move afterwards.
 
-An assistant that sees only `OrderDesk` will often send "cancel and submit again". That loses the filled shares and writes the wrong lines.
+An assistant that sees only `OrderDesk` will often send "cancel and submit again". That loses the filled shares.
 
 ## Task 3
 
@@ -25,9 +25,9 @@ Three things grow during the day, and each needs its own answer: all orders (kee
 
 An exposure question then walks through the client's symbols, at most ten, and multiplies by the latest price. Do not keep the total in cents. A price change alters it for every client with that symbol, and no order event tells you so.
 
-The kept counts must follow every event: accepted submit, accepted replace, fill, and `cancelled`. A cancel request is *not* one of them. This is the first bug again, and it returns easily here.
+The kept counts must follow every event: accepted submit, accepted replace, fill, and `cancelled`. A cancel request is *not* one of them. The first bug returns easily here.
 
-Moving an order to the back needs care in both languages. Putting an existing key into a `dict` or a `LinkedHashMap` again keeps its old place. Remove it first.
+Moving an order to the back needs care: an existing key put into a `dict` or a `LinkedHashMap` again keeps its old place. Remove it first. In C++, a map ordered by a growing place number does the job.
 
 **Cost.** Each request and message is O(1), plus the client's symbols for a limit check. `journal` costs only the lines it returns.
 

@@ -15,10 +15,10 @@ def gen(stage, rng):
         return main_side if rng.random() < 0.85 else rng.choice(SIDES)
 
     def quote():
-        call("quote", rng.choice(venues), a_side(), 100 + rng.randint(-1, 1), unit * rng.choice((0, 2, 5, 8, 10, 13, 20)))
+        call("quote", rng.choice(venues), a_side(), 100 + rng.choice((-1, 0, 0, 0, 1)), unit * rng.choice((0, 2, 5, 8, 10, 13, 20)))
 
     def tier():
-        call("addTier", rng.choice(venues), unit * rng.choice((1, 2, 5, 5, 10, 12, 20)), rng.choice((-120, -30, 0, 20, 110)))
+        call("addTier", rng.choice(venues), unit * rng.choice((1, 2, 2, 5, 5, 10, 12)), rng.choice((-120, -30, 0, 10, 50, 110)))
 
     def submit():
         nonlocal children
@@ -29,7 +29,7 @@ def gen(stage, rng):
         children += 2
 
     def fill():
-        if reported and rng.random() < 0.15:
+        if reported and rng.random() < 0.22:
             child, name, quantity = rng.choice(reported)
         else:
             child = rng.randint(max(1, children - 6), children + 1)
@@ -48,10 +48,10 @@ def gen(stage, rng):
     for name in venues:
         call("quote", name, main_side, 100 + rng.choice((-1, 0, 0, 1)), unit * rng.choice((5, 10, 13, 20)))
     if stage >= 2:
-        for _ in range(rng.randint(1, 3)):
+        for _ in range(rng.randint(2, 5)):
             tier()
     submit()
-    for _ in range(rng.randint(5, 45)):
+    for _ in range(rng.randint(10, 55)):
         r = rng.random()
         if r < 0.18:
             quote()
@@ -81,9 +81,9 @@ def gen(stage, rng):
 def large(stage, rng):
     if stage < 3:
         return None
-    venues = [f"V{n}" for n in range(8)]
+    venues = [f"V{n}" for n in range(4)]
     calls = [["addVenue", [v, 10 * n, 100]] for n, v in enumerate(venues)]
-    rounds, children = 15_000, 0
+    rounds, children = 20_000, 0
     calls.append(["submit", ["big", "buy", 100 * rounds, 10**6]])
     for n in range(1, rounds + 1):
         venue = rng.choice(venues)
@@ -95,10 +95,12 @@ def large(stage, rng):
         calls.append(["quote", [venue, "buy", price, 100]])
         calls.append(["route", [order]])
         children += 1
-        calls.append(["fill", [children, f"f{n}", 40]])
+        calls += [["fill", [children, f"f{n}{part}", 20]] for part in "ab"]
         if n % 3 == 0:  # the others stay open
             calls.append(["done", [children, 40]])
         calls.append(["status", [order]])
+        calls.append(["route", ["big"]])
+        calls += [["status", ["big"]]] * 3
         if n % 1000 == 0:
             calls.append(["addTier", [venue, n, rng.randint(-20, 20)]])
     return {"init": [], "calls": calls}

@@ -28,11 +28,7 @@ class Strategy:
         return self.state in (State.STARTING, State.RUNNING)
 
     def can_start(self, now: int) -> bool:
-        return (
-            self.state is State.WAITING
-            and self.retry_at <= now
-            and all(need.state is State.RUNNING for need in self.needs)
-        )
+        return self.state is State.WAITING and self.retry_at <= now and all(need.state is State.RUNNING for need in self.needs)
 
     def start(self) -> None:
         self.state = State.STARTING

@@ -61,7 +61,7 @@ def large(stage, rng):
         return None
     symbols = [f"S{i}" for i in range(4000)]
     calls = [["addSymbol", ["X", s]] for s in symbols]
-    walls, desks = [f"wall{i}" for i in range(5)], [f"desk{i}" for i in range(40)]
+    walls, desks = [f"wall{i}" for i in range(10)], [f"desk{i}" for i in range(20)]
     calls += [["watch", [w, s]] for w in walls for s in symbols]
     calls += [["watch", [d, s]] for d in desks for s in rng.sample(symbols, 200)]
     # Number 1 is lost, so every symbol needs a snapshot.
@@ -69,7 +69,7 @@ def large(stage, rng):
     calls.append(["update", ["X", n, "S0", "BID", 1, 1]])
     deep, best = symbols[:5], {}
     for s in symbols:
-        depth = 10000 if s in deep else 3
+        depth = 15000 if s in deep else 3
         bids = [[20000 - i, rng.randint(1, 500)] for i in range(depth)]
         asks = [[20001 + i, rng.randint(1, 500)] for i in range(depth)]
         rng.shuffle(bids)
@@ -91,7 +91,7 @@ def large(stage, rng):
             price, size = best[s][k] + away * rng.randint(1, 3), rng.randint(1, 500)
         calls.append(["update", ["X", n, s, "BID" if bid else "ASK", price, size]])
         if i % 4 == 0:
-            calls.append(["poll", [rng.choice(walls), 2]])
+            calls.append(["poll", [rng.choice(walls), 1]])
         elif i % 4 == 1:
             calls.append(["poll", [rng.choice(desks), 10]])
     return {"init": [], "calls": calls}

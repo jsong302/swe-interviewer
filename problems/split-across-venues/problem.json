@@ -1,1 +1,1235 @@
-{"id":"split-across-venues","round":"assist","entry":{"python":"Router","python_file":"router.py","java_class":"Router","cpp_file":"router.h"},"stages":[]}
+{
+ "id": "split-across-venues",
+ "round": "assist",
+ "title": "Orders across venues",
+ "topics": [
+  "execution",
+  "trading costs",
+  "order management"
+ ],
+ "entry": {
+  "python": "Router",
+  "python_file": "router.py",
+  "java_class": "Router",
+  "cpp_file": "router.h"
+ },
+ "limit_ms": {
+  "python": 5000,
+  "java": 2500,
+  "cpp": 800
+ },
+ "opening": "Follow one child from the moment it is sent until nothing about it can change any more. Which files know something about it on the way?",
+ "stages": [
+  {
+   "title": "Fix the bugs",
+   "prompt": "Two separate problems were reported.\n\nOn days when fill reports come in late, the firm ends up with more shares than some orders asked for. On the same days the router turns away reports that the venues say are right.\n\nSome orders that went to more than one venue never complete. The venues show the last shares as filled, and the router shows them as open.\n\nFind and fix both. The README is right and the code is wrong.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged",
+    "cpp": "unchanged"
+   },
+   "examples": [
+    {
+     "name": "The best price after fees comes first",
+     "init": [],
+     "calls": [
+      [
+       "addVenue",
+       [
+        "NORTH",
+        30,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "SOUTH",
+        -20,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "WEST",
+        0,
+        50
+       ]
+      ],
+      [
+       "quote",
+       [
+        "NORTH",
+        "buy",
+        1000,
+        300
+       ]
+      ],
+      [
+       "quote",
+       [
+        "SOUTH",
+        "buy",
+        1000,
+        200
+       ]
+      ],
+      [
+       "quote",
+       [
+        "WEST",
+        "buy",
+        1001,
+        500
+       ]
+      ],
+      [
+       "submit",
+       [
+        "a",
+        "buy",
+        620,
+        1001
+       ]
+      ],
+      [
+       "status",
+       [
+        "a"
+       ]
+      ],
+      [
+       "submit",
+       [
+        "b",
+        "buy",
+        400,
+        1000
+       ]
+      ],
+      [
+       "quote",
+       [
+        "NORTH",
+        "sell",
+        999,
+        100
+       ]
+      ],
+      [
+       "quote",
+       [
+        "SOUTH",
+        "sell",
+        999,
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "c",
+        "sell",
+        200,
+        999
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      null,
+      null,
+      null,
+      [
+       "1 SOUTH 200 1000",
+       "2 NORTH 300 1000",
+       "3 WEST 100 1001"
+      ],
+      [
+       0,
+       600,
+       20,
+       0
+      ],
+      [],
+      null,
+      null,
+      [
+       "4 SOUTH 100 999",
+       "5 NORTH 100 999"
+      ]
+     ]
+    },
+    {
+     "name": "Open shares count against the shown size",
+     "init": [],
+     "calls": [
+      [
+       "addVenue",
+       [
+        "NORTH",
+        30,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "SOUTH",
+        -20,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "WEST",
+        0,
+        50
+       ]
+      ],
+      [
+       "quote",
+       [
+        "WEST",
+        "buy",
+        1000,
+        300
+       ]
+      ],
+      [
+       "submit",
+       [
+        "a",
+        "buy",
+        200,
+        1000
+       ]
+      ],
+      [
+       "submit",
+       [
+        "b",
+        "buy",
+        200,
+        1000
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "f1",
+        150
+       ]
+      ],
+      [
+       "route",
+       [
+        "b"
+       ]
+      ],
+      [
+       "done",
+       [
+        1,
+        150
+       ]
+      ],
+      [
+       "route",
+       [
+        "b"
+       ]
+      ],
+      [
+       "done",
+       [
+        1,
+        150
+       ]
+      ],
+      [
+       "status",
+       [
+        "a"
+       ]
+      ],
+      [
+       "status",
+       [
+        "b"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      null,
+      [
+       "1 WEST 200 1000"
+      ],
+      [
+       "2 WEST 100 1000"
+      ],
+      true,
+      [],
+      true,
+      [
+       "3 WEST 50 1000"
+      ],
+      false,
+      [
+       150,
+       0,
+       50,
+       15000000
+      ],
+      [
+       0,
+       150,
+       50,
+       0
+      ]
+     ]
+    },
+    {
+     "name": "A fill is reported after done",
+     "init": [],
+     "calls": [
+      [
+       "addVenue",
+       [
+        "NORTH",
+        30,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "SOUTH",
+        -20,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "WEST",
+        0,
+        50
+       ]
+      ],
+      [
+       "quote",
+       [
+        "WEST",
+        "buy",
+        1000,
+        500
+       ]
+      ],
+      [
+       "submit",
+       [
+        "a",
+        "buy",
+        300,
+        1000
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "f1",
+        100
+       ]
+      ],
+      [
+       "done",
+       [
+        1,
+        250
+       ]
+      ],
+      [
+       "status",
+       [
+        "a"
+       ]
+      ],
+      [
+       "route",
+       [
+        "a"
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "f2",
+        150
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "f3",
+        50
+       ]
+      ],
+      [
+       "status",
+       [
+        "a"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      null,
+      [
+       "1 WEST 300 1000"
+      ],
+      true,
+      true,
+      [
+       100,
+       150,
+       50,
+       10000000
+      ],
+      [
+       "2 WEST 50 1000"
+      ],
+      true,
+      false,
+      [
+       250,
+       50,
+       0,
+       25000000
+      ]
+     ]
+    },
+    {
+     "name": "Two venues fill one order",
+     "init": [],
+     "calls": [
+      [
+       "addVenue",
+       [
+        "NORTH",
+        30,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "SOUTH",
+        -20,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "WEST",
+        0,
+        50
+       ]
+      ],
+      [
+       "quote",
+       [
+        "NORTH",
+        "buy",
+        1000,
+        100
+       ]
+      ],
+      [
+       "quote",
+       [
+        "SOUTH",
+        "buy",
+        1000,
+        100
+       ]
+      ],
+      [
+       "submit",
+       [
+        "a",
+        "buy",
+        200,
+        1000
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "1",
+        100
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "1",
+        100
+       ]
+      ],
+      [
+       "fill",
+       [
+        2,
+        "1",
+        100
+       ]
+      ],
+      [
+       "status",
+       [
+        "a"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      null,
+      null,
+      [
+       "1 SOUTH 100 1000",
+       "2 NORTH 100 1000"
+      ],
+      true,
+      false,
+      true,
+      [
+       200,
+       0,
+       0,
+       20001000
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Fees that change with volume",
+   "prompt": "Venues lower their fee once a client has traded enough there.\n\nAdd `addTier(venue, volume, fee)`. Once `volume` shares have been filled at the venue, every further share costs `fee`. If several tiers have been reached, the one with the highest volume counts. The fee given to `addVenue` holds until the first tier is reached. The call returns false, and changes nothing, if the venue is unknown or already has a tier for that volume. `volume` is at least 1.\n\nThe volume of a venue is every share filled there since the router started, for all orders and both sides. Shares count one by one, so one fill can be charged at two or more fees. A tier can be added at any time, even after its volume has been reached. It then applies from the next share on. What was charged before never changes.\n\nThe ranking uses the fee that the venue would charge for its next share. All rules in the README still apply.",
+   "signatures": {
+    "python": "addTier(venue, volume, fee) -> bool",
+    "java": "boolean addTier(String venue, long volume, long fee)",
+    "cpp": "bool addTier(const std::string& venue, long long volume, long long fee)"
+   },
+   "examples": [
+    {
+     "name": "One fill, two fees",
+     "init": [],
+     "calls": [
+      [
+       "addVenue",
+       [
+        "NORTH",
+        30,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "SOUTH",
+        -20,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "WEST",
+        0,
+        50
+       ]
+      ],
+      [
+       "addTier",
+       [
+        "NORTH",
+        150,
+        10
+       ]
+      ],
+      [
+       "addTier",
+       [
+        "NORTH",
+        150,
+        5
+       ]
+      ],
+      [
+       "addTier",
+       [
+        "EAST",
+        100,
+        0
+       ]
+      ],
+      [
+       "quote",
+       [
+        "NORTH",
+        "buy",
+        1000,
+        400
+       ]
+      ],
+      [
+       "submit",
+       [
+        "a",
+        "buy",
+        300,
+        1000
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "f1",
+        100
+       ]
+      ],
+      [
+       "status",
+       [
+        "a"
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "f2",
+        200
+       ]
+      ],
+      [
+       "status",
+       [
+        "a"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      null,
+      [
+       "1 NORTH 300 1000"
+      ],
+      true,
+      [
+       100,
+       200,
+       0,
+       10003000
+      ],
+      true,
+      [
+       300,
+       0,
+       0,
+       30006000
+      ]
+     ]
+    },
+    {
+     "name": "A tier changes the ranking",
+     "init": [],
+     "calls": [
+      [
+       "addVenue",
+       [
+        "NORTH",
+        30,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "SOUTH",
+        -20,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "WEST",
+        0,
+        50
+       ]
+      ],
+      [
+       "addTier",
+       [
+        "NORTH",
+        100,
+        -40
+       ]
+      ],
+      [
+       "quote",
+       [
+        "NORTH",
+        "buy",
+        1000,
+        200
+       ]
+      ],
+      [
+       "quote",
+       [
+        "SOUTH",
+        "buy",
+        1000,
+        200
+       ]
+      ],
+      [
+       "submit",
+       [
+        "a",
+        "buy",
+        400,
+        1000
+       ]
+      ],
+      [
+       "fill",
+       [
+        2,
+        "f1",
+        100
+       ]
+      ],
+      [
+       "quote",
+       [
+        "NORTH",
+        "buy",
+        1000,
+        300
+       ]
+      ],
+      [
+       "quote",
+       [
+        "SOUTH",
+        "buy",
+        1000,
+        300
+       ]
+      ],
+      [
+       "submit",
+       [
+        "b",
+        "buy",
+        200,
+        1000
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      null,
+      null,
+      [
+       "1 SOUTH 200 1000",
+       "2 NORTH 200 1000"
+      ],
+      true,
+      null,
+      null,
+      [
+       "3 NORTH 200 1000"
+      ]
+     ]
+    },
+    {
+     "name": "Added after the volume was reached",
+     "init": [],
+     "calls": [
+      [
+       "addVenue",
+       [
+        "NORTH",
+        30,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "SOUTH",
+        -20,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "WEST",
+        0,
+        50
+       ]
+      ],
+      [
+       "quote",
+       [
+        "WEST",
+        "sell",
+        1000,
+        200
+       ]
+      ],
+      [
+       "submit",
+       [
+        "a",
+        "sell",
+        200,
+        990
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "f1",
+        100
+       ]
+      ],
+      [
+       "addTier",
+       [
+        "WEST",
+        50,
+        100
+       ]
+      ],
+      [
+       "status",
+       [
+        "a"
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "f2",
+        100
+       ]
+      ],
+      [
+       "status",
+       [
+        "a"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      null,
+      [
+       "1 WEST 200 1000"
+      ],
+      true,
+      true,
+      [
+       100,
+       100,
+       0,
+       10000000
+      ],
+      true,
+      [
+       200,
+       0,
+       0,
+       19990000
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "title": "A long day",
+   "prompt": "One large order can now be cut into 20,000 children over a day, and thousands of them may be open at once. The router gets slower with every child, and by the afternoon it reacts too late.\n\nMake every call fast without changing any answer. A test with 20,000 children, 40,000 fills and up to 200,000 calls in total must finish within 5 seconds in Python, 2.5 seconds in Java or 0.8 seconds in C++. There are only a few venues, and each has only a few tiers. Prices keep moving, so children at one venue can be open at many different prices.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged",
+    "cpp": "unchanged"
+   },
+   "examples": [
+    {
+     "name": "The price moves away and comes back",
+     "init": [],
+     "calls": [
+      [
+       "addVenue",
+       [
+        "NORTH",
+        30,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "SOUTH",
+        -20,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "WEST",
+        0,
+        50
+       ]
+      ],
+      [
+       "quote",
+       [
+        "WEST",
+        "buy",
+        1000,
+        200
+       ]
+      ],
+      [
+       "submit",
+       [
+        "a",
+        "buy",
+        300,
+        1002
+       ]
+      ],
+      [
+       "quote",
+       [
+        "WEST",
+        "buy",
+        1001,
+        200
+       ]
+      ],
+      [
+       "route",
+       [
+        "a"
+       ]
+      ],
+      [
+       "quote",
+       [
+        "WEST",
+        "buy",
+        1000,
+        250
+       ]
+      ],
+      [
+       "submit",
+       [
+        "b",
+        "buy",
+        300,
+        1000
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "f1",
+        100
+       ]
+      ],
+      [
+       "done",
+       [
+        1,
+        100
+       ]
+      ],
+      [
+       "route",
+       [
+        "b"
+       ]
+      ],
+      [
+       "status",
+       [
+        "a"
+       ]
+      ],
+      [
+       "status",
+       [
+        "b"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      null,
+      [
+       "1 WEST 200 1000"
+      ],
+      null,
+      [
+       "2 WEST 100 1001"
+      ],
+      null,
+      [
+       "3 WEST 50 1000"
+      ],
+      true,
+      true,
+      [
+       "4 WEST 100 1000"
+      ],
+      [
+       100,
+       100,
+       100,
+       10000000
+      ],
+      [
+       0,
+       150,
+       150,
+       0
+      ]
+     ]
+    },
+    {
+     "name": "Refused messages change nothing",
+     "init": [],
+     "calls": [
+      [
+       "addVenue",
+       [
+        "NORTH",
+        30,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "SOUTH",
+        -20,
+        100
+       ]
+      ],
+      [
+       "addVenue",
+       [
+        "WEST",
+        0,
+        50
+       ]
+      ],
+      [
+       "quote",
+       [
+        "SOUTH",
+        "buy",
+        1000,
+        200
+       ]
+      ],
+      [
+       "submit",
+       [
+        "a",
+        "buy",
+        200,
+        1000
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "f1",
+        150
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "f1",
+        50
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "f2",
+        100
+       ]
+      ],
+      [
+       "done",
+       [
+        1,
+        100
+       ]
+      ],
+      [
+       "done",
+       [
+        1,
+        250
+       ]
+      ],
+      [
+       "status",
+       [
+        "a"
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        "f2",
+        50
+       ]
+      ],
+      [
+       "done",
+       [
+        1,
+        200
+       ]
+      ],
+      [
+       "done",
+       [
+        1,
+        200
+       ]
+      ],
+      [
+       "status",
+       [
+        "a"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      null,
+      [
+       "1 SOUTH 200 1000"
+      ],
+      true,
+      false,
+      false,
+      false,
+      false,
+      [
+       150,
+       50,
+       0,
+       14997000
+      ],
+      true,
+      true,
+      false,
+      [
+       200,
+       0,
+       0,
+       19996000
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "hints": [
+  "Task 1: draw one child as a bar of shares. Mark which part is filled, open or free after each message, and compare that with rules 1 and 2.",
+  "Task 1: for the orders that never complete, list the ways in which a correct report can be refused. What does each check compare?",
+  "Task 2: which places in the repo use a fee, and at what moment does each one need it?",
+  "Task 2: decide exactly when a fill counts towards the volume. What must have been checked before that?",
+  "Task 3: write down what one call to `route` looks at when there are 20,000 children. More than one question is answered by adding everything up again.",
+  "Task 3: if you keep a running number, list every event that must change it, including the ones that are refused.",
+  "Task 3: read rule 5 once more. What exactly are open shares counted by?"
+ ],
+ "probes": [
+  "How would you prove to a risk manager that an order can never be filled for more than its quantity?",
+  "Which files did you share for the fee task, and what would the assistant have guessed wrong without them?",
+  "A venue says it is done with a child, and the missing fill report never comes. What should happen, and who decides?",
+  "Is the best price after fees always the best venue to send to? What else would you want to know about a venue?",
+  "You now keep running numbers next to the children. How would you notice in production that they have drifted apart?",
+  "How would you check that the fast version gives the same answers as the old one?"
+ ],
+ "checklist": [
+  "Reads the README rules and can say when a share is open, filled or free",
+  "Explains the cause of each bug before changing code, and names the rule it breaks",
+  "Frees the shares beyond the total at once, and keeps the late ones open",
+  "Gives the assistant precise requests with the rule and all files that the change touches",
+  "Checks that a refused or repeated fill changes no volume, no fee and no count",
+  "Splits a fill at a tier, and keeps what was charged before",
+  "Makes the ranking use the fee of the next share, on both sides",
+  "Finds every place that adds up all children or all fills, and states the cost before and after",
+  "Keeps running numbers in one place, and by price as rule 5 demands",
+  "Compares the fast version with the slow one on random calls, or proposes to"
+ ]
+}

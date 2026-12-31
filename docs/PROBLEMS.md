@@ -139,7 +139,7 @@ one file can break a rule kept in another.
 |---|---|
 | `repo/README.md` | What the program does, what each file is for (by name without extension), and four to six numbered **rules** it must always keep. All rules the tests rely on are here or in a task. |
 | `repo/python/*.py`, `repo/java/*.java`, `repo/cpp/*.h`, `*.cpp` | Five to nine files (up to 14 in C++, where headers count), 200 to 450 lines in total per language, no file over 120. Flat: no folders, no packages. Python files must not share a name with a standard module. One class is the entry, and it works in memory. |
-| `fixed/python/`, `fixed/java/`, `fixed/cpp/` | The complete program with all three tasks done |
+| `fixed/python/`, `fixed/java/`, `fixed/cpp/` | The complete program with all three tasks done. It holds every file name in `repo`, changed or not, and may add files. The size limits above are for `repo` only |
 | `wrong/<name>/stage`, `wrong/<name>/python/`, `java/`, `cpp/` | At least three plausible mistakes, with every language used at least once: `stage` holds the task number whose tests must catch it, and the folders hold only the files that differ from `fixed`. One language per mistake is enough. Make them mistakes an AI assistant would make when it was not shown a file or a rule. |
 | `slow/<name>/` | The same layout: correct but too slow for a task's large test, in every language |
 | `simple.py` | One file, slow and obviously correct, written with a different idea |

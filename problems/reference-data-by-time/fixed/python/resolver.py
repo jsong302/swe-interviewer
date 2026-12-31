@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from fact import Fact
 from history import History
 from item import Item
-from fact import Fact
 
 SYMBOL = "symbol"
 

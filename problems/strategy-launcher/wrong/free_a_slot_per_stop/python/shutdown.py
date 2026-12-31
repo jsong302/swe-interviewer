@@ -2,7 +2,7 @@ from collections.abc import Iterable
 
 from journal import Journal
 from slots import Slots
-from strategy import State, Strategy
+from strategy import Strategy
 
 
 class Shutdown:

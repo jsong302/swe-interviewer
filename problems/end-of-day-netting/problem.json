@@ -1,1 +1,1464 @@
-{"id":"end-of-day-netting","round":"assist","entry":{"python":"SettlementDesk","python_file":"settlement_desk.py","java_class":"SettlementDesk","cpp_file":"settlement_desk.h"},"stages":[{"examples":[]},{"examples":[]},{"examples":[]}]}
+{
+ "id": "end-of-day-netting",
+ "round": "assist",
+ "title": "End-of-day netting",
+ "topics": [
+  "trade settlement",
+  "money"
+ ],
+ "entry": {
+  "python": "SettlementDesk",
+  "python_file": "settlement_desk.py",
+  "java_class": "SettlementDesk",
+  "cpp_file": "settlement_desk.h"
+ },
+ "limit_ms": {
+  "python": 6000,
+  "java": 3000,
+  "cpp": 1500
+ },
+ "stages": [
+  {
+   "title": "Fix the bugs",
+   "prompt": "Members reported two problems.\n\nSeveral members say that their cash is wrong by a few cents. When they add up their trades themselves, using the latest sizes and prices, they get a slightly different amount. It never happens on a day without changes to trades.\n\nOn Tuesday the connection to the exchange dropped. When it came back, the exchange sent some messages again. In the evening, one member found shares in its statement from a trade that had been cancelled hours before.\n\nFind the cause of each problem and fix it. Everything else must keep working as the README describes. Keep the changes small. No method of `SettlementDesk` changes its parameters or its return type.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged",
+    "cpp": "unchanged"
+   },
+   "examples": [
+    {
+     "name": "A normal day",
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T2",
+        "birch",
+        "ash",
+        "ACME",
+        40,
+        101
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T3",
+        "birch",
+        "cedar",
+        "BOLT",
+        10,
+        2500
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "shares",
+       [
+        "ash",
+        "ACME"
+       ]
+      ],
+      [
+       "cash",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "mostOwing",
+       [
+        5
+       ]
+      ],
+      [
+       "closeDay",
+       []
+      ],
+      [
+       "cash",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "statement",
+       [
+        1,
+        "birch"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      false,
+      60,
+      -5962,
+      [
+       "birch",
+       "ash"
+      ],
+      1,
+      0,
+      [
+       "ACME -60",
+       "BOLT 10",
+       "CASH -19045"
+      ]
+     ]
+    },
+    {
+     "name": "A new price",
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        150
+       ]
+      ],
+      [
+       "cash",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "cash",
+       [
+        "birch"
+       ]
+      ],
+      [
+       "amend",
+       [
+        "T1",
+        2,
+        100,
+        160
+       ]
+      ],
+      [
+       "cash",
+       [
+        "ash"
+       ]
+      ],
+      [
+       "cash",
+       [
+        "birch"
+       ]
+      ],
+      [
+       "statement",
+       [
+        1,
+        "ash"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      -15002,
+      14998,
+      true,
+      -16002,
+      15998,
+      [
+       "ACME 100",
+       "CASH -16002"
+      ]
+     ]
+    },
+    {
+     "name": "After the connection came back",
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T2",
+        "ash",
+        "cedar",
+        "BOLT",
+        10,
+        100
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "T1",
+        2
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T2",
+        "ash",
+        "cedar",
+        "BOLT",
+        10,
+        100
+       ]
+      ],
+      [
+       "shares",
+       [
+        "ash",
+        "ACME"
+       ]
+      ],
+      [
+       "shares",
+       [
+        "ash",
+        "BOLT"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      false,
+      false,
+      0,
+      10
+     ]
+    },
+    {
+     "name": "Messages overtake each other",
+     "init": [],
+     "calls": [
+      [
+       "amend",
+       [
+        "T1",
+        3,
+        50,
+        100
+       ]
+      ],
+      [
+       "amend",
+       [
+        "T1",
+        2,
+        70,
+        100
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "amend",
+       [
+        "T1",
+        2,
+        70,
+        100
+       ]
+      ],
+      [
+       "shares",
+       [
+        "ash",
+        "ACME"
+       ]
+      ],
+      [
+       "cash",
+       [
+        "birch"
+       ]
+      ]
+     ],
+     "expected": [
+      false,
+      false,
+      true,
+      false,
+      50,
+      4999
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "name": "The cancel comes first, twice",
+     "init": [],
+     "calls": [
+      [
+       "cancel",
+       [
+        "T1",
+        2
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "T1",
+        2
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "statement",
+       [
+        1,
+        "ash"
+       ]
+      ]
+     ],
+     "expected": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      []
+     ]
+    },
+    {
+     "name": "An old change after a cancel",
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "T1",
+        3
+       ]
+      ],
+      [
+       "amend",
+       [
+        "T1",
+        2,
+        50,
+        100
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "T1",
+        3
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "statement",
+       [
+        1,
+        "ash"
+       ]
+      ],
+      [
+       "mostOwing",
+       [
+        3
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      false,
+      false,
+      false,
+      [],
+      []
+     ]
+    },
+    {
+     "name": "Changes on the days after",
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        101
+       ]
+      ],
+      [
+       "closeDay",
+       []
+      ],
+      [
+       "amend",
+       [
+        "T1",
+        2,
+        100,
+        100
+       ]
+      ],
+      [
+       "statement",
+       [
+        2,
+        "ash"
+       ]
+      ],
+      [
+       "closeDay",
+       []
+      ],
+      [
+       "cancel",
+       [
+        "T1",
+        3
+       ]
+      ],
+      [
+       "statement",
+       [
+        3,
+        "ash"
+       ]
+      ],
+      [
+       "statement",
+       [
+        3,
+        "birch"
+       ]
+      ],
+      [
+       "statement",
+       [
+        2,
+        "birch"
+       ]
+      ],
+      [
+       "statement",
+       [
+        1,
+        "birch"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      1,
+      true,
+      [
+       "CASH 101"
+      ],
+      2,
+      true,
+      [
+       "ACME -100",
+       "CASH 10001"
+      ],
+      [
+       "ACME 100",
+       "CASH -9999"
+      ],
+      [
+       "CASH -99"
+      ],
+      [
+       "ACME -100",
+       "CASH 10098"
+      ]
+     ]
+    },
+    {
+     "name": "Both sides",
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "ash",
+        "ACME",
+        10,
+        1
+       ]
+      ],
+      [
+       "statement",
+       [
+        1,
+        "ash"
+       ]
+      ],
+      [
+       "amend",
+       [
+        "T1",
+        2,
+        100,
+        100
+       ]
+      ],
+      [
+       "amend",
+       [
+        "T1",
+        3,
+        101,
+        100
+       ]
+      ],
+      [
+       "statement",
+       [
+        1,
+        "ash"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "T1",
+        4
+       ]
+      ],
+      [
+       "statement",
+       [
+        1,
+        "ash"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      [
+       "CASH -2"
+      ],
+      true,
+      true,
+      [
+       "CASH -4"
+      ],
+      true,
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Put a trade on hold",
+   "prompt": "Sometimes a member says that a trade is wrong. Our staff then wants to take it out of the netting until the two members agree. Add `hold(id)` and `release(id)` to `SettlementDesk`.\n\nA trade on hold does not count, as if it had been cancelled, but it can come back. `release` makes it count again, in its latest version. A trade can stay on hold for days, and it can be held and released any number of times.\n\nThe exchange knows nothing about this and keeps sending messages. `amend` and `cancel` for a trade on hold take effect and return the same as for any other trade, but a new version only starts to count when the trade is released. Repeated messages for it are ignored as usual.\n\n`hold` returns true if the trade was counting until now. It returns false and does nothing if the trade is unknown, cancelled, or already on hold. `release` returns true if the trade was on hold, and otherwise returns false and does nothing.\n\nAll the rules in the README hold here as well.",
+   "signatures": {
+    "python": "hold(id: str) -> bool; release(id: str) -> bool",
+    "java": "boolean hold(String id); boolean release(String id)",
+    "cpp": "bool hold(const std::string& id); bool release(const std::string& id)"
+   },
+   "examples": [
+    {
+     "name": "Out and in again",
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T2",
+        "ash",
+        "birch",
+        "ACME",
+        20,
+        100
+       ]
+      ],
+      [
+       "hold",
+       [
+        "T1"
+       ]
+      ],
+      [
+       "hold",
+       [
+        "T1"
+       ]
+      ],
+      [
+       "shares",
+       [
+        "ash",
+        "ACME"
+       ]
+      ],
+      [
+       "release",
+       [
+        "T1"
+       ]
+      ],
+      [
+       "release",
+       [
+        "T1"
+       ]
+      ],
+      [
+       "shares",
+       [
+        "ash",
+        "ACME"
+       ]
+      ],
+      [
+       "hold",
+       [
+        "T9"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      false,
+      20,
+      true,
+      false,
+      120,
+      false
+     ]
+    },
+    {
+     "name": "Overnight",
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "closeDay",
+       []
+      ],
+      [
+       "hold",
+       [
+        "T1"
+       ]
+      ],
+      [
+       "statement",
+       [
+        1,
+        "ash"
+       ]
+      ],
+      [
+       "statement",
+       [
+        2,
+        "ash"
+       ]
+      ],
+      [
+       "closeDay",
+       []
+      ],
+      [
+       "release",
+       [
+        "T1"
+       ]
+      ],
+      [
+       "statement",
+       [
+        2,
+        "ash"
+       ]
+      ],
+      [
+       "statement",
+       [
+        3,
+        "ash"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      1,
+      true,
+      [
+       "ACME 100",
+       "CASH -10001"
+      ],
+      [
+       "ACME -100",
+       "CASH 10001"
+      ],
+      2,
+      true,
+      [
+       "ACME -100",
+       "CASH 10001"
+      ],
+      [
+       "ACME 100",
+       "CASH -10001"
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "name": "A new version on hold",
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        101
+       ]
+      ],
+      [
+       "hold",
+       [
+        "T1"
+       ]
+      ],
+      [
+       "amend",
+       [
+        "T1",
+        2,
+        70,
+        101
+       ]
+      ],
+      [
+       "statement",
+       [
+        1,
+        "ash"
+       ]
+      ],
+      [
+       "mostOwing",
+       [
+        2
+       ]
+      ],
+      [
+       "amend",
+       [
+        "T1",
+        2,
+        70,
+        101
+       ]
+      ],
+      [
+       "release",
+       [
+        "T1"
+       ]
+      ],
+      [
+       "statement",
+       [
+        1,
+        "ash"
+       ]
+      ],
+      [
+       "statement",
+       [
+        1,
+        "birch"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      [],
+      [],
+      false,
+      true,
+      [
+       "ACME 70",
+       "CASH -7071"
+      ],
+      [
+       "ACME -70",
+       "CASH 7069"
+      ]
+     ]
+    },
+    {
+     "name": "A cancel on hold",
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        101
+       ]
+      ],
+      [
+       "closeDay",
+       []
+      ],
+      [
+       "hold",
+       [
+        "T1"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "T1",
+        2
+       ]
+      ],
+      [
+       "release",
+       [
+        "T1"
+       ]
+      ],
+      [
+       "hold",
+       [
+        "T1"
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        101
+       ]
+      ],
+      [
+       "statement",
+       [
+        2,
+        "ash"
+       ]
+      ],
+      [
+       "statement",
+       [
+        1,
+        "ash"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      1,
+      true,
+      true,
+      false,
+      false,
+      false,
+      [
+       "ACME -100",
+       "CASH 10102"
+      ],
+      [
+       "ACME 100",
+       "CASH -10102"
+      ]
+     ]
+    },
+    {
+     "name": "Before the trade",
+     "init": [],
+     "calls": [
+      [
+       "amend",
+       [
+        "T1",
+        2,
+        50,
+        100
+       ]
+      ],
+      [
+       "hold",
+       [
+        "T1"
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "hold",
+       [
+        "T1"
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "shares",
+       [
+        "ash",
+        "ACME"
+       ]
+      ],
+      [
+       "release",
+       [
+        "T1"
+       ]
+      ],
+      [
+       "shares",
+       [
+        "ash",
+        "ACME"
+       ]
+      ]
+     ],
+     "expected": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      0,
+      true,
+      50
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Ten thousand members",
+   "prompt": "The house is growing, and the program is far too slow for the new size. Make it fast.\n\nThere are now 10,000 members and 50 symbols. The test runs three days with 20,000 messages each: new trades, amendments, cancels, holds and releases. After every message somebody asks a question. Half of the questions are `mostOwing(5)`, because the risk team watches the largest debts all the time. The others ask for the cash of a member, or for its statement on any day so far.\n\nAll of this must take at most 6 seconds in Python, 3 seconds in Java or 1.5 seconds in C++. All answers must stay exactly the same, and all rules still hold. You may change any file and the methods inside it, but `SettlementDesk` keeps its methods.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged",
+    "cpp": "unchanged"
+   },
+   "examples": [
+    {
+     "name": "The largest debts",
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "elm",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T2",
+        "birch",
+        "elm",
+        "ACME",
+        200,
+        100
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T3",
+        "cedar",
+        "elm",
+        "BOLT",
+        300,
+        100
+       ]
+      ],
+      [
+       "mostOwing",
+       [
+        2
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "T3",
+        2
+       ]
+      ],
+      [
+       "mostOwing",
+       [
+        2
+       ]
+      ],
+      [
+       "amend",
+       [
+        "T1",
+        2,
+        300,
+        100
+       ]
+      ],
+      [
+       "mostOwing",
+       [
+        5
+       ]
+      ],
+      [
+       "closeDay",
+       []
+      ],
+      [
+       "mostOwing",
+       [
+        5
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      [
+       "cedar",
+       "birch"
+      ],
+      true,
+      [
+       "birch",
+       "ash"
+      ],
+      true,
+      [
+       "ash",
+       "birch"
+      ],
+      1,
+      []
+     ]
+    },
+    {
+     "name": "Three statements",
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "T1",
+        "ash",
+        "birch",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T2",
+        "birch",
+        "ash",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "statement",
+       [
+        1,
+        "ash"
+       ]
+      ],
+      [
+       "closeDay",
+       []
+      ],
+      [
+       "trade",
+       [
+        "T3",
+        "ash",
+        "birch",
+        "BOLT",
+        10,
+        100
+       ]
+      ],
+      [
+       "amend",
+       [
+        "T1",
+        2,
+        60,
+        100
+       ]
+      ],
+      [
+       "closeDay",
+       []
+      ],
+      [
+       "statement",
+       [
+        1,
+        "ash"
+       ]
+      ],
+      [
+       "statement",
+       [
+        2,
+        "ash"
+       ]
+      ],
+      [
+       "statement",
+       [
+        3,
+        "ash"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      [
+       "CASH -2"
+      ],
+      1,
+      true,
+      true,
+      2,
+      [
+       "CASH -2"
+      ],
+      [
+       "ACME -40",
+       "BOLT 10",
+       "CASH 2999"
+      ],
+      []
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "name": "Equal debts",
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "T1",
+        "cedar",
+        "elm",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T2",
+        "ash",
+        "elm",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "trade",
+       [
+        "T3",
+        "birch",
+        "elm",
+        "ACME",
+        100,
+        100
+       ]
+      ],
+      [
+       "mostOwing",
+       [
+        2
+       ]
+      ],
+      [
+       "mostOwing",
+       [
+        9
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "T2",
+        2
+       ]
+      ],
+      [
+       "mostOwing",
+       [
+        9
+       ]
+      ],
+      [
+       "cancel",
+       [
+        "T1",
+        2
+       ]
+      ],
+      [
+       "mostOwing",
+       [
+        9
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      [
+       "ash",
+       "birch"
+      ],
+      [
+       "ash",
+       "birch",
+       "cedar"
+      ],
+      true,
+      [
+       "birch",
+       "cedar"
+      ],
+      true,
+      [
+       "birch"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "opening": "Before you ask the assistant for anything: what happens in these files when a trade from yesterday gets a new price today, and which rules in the README worry you most?",
+ "hints": [
+  "For the wrong cents, take one trade and one amendment and write down every booking with its fee. Then do the same for a member who had the right price from the start.",
+  "Rule 4 says that a member gets back exactly what it was charged. Work out by hand what is given back for a trade of 150 dollars.",
+  "For the cancelled trade, ask what the program still knows about a trade after its cancel. How does it tell a repeated trade from a new one? There is a second way to reach the same situation, with the messages in another order.",
+  "For `hold`, list what can happen to a trade while it is on hold, and what each event must and must not book. Then look for one place in the code where that can be decided once.",
+  "For the speed, look at how each question is answered. Which questions go through everything that was booked, and which one does it once for every member?",
+  "For the largest debts, only two members change with each trade. Look for a way to keep all members in order that makes moving one of them cheap."
+ ],
+ "probes": [
+  "Which files did you share with the assistant for this change, and what could it not know without the others?",
+  "The program must survive a crash in the middle of the day. What would you write down, and when?",
+  "The assistant's change passes all visible tests. What do you check before you accept it?",
+  "How would you prove each evening that no share and no cent was lost?",
+  "Early changes are kept until their trade arrives. What if it never does?",
+  "Two members ask for the same trade to be held, for different reasons. What would you change?"
+ ],
+ "checklist": [
+  "Reads the README and follows one trade through an amendment and a day end before asking for a change",
+  "Shows the wrong cents on one small example by hand, before looking for the cause",
+  "Repairs the fee where money is given back, and leaves the fee for normal trades alone",
+  "Keeps cancelled trades known, also when the cancel arrived before the trade",
+  "Gives the assistant the rule and every file that matters, not only the file to be changed",
+  "Lists all pairs of status and event for `hold` and checks the proposal against each",
+  "Books everything through one place, so that a trade can never be taken back twice",
+  "Finds both slow places: adding up all bookings, and ranking all members",
+  "Checks that kept totals leave ended days alone, drop zero lines and handle equal debts",
+  "Runs the tests after each accepted change, not only at the end"
+ ]
+}

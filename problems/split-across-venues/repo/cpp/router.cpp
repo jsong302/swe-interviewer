@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "ranking.h"
+
 bool Router::addVenue(const std::string& name, long long fee, long long lot) {
     if (findVenue(name) != nullptr) {
         return false;

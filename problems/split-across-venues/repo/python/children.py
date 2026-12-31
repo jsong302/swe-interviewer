@@ -25,8 +25,4 @@ class Children:
 
     def open_at(self, venue: Venue, side: Side, price: int) -> int:
         """Our open shares that count against what a venue shows."""
-        return sum(
-            child.open
-            for child in self._all
-            if child.venue is venue and child.order.side is side and child.price == price
-        )
+        return sum(child.open for child in self._all if child.venue is venue and child.order.side is side and child.price == price)
