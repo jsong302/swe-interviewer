@@ -1,0 +1,536 @@
+{
+ "id": "opening-price",
+ "round": "test",
+ "level": 1,
+ "title": "Opening price",
+ "about": "Find the one price at which a market opens, and how many shares trade at that price.",
+ "topics": [
+  "Algorithms",
+  "Performance",
+  "Numbers and rounding"
+ ],
+ "entry": {
+  "python": "opening",
+  "java_class": "OpeningPrice",
+  "java_method": "opening"
+ },
+ "limit_ms": {
+  "python": 4000,
+  "java": 2000,
+  "cpp": 500
+ },
+ "starter": {
+  "python": "def opening(buys, sells, last):\n    pass\n",
+  "java": "import java.util.*;\n\nclass OpeningPrice {\n    static long[] opening(int[][] buys, int[][] sells, int last) {\n        return null;\n    }\n}\n",
+  "cpp": "#include <array>\n#include <vector>\n\nstd::array<long long, 2> opening(const std::vector<std::array<int, 2>>& buys, const std::vector<std::array<int, 2>>& sells, int last) {\n    return {};\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Opening price",
+   "prompt": "Before the market opens, an exchange collects orders without trading. Then it picks one price, and all trades happen at that price. Write `opening(buys, sells, last)`, which returns the price and the number of shares that trade.\n\nEach row of `buys` is `[limit, size]`: somebody wants to buy `size` shares at `limit` or any lower price. Each row of `sells` is `[limit, size]`: somebody wants to sell `size` shares at `limit` or any higher price. An order may be filled in part. `last` is the price of yesterday's last trade.\n\nAt a given price, the shares wanted are the total size of all buy orders that accept it. The shares offered are the total size of all sell orders that accept it. The volume is the smaller of the two totals. The surplus is the difference between them, never negative.\n\nThe price can be any whole number from 1 to 1,000,000,000, also one that no order names. Take the price with the largest volume. If several share it, take the one of these with the smallest surplus. If several are still left, take the one of these closest to `last`. This always leaves exactly one price.\n\nReturn `[price, volume]`, or `[0, 0]` if no shares can trade at any price.\n\nIn the second example, every price from 100 to 110 gives the same volume and surplus, so `last` decides. In the third, 300 shares trade at any price from 100 to 105, but only from 103 up is there no surplus.\n\nLimits: each list has 0 to 100,000 rows, in no particular order, and limits may repeat. Limits, sizes and `last` are whole numbers from 1 to 1,000,000,000.",
+   "signatures": {
+    "python": "opening(buys, sells, last) -> list[int]",
+    "java": "static long[] opening(int[][] buys, int[][] sells, int last)",
+    "cpp": "std::array<long long, 2> opening(const std::vector<std::array<int, 2>>& buys, const std::vector<std::array<int, 2>>& sells, int last)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       [
+        103,
+        200
+       ],
+       [
+        101,
+        300
+       ],
+       [
+        100,
+        400
+       ]
+      ],
+      [
+       [
+        99,
+        300
+       ],
+       [
+        101,
+        300
+       ],
+       [
+        102,
+        500
+       ]
+      ],
+      100
+     ],
+     "expected": [
+      101,
+      500
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        110,
+        100
+       ]
+      ],
+      [
+       [
+        100,
+        100
+       ]
+      ],
+      104
+     ],
+     "expected": [
+      104,
+      100
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        105,
+        300
+       ],
+       [
+        102,
+        200
+       ]
+      ],
+      [
+       [
+        100,
+        300
+       ]
+      ],
+      100
+     ],
+     "expected": [
+      103,
+      300
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      [],
+      [],
+      50
+     ],
+     "expected": [
+      0,
+      0
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        10,
+        100
+       ]
+      ],
+      [],
+      10
+     ],
+     "expected": [
+      0,
+      0
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        10,
+        100
+       ]
+      ],
+      [
+       [
+        11,
+        100
+       ]
+      ],
+      10
+     ],
+     "expected": [
+      0,
+      0
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        10,
+        100
+       ]
+      ],
+      [
+       [
+        10,
+        300
+       ]
+      ],
+      99
+     ],
+     "expected": [
+      10,
+      100
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        90,
+        1000000000
+       ],
+       [
+        90,
+        1000000000
+       ],
+       [
+        90,
+        1000000000
+       ]
+      ],
+      [
+       [
+        80,
+        1000000000
+       ],
+       [
+        80,
+        1000000000
+       ],
+       [
+        80,
+        1000000000
+       ]
+      ],
+      1
+     ],
+     "expected": [
+      80,
+      3000000000
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        1000000000,
+        1000000000
+       ],
+       [
+        1000000000,
+        1000000000
+       ],
+       [
+        999999999,
+        1000000000
+       ]
+      ],
+      [
+       [
+        999999991,
+        1000000000
+       ],
+       [
+        999999991,
+        1000000000
+       ],
+       [
+        999999992,
+        1000000000
+       ],
+       [
+        1000000000,
+        1000000000
+       ]
+      ],
+      1000000000
+     ],
+     "expected": [
+      999999999,
+      3000000000
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        1000000000,
+        1000000000
+       ]
+      ],
+      [
+       [
+        1000000000,
+        999999999
+       ]
+      ],
+      1
+     ],
+     "expected": [
+      1000000000,
+      999999999
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        20,
+        200
+       ],
+       [
+        14,
+        200
+       ]
+      ],
+      [
+       [
+        10,
+        100
+       ],
+       [
+        15,
+        200
+       ]
+      ],
+      12
+     ],
+     "expected": [
+      15,
+      200
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        20,
+        200
+       ],
+       [
+        14,
+        200
+       ]
+      ],
+      [
+       [
+        10,
+        100
+       ],
+       [
+        15,
+        200
+       ]
+      ],
+      30
+     ],
+     "expected": [
+      20,
+      200
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        20,
+        300
+       ],
+       [
+        14,
+        100
+       ]
+      ],
+      [
+       [
+        10,
+        300
+       ],
+       [
+        18,
+        500
+       ]
+      ],
+      9
+     ],
+     "expected": [
+      15,
+      300
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        1,
+        5
+       ]
+      ],
+      [
+       [
+        1,
+        7
+       ]
+      ],
+      1000000000
+     ],
+     "expected": [
+      1,
+      5
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        10,
+        1000000000
+       ],
+       [
+        10,
+        1000000000
+       ],
+       [
+        10,
+        1000000000
+       ],
+       [
+        20,
+        1000000000
+       ]
+      ],
+      [
+       [
+        10,
+        1
+       ]
+      ],
+      10
+     ],
+     "expected": [
+      11,
+      1
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        20,
+        1
+       ]
+      ],
+      [
+       [
+        10,
+        1000000000
+       ],
+       [
+        20,
+        1000000000
+       ],
+       [
+        20,
+        1000000000
+       ],
+       [
+        20,
+        1000000000
+       ],
+       [
+        20,
+        1000000000
+       ]
+      ],
+      20
+     ],
+     "expected": [
+      19,
+      1
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        10,
+        100
+       ],
+       [
+        11,
+        100
+       ]
+      ],
+      [
+       [
+        10,
+        100
+       ],
+       [
+        11,
+        100
+       ]
+      ],
+      11
+     ],
+     "expected": [
+      11,
+      100
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        10,
+        100
+       ],
+       [
+        11,
+        100
+       ]
+      ],
+      [
+       [
+        10,
+        100
+       ],
+       [
+        11,
+        100
+       ]
+      ],
+      10
+     ],
+     "expected": [
+      10,
+      100
+     ]
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Finds prices that no order names, when the rules ask for them",
+  "Applies the three rules in the given order",
+  "Counts an order whose limit is exactly the price",
+  "Does work for each order, not for each possible price or each pair of orders",
+  "Tries awkward inputs of their own, such as no buyers, or all sellers above all buyers"
+ ]
+}

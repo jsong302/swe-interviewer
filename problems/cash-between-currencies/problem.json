@@ -1,0 +1,401 @@
+{
+ "id": "cash-between-currencies",
+ "round": "test",
+ "level": 2,
+ "title": "Cash between currencies",
+ "about": "Find the most money that can arrive in another currency when every step rounds down.",
+ "topics": [
+  "Algorithms",
+  "Numbers and rounding",
+  "Performance"
+ ],
+ "entry": {
+  "python": "convert",
+  "java_class": "CashBetweenCurrencies",
+  "java_method": "convert"
+ },
+ "limit_ms": {
+  "python": 5000,
+  "java": 1000,
+  "cpp": 500
+ },
+ "starter": {
+  "python": "def convert(currencies, offers, start, amount, target, most):\n    pass\n",
+  "java": "import java.util.*;\n\nclass CashBetweenCurrencies {\n    static long[] convert(int currencies, long[][] offers, int start, long amount, int target, int most) {\n        return null;\n    }\n}\n",
+  "cpp": "#include <array>\n#include <vector>\n\nstd::array<long long, 2> convert(int currencies, const std::vector<std::array<long long, 4>>& offers, int start, long long amount, int target, int most) {\n    return {};\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Cash between currencies",
+   "prompt": "A desk holds cash in one currency and needs it in another. Write `convert(currencies, offers, start, amount, target, most)`, which finds the most money it can end with in `target`.\n\nCurrencies are numbered from 0 to `currencies - 1`. The desk starts with `amount` units of `start`.\n\nEach row of `offers` is `[sold, bought, rate, least]`. With `x` units of `sold`, the desk can take the offer if `x` is at least `least`. It then receives `x * rate / 1,000,000` units of `bought`, rounded down to a whole number.\n\nA conversion takes one offer and always converts all the cash the desk holds. Each conversion rounds down the amount held at that moment. So the same rates in another order can give another result, as the second example shows.\n\nThe desk makes at most `most` conversions, and may make none. It may take an offer again, and may come back to a currency it held before. Several offers may have the same two currencies.\n\nReturn `[money, conversions]`: the most money the desk can end with in `target`, and the smallest number of conversions that gives this amount. If it cannot end with any money in `target`, return `[0, 0]`.\n\nIn the third example, the desk first makes a round trip, because the only offer for currency 2 needs 105 units.\n\nLimits: `currencies` is from 2 to 150, `offers` has 0 to 4,000 rows, and `most` is from 1 to 1,000. `amount` and `least` are whole numbers from 1 to 1,000,000,000,000, and `rate` is a whole number from 1 to 1,000,000,000. `sold` and `bought` differ, but `start` and `target` may be the same. In every test, no route of at most `most` conversions ever holds more than 1,000,000,000,000 units.",
+   "signatures": {
+    "python": "convert(currencies, offers, start, amount, target, most) -> list[int]",
+    "java": "static long[] convert(int currencies, long[][] offers, int start, long amount, int target, int most)",
+    "cpp": "std::array<long long, 2> convert(int currencies, const std::vector<std::array<long long, 4>>& offers, int start, long long amount, int target, int most)"
+   },
+   "examples": [
+    {
+     "args": [
+      3,
+      [
+       [
+        0,
+        2,
+        900000,
+        1
+       ],
+       [
+        0,
+        1,
+        1500000,
+        1
+       ],
+       [
+        1,
+        2,
+        620000,
+        1
+       ]
+      ],
+      0,
+      1000,
+      2,
+      2
+     ],
+     "expected": [
+      930,
+      2
+     ]
+    },
+    {
+     "args": [
+      4,
+      [
+       [
+        0,
+        1,
+        150000,
+        1
+       ],
+       [
+        1,
+        3,
+        2000000,
+        1
+       ],
+       [
+        0,
+        2,
+        2000000,
+        1
+       ],
+       [
+        2,
+        3,
+        150000,
+        1
+       ]
+      ],
+      0,
+      10,
+      3,
+      5
+     ],
+     "expected": [
+      3,
+      2
+     ]
+    },
+    {
+     "args": [
+      3,
+      [
+       [
+        0,
+        1,
+        1000000,
+        1
+       ],
+       [
+        1,
+        0,
+        1100000,
+        1
+       ],
+       [
+        0,
+        2,
+        500000,
+        105
+       ]
+      ],
+      0,
+      100,
+      2,
+      4
+     ],
+     "expected": [
+      55,
+      3
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      2,
+      [],
+      0,
+      5,
+      1,
+      3
+     ],
+     "expected": [
+      0,
+      0
+     ]
+    },
+    {
+     "args": [
+      2,
+      [],
+      1,
+      5,
+      1,
+      3
+     ],
+     "expected": [
+      5,
+      0
+     ]
+    },
+    {
+     "args": [
+      2,
+      [
+       [
+        0,
+        1,
+        500000,
+        1
+       ],
+       [
+        1,
+        0,
+        1000000,
+        1
+       ]
+      ],
+      0,
+      1,
+      1,
+      2
+     ],
+     "expected": [
+      0,
+      0
+     ]
+    },
+    {
+     "args": [
+      2,
+      [
+       [
+        0,
+        1,
+        100000000,
+        1
+       ],
+       [
+        1,
+        0,
+        11000,
+        1
+       ]
+      ],
+      0,
+      3,
+      0,
+      3
+     ],
+     "expected": [
+      3,
+      0
+     ]
+    },
+    {
+     "args": [
+      3,
+      [
+       [
+        1,
+        2,
+        2000000,
+        1
+       ],
+       [
+        0,
+        1,
+        2000000,
+        1
+       ]
+      ],
+      0,
+      7,
+      2,
+      1
+     ],
+     "expected": [
+      0,
+      0
+     ]
+    },
+    {
+     "args": [
+      2,
+      [
+       [
+        0,
+        1,
+        1,
+        1
+       ]
+      ],
+      0,
+      1000000000000,
+      1,
+      1
+     ],
+     "expected": [
+      1000000,
+      1
+     ]
+    },
+    {
+     "args": [
+      2,
+      [
+       [
+        0,
+        1,
+        1000000000,
+        1
+       ]
+      ],
+      0,
+      1000000000,
+      1,
+      1
+     ],
+     "expected": [
+      1000000000000,
+      1
+     ]
+    },
+    {
+     "args": [
+      3,
+      [
+       [
+        0,
+        1,
+        999999,
+        1
+       ],
+       [
+        1,
+        0,
+        1000001,
+        1
+       ],
+       [
+        0,
+        2,
+        999983,
+        999999000000
+       ]
+      ],
+      0,
+      1000000000000,
+      2,
+      9
+     ],
+     "expected": [
+      999983000000,
+      1
+     ]
+    },
+    {
+     "args": [
+      2,
+      [
+       [
+        0,
+        1,
+        1000007,
+        1
+       ]
+      ],
+      0,
+      987654428563,
+      1,
+      1
+     ],
+     "expected": [
+      987661342143,
+      1
+     ]
+    },
+    {
+     "args": [
+      2,
+      [
+       [
+        0,
+        1,
+        1000000,
+        3000000000
+       ]
+      ],
+      0,
+      1,
+      1,
+      1
+     ],
+     "expected": [
+      0,
+      0
+     ]
+    },
+    {
+     "args": [
+      2,
+      [
+       [
+        0,
+        1,
+        1000000,
+        1000000000000
+       ]
+      ],
+      0,
+      1000000000000,
+      1,
+      1
+     ],
+     "expected": [
+      1000000000000,
+      1
+     ]
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Rounds down at every conversion, with whole numbers only",
+  "Never uses more conversions than allowed, also when offers are listed in a lucky order",
+  "Allows a route to come back to a currency",
+  "Does work for each offer and conversion, not for each possible route",
+  "Tries awkward inputs of their own, such as the same start and target"
+ ]
+}

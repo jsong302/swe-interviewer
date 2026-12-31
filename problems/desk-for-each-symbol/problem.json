@@ -1,0 +1,249 @@
+{
+ "id": "desk-for-each-symbol",
+ "round": "test",
+ "level": 2,
+ "title": "Desk for each symbol",
+ "about": "Decide which desk handles each symbol while the rules for it keep changing.",
+ "topics": [
+  "Data structures",
+  "Algorithms",
+  "Performance"
+ ],
+ "entry": {
+  "python": "desks",
+  "java_class": "DeskForEachSymbol",
+  "java_method": "desks"
+ },
+ "limit_ms": {
+  "python": 4000,
+  "java": 1500,
+  "cpp": 1000
+ },
+ "starter": {
+  "python": "def desks(lines):\n    pass\n",
+  "java": "import java.util.*;\n\nclass DeskForEachSymbol {\n    static List<String> desks(List<String> lines) {\n        return null;\n    }\n}\n",
+  "cpp": "#include <string>\n#include <vector>\n\nstd::vector<std::string> desks(const std::vector<std::string>& lines) {\n    return {};\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Desk for each symbol",
+   "prompt": "A trading firm has many teams, called desks. Rules say which desk handles which symbol, and they change during the day. Write `desks(lines)`, which goes through a log from top to bottom and answers the questions in it.\n\nA line has one of three forms, with single spaces between the words:\n\n`ADD 17 ACM* tech` adds a rule with the id 17: symbols that fit the pattern `ACM*` go to the desk `tech`.\n\n`REMOVE 17` ends that rule, from this line on.\n\n`ASK ACME` asks which desk handles `ACME` at this point of the log.\n\nA pattern without a star, such as `ACME`, fits only that symbol. A star can only be the last character. `ACM*` fits every symbol that begins with `ACM`, also `ACM` itself, and a star alone fits every symbol.\n\nIf several rules fit, the most specific one decides. A pattern without a star is more specific than any pattern with one. Of two patterns with a star, the longer one is more specific.\n\nSeveral rules may have the same pattern at the same time. Of those not yet removed, the one added last decides.\n\nReturn the desk for each `ASK`, in the order of the log. If no rule fits, the answer is `-`.\n\nLimits: 0 to 250,000 lines, all valid. Symbols have 1 to 20 characters: capital letters, digits and points. Ids are whole numbers from 1 to 1,000,000,000, written without zeros in front. No id is added twice, and `REMOVE` always names a rule that was added earlier and not yet removed. Desk names have 1 to 10 small letters and digits. Tens of thousands of rules may be live at the same time, also with the same pattern.",
+   "signatures": {
+    "python": "desks(lines) -> list[str]",
+    "java": "static List<String> desks(List<String> lines)",
+    "cpp": "std::vector<std::string> desks(const std::vector<std::string>& lines)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       "ADD 1 AC* bonds",
+       "ADD 2 ACME cash",
+       "ASK ACME",
+       "ASK ACMES",
+       "ADD 3 ACME* tech",
+       "ASK ACME",
+       "ASK ACMES",
+       "ASK ZX"
+      ]
+     ],
+     "expected": [
+      "cash",
+      "bonds",
+      "cash",
+      "tech",
+      "-"
+     ]
+    },
+    {
+     "args": [
+      [
+       "ADD 5 * etf",
+       "ADD 8 B* asia",
+       "ADD 2 B* tech",
+       "ASK B7",
+       "REMOVE 2",
+       "ASK B7",
+       "REMOVE 8",
+       "ASK B7"
+      ]
+     ],
+     "expected": [
+      "tech",
+      "asia",
+      "etf"
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      []
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       "ASK A"
+      ]
+     ],
+     "expected": [
+      "-"
+     ]
+    },
+    {
+     "args": [
+      [
+       "ADD 1 A tech"
+      ]
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       "ADD 9 A* cash",
+       "ADD 3 A* bonds",
+       "ADD 7 A* etf",
+       "REMOVE 3",
+       "ASK A",
+       "REMOVE 7",
+       "ASK A.1",
+       "REMOVE 9",
+       "ASK A"
+      ]
+     ],
+     "expected": [
+      "etf",
+      "cash",
+      "-"
+     ]
+    },
+    {
+     "args": [
+      [
+       "ADD 1 A* cash",
+       "ADD 2 A etf",
+       "ADD 3 A* asia",
+       "ASK A",
+       "REMOVE 2",
+       "ASK A",
+       "ADD 1000000000 A bonds",
+       "ASK A"
+      ]
+     ],
+     "expected": [
+      "etf",
+      "asia",
+      "bonds"
+     ]
+    },
+    {
+     "args": [
+      [
+       "ADD 1 ABCDEFGHIJKLMNOPQRST cash",
+       "ADD 2 ABCDEFGHIJKLMNOPQRST* etf",
+       "ADD 3 ABCDEFGHIJKLMNOPQRS* asia",
+       "ASK ABCDEFGHIJKLMNOPQRST",
+       "ASK ABCDEFGHIJKLMNOPQRS",
+       "REMOVE 1",
+       "ASK ABCDEFGHIJKLMNOPQRST",
+       "REMOVE 2",
+       "ASK ABCDEFGHIJKLMNOPQRST",
+       "REMOVE 3",
+       "ASK ABCDEFGHIJKLMNOPQRST"
+      ]
+     ],
+     "expected": [
+      "cash",
+      "asia",
+      "etf",
+      "asia",
+      "-"
+     ]
+    },
+    {
+     "args": [
+      [
+       "ADD 1 A* cash",
+       "ADD 2 A.1* tech",
+       "ADD 3 A1* bonds",
+       "ASK A.1X",
+       "ASK A1X",
+       "ASK A2X",
+       "ASK AX"
+      ]
+     ],
+     "expected": [
+      "tech",
+      "bonds",
+      "cash",
+      "cash"
+     ]
+    },
+    {
+     "args": [
+      [
+       "ADD 1 A* cash",
+       "ADD 2 A.1* tech",
+       "ADD 3 A.1 etf",
+       "ASK AB1",
+       "ASK AB12",
+       "ASK A.1",
+       "ASK A.12"
+      ]
+     ],
+     "expected": [
+      "cash",
+      "cash",
+      "etf",
+      "tech"
+     ]
+    },
+    {
+     "args": [
+      [
+       "ADD 8 A cash",
+       "ADD 2 A tech",
+       "ASK A",
+       "REMOVE 2",
+       "ASK A"
+      ]
+     ],
+     "expected": [
+      "tech",
+      "cash"
+     ]
+    },
+    {
+     "args": [
+      [
+       "ADD 1 A cash",
+       "ADD 2 A tech",
+       "ADD 3 A etf",
+       "REMOVE 2",
+       "ASK A",
+       "REMOVE 3",
+       "ASK A",
+       "REMOVE 1",
+       "ASK A"
+      ]
+     ],
+     "expected": [
+      "etf",
+      "cash",
+      "-"
+     ]
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Puts a whole symbol before every pattern with a star, whatever their lengths",
+  "Brings an older rule back when a newer one with the same pattern is removed",
+  "Goes on to a less specific pattern when all rules of a better one have ended",
+  "Does not go through all rules for each question or each removal",
+  "Tries awkward inputs of their own, such as a star alone or a question before any rule"
+ ]
+}

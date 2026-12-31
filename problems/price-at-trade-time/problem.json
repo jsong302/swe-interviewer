@@ -1,0 +1,292 @@
+{
+ "id": "price-at-trade-time",
+ "round": "test",
+ "level": 1,
+ "title": "Price at trade time",
+ "about": "Give every trade the price that was known when it happened, unless that price was too old.",
+ "topics": [
+  "Algorithms",
+  "Data structures",
+  "Performance"
+ ],
+ "entry": {
+  "python": "prices",
+  "java_class": "PriceAtTradeTime",
+  "java_method": "prices"
+ },
+ "limit_ms": {
+  "python": 2500,
+  "java": 1000,
+  "cpp": 500
+ },
+ "starter": {
+  "python": "def prices(quotes, trades, oldest):\n    pass\n",
+  "java": "import java.util.*;\n\nclass PriceAtTradeTime {\n    static int[] prices(int[][] quotes, int[][] trades, int oldest) {\n        return null;\n    }\n}\n",
+  "cpp": "#include <array>\n#include <vector>\n\nstd::vector<int> prices(const std::vector<std::array<int, 4>>& quotes, const std::vector<std::array<int, 2>>& trades, int oldest) {\n    return {};\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Price at trade time",
+   "prompt": "To judge its trades, a firm compares each one with the last quote it knew at that moment. A quote is a price that an exchange publishes for a symbol. Write `prices(quotes, trades, oldest)`, which returns one price for each trade.\n\nEach row of `quotes` is `[symbol, made, arrived, price]`. The exchange made the quote at `made`, and it reached the firm at `arrived`, which is never earlier than `made`. The rows are in the order in which they reached the firm, so `arrived` never goes down from one row to the next. But some quotes were held up on the way, so `made` can go down.\n\nEach row of `trades` is `[symbol, time]`, in no particular order.\n\nFor a trade, look only at quotes of its symbol with `arrived` equal to `time` or earlier. The last quote is the one of these with the latest `made`. If several have the same `made`, it is the one furthest down in `quotes`.\n\nThe answer is the price of that last quote. If there is none, or if its age, `time - made`, is more than `oldest`, the answer is -1. Return the answers in the order of `trades`.\n\nIn the first example, the quote of 99 arrives after the quote of 101 but was made before it. So it never becomes the last quote.\n\nLimits: each list has 0 to 100,000 rows. All times are whole ms from 0 to 86,400,000, and so is `oldest`. Symbols are numbers from 0 to 9,999, and prices are whole numbers from 1 to 1,000,000,000. Most of the rows may have the same symbol.",
+   "signatures": {
+    "python": "prices(quotes, trades, oldest) -> list[int]",
+    "java": "static int[] prices(int[][] quotes, int[][] trades, int oldest)",
+    "cpp": "std::vector<int> prices(const std::vector<std::array<int, 4>>& quotes, const std::vector<std::array<int, 2>>& trades, int oldest)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       [
+        7,
+        100,
+        105,
+        100
+       ],
+       [
+        7,
+        120,
+        121,
+        101
+       ],
+       [
+        7,
+        110,
+        130,
+        99
+       ]
+      ],
+      [
+       [
+        7,
+        140
+       ],
+       [
+        7,
+        120
+       ],
+       [
+        7,
+        104
+       ]
+      ],
+      50
+     ],
+     "expected": [
+      101,
+      100,
+      -1
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        1,
+        10,
+        10,
+        500
+       ],
+       [
+        2,
+        12,
+        12,
+        80
+       ],
+       [
+        1,
+        10,
+        15,
+        502
+       ]
+      ],
+      [
+       [
+        1,
+        15
+       ],
+       [
+        1,
+        14
+       ],
+       [
+        2,
+        30
+       ],
+       [
+        1,
+        31
+       ]
+      ],
+      20
+     ],
+     "expected": [
+      502,
+      500,
+      80,
+      -1
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      [],
+      [
+       [
+        3,
+        5
+       ]
+      ],
+      86400000
+     ],
+     "expected": [
+      -1
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        3,
+        5,
+        5,
+        7
+       ]
+      ],
+      [],
+      0
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       [
+        3,
+        5,
+        5,
+        7
+       ]
+      ],
+      [
+       [
+        3,
+        5
+       ],
+       [
+        3,
+        6
+       ],
+       [
+        4,
+        5
+       ]
+      ],
+      0
+     ],
+     "expected": [
+      7,
+      -1,
+      -1
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        0,
+        0,
+        86400000,
+        1000000000
+       ]
+      ],
+      [
+       [
+        0,
+        86400000
+       ],
+       [
+        0,
+        86399999
+       ]
+      ],
+      86400000
+     ],
+     "expected": [
+      1000000000,
+      -1
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        0,
+        0,
+        86400000,
+        1000000000
+       ]
+      ],
+      [
+       [
+        0,
+        86400000
+       ]
+      ],
+      86399999
+     ],
+     "expected": [
+      -1
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        9999,
+        40,
+        50,
+        1
+       ],
+       [
+        9999,
+        45,
+        50,
+        2
+       ],
+       [
+        9999,
+        40,
+        50,
+        3
+       ]
+      ],
+      [
+       [
+        9999,
+        50
+       ],
+       [
+        9999,
+        49
+       ]
+      ],
+      5
+     ],
+     "expected": [
+      2,
+      -1
+     ]
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Never uses a quote that had not arrived yet",
+  "Decides which quote is the last by the time it was made, not by the time it arrived",
+  "Gets equal times right: at the trade, between two quotes, and at the age limit",
+  "Stays fast when one symbol has most of the quotes and many of them come late",
+  "Tries awkward inputs of their own, such as a symbol without quotes"
+ ]
+}
