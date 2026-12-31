@@ -28,9 +28,10 @@ def folder(name: str) -> Path:
 
 def write(path: Path, data: Any) -> None:
     """Never leaves a half-written file behind."""
+    text = json.dumps(data, ensure_ascii=False, indent=1)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
+    with os.fdopen(fd, "w", encoding="utf-8", errors="replace") as f:  # half an emoji must not stop every later save
+        f.write(text)
     for wait in (0.05, 0.2, 0.5, 0):
         try:
             os.replace(tmp, path)

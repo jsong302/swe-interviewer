@@ -149,3 +149,19 @@ def test_python_values_are_shown_and_read_as_python():
     for bad in ("put(1j)", "put({1, 2})", "put(open('x'))", "put(" + "[" * 3000 + ")"):
         with pytest.raises(ValueError, match="True, False, None"):
             prompts.read_case(entry, f"Box()\n{bad}", "python")
+
+
+def test_an_example_shows_nothing_only_where_nothing_is_an_answer():
+    p = load_all(SHIPPED)["open-order-exposure"]
+    assert p.nullable == {"symbolOf"}
+    case = {"init": [2], "calls": [["symbolOf", ["A"]], ["cancel", ["A"]]], "expected": [None, None]}
+    assert prompts.show_case(p.data["entry"], case, "python", p.nullable).splitlines()[1:] == ['symbolOf("A")  →  None', 'cancel("A")']
+
+
+def test_numbers_that_do_not_fit_are_explained():
+    entry = {"python": "Box", "java_class": "Box"}
+    text = "Box()\nput(99999999999999999999999)"
+    assert prompts.read_case(entry, text, "python")["calls"][0][1] == [99999999999999999999999]
+    with pytest.raises(ValueError, match="64 bits"):
+        prompts.read_case(entry, text, "java")
+    assert prompts.read_case(entry, 'Box()\nput("99999999999999999999999", 9223372036854775807)', "java")

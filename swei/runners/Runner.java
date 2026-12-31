@@ -119,7 +119,7 @@ public class Runner {
         String entry = (String) job.get("java_class"), fn = (String) job.get("java_method");
         file = entry + ".java";
         PrintStream real = System.out;
-        try (Writer out = Files.newBufferedWriter(Path.of(a[1]), StandardCharsets.UTF_8)) {
+        try (Writer out = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(a[1]), StandardCharsets.UTF_8))) {
             Class<?> c;
             try { c = Class.forName(entry); }
             catch (Throwable e) { StringBuilder b = new StringBuilder("{\"fatal\":"); write("Your file must define class " + entry + ".", b); out.write(b + "}\n"); return; }

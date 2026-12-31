@@ -186,6 +186,7 @@ class App:
                 for p in prepare.library().values()
             ],
             "live": live,
+            "reviewing": self.session.d["id"] if self.session and self.session.d["state"] == "reviewing" else None,
             "question": self.question,
             "job": j.view() if (j := self._running()) else None,
             "folder": str(store.home()),
@@ -319,6 +320,15 @@ class App:
         raise KeyError(path)
 
 
+def whole(x: Any) -> Any:
+    """The same data without halves of characters, which JSON allows and files do not."""
+    if isinstance(x, str):
+        return x.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
+    if isinstance(x, dict):
+        return {whole(k): whole(v) for k, v in x.items()}
+    return [whole(v) for v in x] if isinstance(x, list) else x
+
+
 class Handler(BaseHTTPRequestHandler):
     app: App
     protocol_version = "HTTP/1.1"
@@ -343,7 +353,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def _json(self, data: Any, code: int = 200) -> None:
-        self._send(code, json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+        self._send(code, json.dumps(data, ensure_ascii=False).encode(errors="replace"), "application/json; charset=utf-8")
 
     def _allowed(self, api: bool) -> bool:
         port = self.server.server_address[1]
@@ -400,8 +410,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": "Bad request."}, 400)
                 return
             try:
-                data = json.loads(self.rfile.read(n) or b"{}")
-            except ValueError:
+                data = whole(json.loads(self.rfile.read(n) or b"{}"))
+            except (ValueError, RecursionError):
                 data = None
             if not isinstance(data, dict):
                 self._json({"error": "Bad request."}, 400)

@@ -1,6 +1,6 @@
 """Drives the real page with a fake agent, one round per process:
 
-    uv run --with playwright python tests/browser.py live|test|review|design|assist|offline|paste [screenshot folder]
+    uv run --with playwright python tests/browser.py live|test|review|design|assist|offline|paste|tabs [screenshot folder]
 
 Set CHROME to a browser binary if Playwright's own is not installed."""
 
@@ -121,7 +121,7 @@ with sync_playwright() as pw:
         assert app.session.d["code"][a.id] == a.source("ref", lang)
         pg.get_by_role("tab").nth(0).click()
         click("Submit")
-        expect(pg.get_by_text("Submitted. You can submit again.")).to_be_visible(timeout=60000)
+        expect(pg.get_by_text("Submitted. You can submit again")).to_be_visible(timeout=60000)
         assert "hidden tests." not in pg.inner_text("#app")
         shot("test")
         finish("Finish test")
@@ -145,10 +145,44 @@ with sync_playwright() as pw:
             expect(pg.locator(".note", has_text=text)).to_be_visible()
         say("The empty window first, because it stops the price feed.")
         shot("review")
+        pg.locator(".dl").nth(7).click()
+        expect(pg.locator(".note textarea")).to_have_value("")  # not the text of the comment before
+        pg.locator(".note textarea").fill("A comment I forgot to add")
+        pg.reload()
+        expect(pg.locator(".note textarea")).to_have_value("A comment I forgot to add")
         click("Submit review")
+        expect(pg.locator("dialog")).to_contain_text("Your comment on line 8 has not been added yet")
+        click("Submit without it")
         expect(pg.get_by_text("You submitted your review with 2 comments")).to_be_visible()
         finish()
         shot("review-debrief")
+
+    elif round_ == "tabs":
+        pg.get_by_role("radio", name="Live coding", exact=False).focus()
+        pg.keyboard.press("ArrowDown")
+        pg.keyboard.press("Enter")
+        expect(pg.get_by_role("radio", name="Timed online test", exact=False)).to_be_focused()
+        expect(pg.get_by_role("radio", name="Timed online test", exact=False)).to_have_attribute("aria-checked", "true")
+        pg.get_by_role("radio", name="Live coding", exact=False).click()
+        begin("Start 45-minute")
+        pg.get_by_label("Message to the interviewer").fill("half a thought \ud800")
+        type_code("# from the first tab")
+        expect(pg.locator(".tab .mut").last).to_have_text("Saved")
+        pg.reload()
+        expect(pg.get_by_label("Message to the interviewer")).to_have_value("half a thought \ufffd")
+        pg.get_by_label("Message to the interviewer").press("Enter")
+        expect(pg.locator(".chat .y")).to_have_count(1)
+        first, pg = pg, b.new_page()
+        pg.goto(url)
+        expect(pg.locator(".cm-content")).to_contain_text("from the first tab")
+        expect(first.get_by_text("now open in another tab")).to_be_visible()
+        type_code("# from the second tab")
+        expect(pg.locator(".tab .mut").last).to_have_text("Saved")
+        first.get_by_role("button", name="Continue here instead").click()
+        expect(first.locator(".cm-content")).to_contain_text("from the second tab")
+        expect(pg.get_by_text("now open in another tab")).to_be_visible()
+        pg = first
+        finish()
 
     elif round_ == "design":
         pg.get_by_role("radio", name="System design", exact=False).click()

@@ -194,7 +194,8 @@ def result_lines(d: dict[str, Any]) -> list[str]:
             if f["ok"]
             else f"passed {f['passed']} of {f['total']} hidden tests" + (", too slow on the large input" if f["slow"] else "")
         )
-        out.append(f"{f['label']}: {f['fatal'] and 'did not run' or what}.")
+        best = " This was their best submission. The final code came later and does worse" if f.get("earlier") else ""
+        out.append(f"{f['label']}: {f['fatal'] and 'did not run' or what}.{best and best + '.'}")
     return out
 
 

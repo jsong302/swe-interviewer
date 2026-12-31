@@ -91,6 +91,11 @@ class Problem:
         return re.sub(r"`[^`\n]+`", lambda m: re.sub(r"\b[a-z]\w*", lambda w: names.get(w[0], w[0]), m[0]), text)
 
     @cached_property
+    def nullable(self) -> set[str]:
+        """The methods for which nothing is an answer. For the others an example shows no result."""
+        return {m for s in self.stages for m in re.findall(r"(\w+)\([^)]*\) -> [^;]*\| None", s.get("signatures", {}).get("python", ""))}
+
+    @cached_property
     def _renamed(self) -> dict[str, str]:
         """Names that the Python code writes with underscores and the other languages do not."""
         shown = [s.get("signatures", {}).get("python", "") for s in self.stages] + [str(self.data.get("starter", {}).get("python", ""))]

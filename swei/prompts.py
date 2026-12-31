@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import json
 import re
+from collections.abc import Collection
 from typing import Any
 
 from .problems import NAMES, Problem
@@ -59,7 +60,7 @@ def literal(x: Any, lang: str) -> str:
     return json.dumps(x)
 
 
-def show_case(entry: dict[str, str], case: dict[str, Any], lang: str = "java") -> str:
+def show_case(entry: dict[str, str], case: dict[str, Any], lang: str = "java", nullable: Collection[str] = ()) -> str:
     """One example as readable text."""
 
     def j(x: Any) -> str:
@@ -69,7 +70,7 @@ def show_case(entry: dict[str, str], case: dict[str, Any], lang: str = "java") -
         return f"{entry['python'] if not entry.get('java_method') else entry['java_method']}({', '.join(j(a) for a in case['args'])})  →  {j(case['expected'])}"
     out = [f"{'new ' if lang == 'java' else ''}{entry['java_class']}({', '.join(j(a) for a in case['init'])})"]
     for (name, args), want in zip(case["calls"], case["expected"]):
-        out.append(f"{name}({', '.join(j(a) for a in args)})" + ("" if want is None else f"  →  {j(want)}"))
+        out.append(f"{name}({', '.join(j(a) for a in args)})" + ("" if want is None and name not in nullable else f"  →  {j(want)}"))
     return "\n".join(out)
 
 
@@ -103,6 +104,10 @@ def read_case(entry: dict[str, str], text: str, lang: str = "java") -> dict[str,
                 raise ValueError(
                     f'Use the same values as the examples: numbers, "text", {values} and [lists]. Problem in: {line[:80]}'
                 ) from None
+        if lang != "python" and any(
+            abs(int(n)) >= 2**63 for n in re.findall(r"-?\d{19,}", re.sub(r'"(?:[^"\\]|\\.)*"', "", m.group(3)))[:9]
+        ):
+            raise ValueError(f"Whole numbers must fit in 64 bits. Problem in: {line[:80]}")
         calls.append([m.group(2), args])
     fn = entry.get("java_method")
     if not calls:
@@ -123,7 +128,7 @@ def wording(p: Problem, stage: int, lang: str) -> str:
     out = []
     for i, s in enumerate(p.stages[: stage + 1]):
         out.append(f"Stage {i + 1}: {s['title']}\n{p.local(s['prompt'], lang)}\nSignatures: {s.get('signatures', {}).get(lang, '')}")
-        out += ["Example:\n" + show_case(p.data["entry"], c, lang) for c in s["examples"]]
+        out += ["Example:\n" + show_case(p.data["entry"], c, lang, p.nullable) for c in s["examples"]]
     return "\n\n".join(out)
 
 

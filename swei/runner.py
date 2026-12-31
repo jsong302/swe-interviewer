@@ -376,7 +376,7 @@ def run_solution(lang: str, source: str | dict[str, str], entry: dict[str, str],
             said = _crash(code, err) if lang == "cpp" else err[-1500:].strip()
             if lang == "cpp":
                 return Outcome([*recs, {"error": said}])
-            return Outcome(recs, fatal=None if recs else (said or f"exited with code {code}"))
+            return Outcome(recs, fatal=None if recs else (said or f"Your program stopped early, with exit code {code}."))
         return Outcome(recs)
 
 

@@ -1,7 +1,7 @@
 @font-face{font-family:Geist;src:url(Geist-Variable.woff2) format("woff2");font-weight:100 900}
 @font-face{font-family:"Geist Mono";src:url(GeistMono-Variable.woff2) format("woff2");font-weight:100 900}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:#e9eaec;color:#141517;font:15px/1.5 Geist,system-ui,sans-serif}
+body{margin:0;overflow-wrap:break-word;background:#e9eaec;color:#141517;font:15px/1.5 Geist,system-ui,sans-serif}
 #app{height:100dvh;display:flex;flex-direction:column}
 .wait{margin:auto;color:#5d6068}
 header{background:#141517;color:#f4f4f5;min-height:58px;display:flex;align-items:center;gap:8px 22px;padding:8px 22px;flex:none;flex-wrap:wrap}
@@ -39,7 +39,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}p code,li code,.m code{backgroun
 .ed{background:#fbfbfc;padding:0;overflow:hidden}.tab{min-height:42px;border-bottom:1px solid #dcdde1;display:flex;align-items:center;padding:0 18px;gap:18px;flex:none;font-weight:500}.tab .mut{font-weight:400}.tab .mut:last-child{margin-left:auto}
 .cm{flex:1;min-height:180px;overflow:hidden;display:flex}.cm .cm-editor{flex:1;max-width:100%}.cm .cm-editor.cm-focused{outline:none;box-shadow:inset 3px 0 0 #ff4f00}
 .cm .cm-scroller{font:14px/1.62 "Geist Mono",ui-monospace,Menlo,Consolas,monospace;overflow:auto}.cm .cm-gutters{background:#fbfbfc;border:0;color:#747781;padding-right:8px}.cm .cm-activeLine,.cm .cm-activeLineGutter{background:#f1f2f4}
-.out{border-top:1px solid #c9cbd0;padding:12px 18px;flex:none;background:#fff;max-height:38%;overflow:auto}.res{display:flex;flex-wrap:wrap;gap:3px 12px;padding:3px 0}
+.out{border-top:1px solid #c9cbd0;padding:12px 18px;flex:none;background:#fff;max-height:38%;overflow:auto}.res code{overflow-wrap:anywhere}.res{display:flex;flex-wrap:wrap;gap:3px 12px;padding:3px 0}
 .own summary{cursor:pointer;padding:3px 0}.own p{margin:4px 0 8px}.own textarea{height:104px;font-size:13px}.own .below{margin-top:8px}
 .ok{color:#0a6b3d;font-weight:600}.bad{color:#b3261e;font-weight:600}
 .act{display:flex;flex-wrap:wrap;gap:10px;padding:12px 18px;border-top:1px solid #dcdde1;flex:none;align-items:center;background:#fff}.act .mut{margin-left:auto}
@@ -65,8 +65,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}p code,li code,.m code{backgroun
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:4px 18px}
 .tick{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid #dcdde1;cursor:pointer}.tick input{width:19px;height:19px;flex:none;margin:2px 0 0;accent-color:#ff4f00}.tick>span{flex:1}
 .step{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #dcdde1;padding:10px 0}
-#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#141517;color:#fff;padding:12px 18px;border-radius:8px;max-width:min(560px,90vw);opacity:0;pointer-events:none;transition:opacity .15s}#toast.on{opacity:1}
+#toast{position:fixed;z-index:9;left:50%;top:70px;transform:translateX(-50%);background:#141517;color:#fff;padding:12px 18px;border-radius:8px;max-width:min(560px,90vw);opacity:0;pointer-events:none;transition:opacity .15s}#toast.on{opacity:1}
 dialog{border:0;border-radius:12px;padding:24px 26px;max-width:440px}dialog::backdrop{background:#14151788}dialog .below{justify-content:flex-end}
-@media(max-width:1080px){#app{height:auto;min-height:100dvh}main,main.start,main.find,main.paste,main.live,main.assist,main.test,main.two,main.design,main.debrief{grid-template-columns:1fr}.cm{height:420px;flex:none}.chat{height:300px;flex:none}.pad{padding:24px 22px}}
+@media(max-width:1080px){header{position:sticky;top:0;z-index:5}#app{height:auto;min-height:100dvh}main,main.start,main.find,main.paste,main.live,main.assist,main.test,main.two,main.design,main.debrief{grid-template-columns:1fr}.cm{height:420px;flex:none}.chat{height:300px;flex:none}.pad{padding:24px 22px}}
 @media(max-width:620px){.picks,.notes{grid-template-columns:1fr}.sc{grid-template-columns:1fr}header .r{margin-left:0;gap:12px}.note{margin-left:18px}.item.x{flex-wrap:wrap}.item.x>div{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

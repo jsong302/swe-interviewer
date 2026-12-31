@@ -44,7 +44,8 @@ The text of a symbol is `ACME 500@99 300@101` when the best bid is 500 shares at
    together. A message is ignored if its number is not higher than every number received on that channel before. When a
    number is skipped, the missing message is lost for good, and it may have been about any symbol of the channel.
 2. **Never show a price that may be wrong.** A symbol is unsure from the moment a message that may have been about it is
-   missing. Its text is then `UNSURE`. Only a snapshot makes it sure again.
+   missing. Its text is then `UNSURE`. Only a snapshot makes it sure again. This holds even if a snapshot that was used
+   earlier already included the missing message: we ask for a new one.
 3. **A snapshot has a place among the messages.** It includes all messages of the channel up to its `number`, and none
    after it. It comes on another line, so it may be behind the messages we have received, or ahead of them. It is used
    only if the symbol is unsure and no message after `number` is missing. The book must then hold the snapshot and every

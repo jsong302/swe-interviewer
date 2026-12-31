@@ -48,6 +48,7 @@ class Session:
     def __init__(self, d: dict[str, Any], problems: list[Problem], agent: Agent | None, *, now: Callable[[], float] = time.time) -> None:
         self.d, self.problems, self.agent, self.now = d, problems, agent, now
         self.lock = threading.RLock()
+        self.tab: str | None = None
         self.changed = threading.Condition(self.lock)
         self.version = 1
         self.keep = True
@@ -187,7 +188,7 @@ class Session:
         if not self.d["over"] and self.elapsed() >= self.d["minutes"] * 60:
             self._time_up()  # the clock's own check runs only once a second
         if self.d["over"] and not (saving and self.over_at is not None and self.now() - self.over_at <= LATE):
-            raise Refused("Time is up. End the interview to see your debrief.")
+            raise Refused("Time is up. Finish to see your debrief.")
 
     def _progress(self) -> None:
         """The candidate did something, so an older unasked-for question no longer fits."""
@@ -335,7 +336,16 @@ class Session:
         fn = getattr(self, f"do_{a.get('type')}", None)
         if fn is None:
             raise Refused("Unknown action.")
+        if self.d["state"] == "live" and self.tab and a.get("tab") not in (None, self.tab) and a["type"] != "here":
+            raise Refused("This interview is open in another tab.")
         fn(a)
+
+    def do_here(self, a: dict[str, Any]) -> None:
+        """The tab that was opened last is the one that writes. Two would overwrite each other's code."""
+        with self.lock:
+            if self.tab != a.get("tab"):
+                self.tab = a.get("tab")
+                self._touch()
 
     def do_typing(self, a: dict[str, Any]) -> None:
         with self.lock:
@@ -346,7 +356,9 @@ class Session:
             self._live(saving=True)
             if a.get("problem") not in self.d["code"] or self.d["part"] != 1:
                 raise Refused("There is no code to save here.")
-            text = str(a.get("text", ""))[:200_000]
+            text = str(a.get("text", ""))
+            if len(text) > 200_000:
+                raise Refused("This file is too long to save. The last version that fits is kept.")
             if text != self.d["code"][a["problem"]]:
                 self.d["code"][a["problem"]] = text
                 self.save()
@@ -387,8 +399,9 @@ class Session:
             self._say("interviewer", hints[used], "hint")
 
     def do_problem(self, a: dict[str, Any]) -> None:
-        with self.lock:
-            self._live()
+        with self.lock:  # also after the time is up, to look
+            if self.d["state"] != "live":
+                raise Refused("This interview has ended.")
             if self.d["round"] != "test" or a.get("index") not in range(len(self.problems)):
                 raise Refused("That problem does not exist.")
             self.d["current"] = a["index"]
@@ -454,7 +467,7 @@ class Session:
             good, what = sum(r["ok"] for r in rows), "visible tests" if p.round == "assist" else "examples"
             self._say(
                 "system",
-                f"You ran the {what}: your code did not start" if fatal else f"You ran the {what}: {good} of {len(shown)} passed",
+                f"You ran the {what}: your code did not run" if fatal else f"You ran the {what}: {good} of {len(shown)} passed",
             )
             if not fatal and self.now() - self.last_unasked > GAP and self.d["state"] == "live" and not self.d["over"]:
                 self._ask("run")
@@ -486,7 +499,7 @@ class Session:
             )
             stdout = r.get("stdout", "")
             if not error:
-                shown = prompts.show_case(p.data["entry"], {**case, "expected": r["got"]}, self.d["language"])
+                shown = prompts.show_case(p.data["entry"], {**case, "expected": r["got"]}, self.d["language"], p.nullable)
         except Exception as e:
             error = f"The program could not run your code: {e}"
         with self.lock:
@@ -553,7 +566,7 @@ class Session:
                     if r["ok"]
                     else "not tested"
                     if r.get("untested") or r.get("trouble")
-                    else "your code did not start"
+                    else "your code did not run"
                     if r["fatal"]
                     else "too slow"
                     if r["slow"] and r["passed"] == r["total"] - 1
@@ -592,7 +605,7 @@ class Session:
                 self._advance()
             else:
                 why = (
-                    "your code did not start"
+                    "your code did not run"
                     if r["fatal"]
                     else "too slow on the large input"
                     if r["slow"] and r["passed"] == r["total"] - 1
@@ -810,7 +823,7 @@ class Session:
 
     def _finals(self) -> list[dict[str, Any]]:
         """The result that counts for each stage or problem. A pass during the interview stands;
-        otherwise the last version of the code is judged now."""
+        otherwise the last version of the code is judged now, and the better of that and their best submission counts."""
         out = []
         for i, p in enumerate(self.problems):
             for stage in range(len(p.stages)):
@@ -832,6 +845,9 @@ class Session:
                     and self.d["round"] == "assist"
                 ):
                     hit = self._result(p, stage, dict(self.d["code"]) if p.round == "assist" else self.d["code"][p.id])
+                    if p.round != "assist" and mine:  # what they typed after their best submission cannot make it worse
+                        best = max(mine, key=lambda s: s["passed"])
+                        hit = {**best, "earlier": True} if best["passed"] > hit["passed"] and not hit["ok"] else hit
                 out.append(
                     {
                         "label": label,
@@ -918,7 +934,7 @@ class Session:
                 "state": d["state"], "over": d["over"], "left": max(0, d["minutes"] * 60 - self.elapsed()), "ticking": self.running_since is not None,
                 "chat": d["chat"], "hintsUsed": len(d["hints"]), "busy": self.busy, "trouble": self.trouble, "agent": d["agent"], "tested": d["tested"],
                 "replying": self.pending is not None and self.pending_kind in ("message", "tutor", "finished", "review_done"), "current": d["current"], "stage": d["stage"], "part": d["part"],
-                "skipped": d["skipped"], "notes": d["notes"], "comments": d["comments"], "reviewSent": d["review_sent"], "problems": [],
+                "tab": self.tab, "skipped": d["skipped"], "notes": d["notes"], "comments": d["comments"], "reviewSent": d["review_sent"], "problems": [],
             }  # fmt: skip
             for i, p in enumerate(self.problems):
                 item: dict[str, Any] = {"id": p.id, "title": p.data["title"], "label": p.data.get("label", "")}
@@ -931,7 +947,7 @@ class Session:
                             "title": s["title"],
                             "prompt": p.local(s["prompt"], lang),
                             "signature": s.get("signatures", {}).get(lang, ""),
-                            "examples": [prompts.show_case(p.data["entry"], c, lang) for c in s["examples"]],
+                            "examples": [prompts.show_case(p.data["entry"], c, lang, p.nullable) for c in s["examples"]],
                         }
                         for s in p.stages[: upto + 1]
                     ]
@@ -973,10 +989,15 @@ class Session:
                 out["canReview"] = self.agent is not None and not (d["report"] or {}).get("judged", True)
                 out["finals"] = (
                     [
-                        {k: f.get(k) for k in ("label", "ok", "passed", "total", "slow", "fatal", "untested", "trouble", "reached")}
+                        {
+                            k: f.get(k)
+                            for k in ("label", "ok", "passed", "total", "slow", "fatal", "untested", "trouble", "reached", "earlier")
+                        }
                         | (
                             {
-                                "fail": prompts.show_case(self._entry(f["problem"]), f["fail"]["case"], lang),
+                                "fail": prompts.show_case(
+                                    (q := self._problem(f["problem"])).data["entry"], f["fail"]["case"], lang, q.nullable
+                                ),
                                 "got": f["fail"]["got"],
                                 "error": f["fail"]["error"],
                             }
@@ -990,8 +1011,8 @@ class Session:
                 )
             return out
 
-    def _entry(self, pid: str) -> dict[str, str]:
-        return next(p.data["entry"] for p in self.problems if p.id == pid)
+    def _problem(self, pid: str) -> Problem:
+        return next(p for p in self.problems if p.id == pid)
 
     def answers(self) -> list[dict[str, Any]]:
         """The model answers. Refused until the debrief."""

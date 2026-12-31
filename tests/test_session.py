@@ -40,6 +40,8 @@ def submit(s, code):
     n = len(s.d["submits"])
     s.act({"type": "submit"})
     until(lambda: len(s.d["submits"]) > n and not s.busy)
+    with s.lock:  # until the page has been told
+        pass
 
 
 def test_opening_question_is_instant_and_needs_no_agent(s, agent):
@@ -420,3 +422,37 @@ def test_moving_on_unsolved_does_not_assume_a_working_answer(s):
     s.act({"type": "skip"})
     assert s.d["stage"] == 1 and s.d["chat"][-1]["text"].startswith("Leave the last stage as it is")
     assert s.d["chat"][-1]["text"] != s.problem.stages[1]["opening"]
+
+
+def test_half_an_emoji_does_not_stop_later_saves(s):
+    s.act({"type": "message", "text": "one \ud800 half"})
+    s.act({"type": "code", "problem": "stale-quotes", "text": "x = '\ud83d'"})
+    assert store.session(s.d["id"])["code"]["stale-quotes"] == "x = '?'"
+    assert not list(store.folder("sessions").glob(".tmp-*"))
+
+
+def test_only_the_tab_opened_last_can_write(s):
+    s.act({"type": "here", "tab": "one"})
+    s.act({"type": "here", "tab": "two"})
+    assert s.view()["tab"] == "two"
+    with pytest.raises(Refused, match="another tab"):
+        s.act({"type": "code", "tab": "one", "problem": "stale-quotes", "text": "old"})
+    s.act({"type": "code", "tab": "two", "problem": "stale-quotes", "text": "new"})
+    assert s.d["code"]["stale-quotes"] == "new"
+
+
+def test_what_is_typed_after_the_best_submission_cannot_make_it_worse(s):
+    half = {"problem": "stale-quotes", "stage": 0, "at": 1, "ok": False, "passed": 60, "total": 90, "slow": False, "fatal": None}
+    s.d["submits"] = [{**half, "passed": 10}, half]
+    s.d["code"]["stale-quotes"] = "junk("
+    f = s._finals()[0]
+    assert (f["passed"], f["earlier"]) == (60, True)
+    s.d["finals"] = [f]
+    assert "best submission" in review.result_lines(s.d)[0]
+    s.d["code"]["stale-quotes"] = REF
+    assert s._finals()[0]["ok"] and not s._finals()[0].get("earlier")
+
+
+def test_a_file_that_is_too_long_is_refused_and_not_cut(s):
+    with pytest.raises(Refused, match="too long"):
+        s.act({"type": "code", "problem": "stale-quotes", "text": "x" * 200_001})

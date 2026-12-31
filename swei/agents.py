@@ -115,7 +115,7 @@ class Claude(Agent):
 
     def command(self, system, prompt, search, effort, aside):
         f = aside / "system.txt"
-        f.write_text(system, encoding="utf-8")
+        f.write_text(system, encoding="utf-8", errors="replace")
         argv = [
             "claude",
             "-p",
