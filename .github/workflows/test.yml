@@ -54,19 +54,28 @@ jobs:
         with:
           python-version: "3.11"
       - run: python tests/mac_app.py shots
-      - run: pip install playwright && python -m playwright install webkit
-        if: always()
-      - name: Every round in the engine of Safari and the app
-        if: always()
-        shell: bash
-        env:
-          BROWSER: webkit
-        run: for r in live test review design assist offline paste tabs; do python tests/browser.py $r shots/webkit || exit 1; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: shots-mac-app
           path: shots
+  safari:  # the engine of Safari and of the Mac app
+    strategy:
+      fail-fast: false
+      matrix:
+        rounds: [live test review design, assist offline paste tabs]
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      BROWSER: webkit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install playwright && python -m playwright install webkit
+      - run: for r in ${{ matrix.rounds }}; do python tests/browser.py $r || exit 1; done
   problems:
     strategy:
       fail-fast: false
