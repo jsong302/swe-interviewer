@@ -154,3 +154,15 @@ def test_a_review_that_is_still_being_written_is_not_cut_off(agent):
     until(lambda: app.session.d["state"] == "done")
     time.sleep(0.6)
     assert not app.stopping.is_set()
+
+
+def test_the_question_bank_knows_how_each_question_went(s, agent):
+    app = server.App(agent)
+    go(s, 1)
+    s.act({"type": "code", "problem": SIX[1].id, "text": SIX[1].data["output"]})
+    last = {p["id"]: p["last"] for p in app.home()["problems"]}
+    assert last[SIX[1].id]["result"] == "Unfinished" and last[SIX[2].id] is None
+    end(s)
+    last = {p["id"]: p["last"] for p in app.home()["problems"]}
+    assert (last[SIX[1].id]["result"], last[SIX[1].id]["good"], last[SIX[1].id]["language"]) == ("Solved", True, "python")
+    assert last[SIX[0].id]["result"] in ("Done", f"0 of {len(SIX[0].points('python'))} points") and last[SIX[2].id] is None

@@ -183,11 +183,23 @@ class App:
         if self.session:  # a finished session can still get its review
             self.session.agent = agent
 
+    def last(self) -> dict[str, dict[str, Any]]:
+        """For each question, how its newest session ended, for the question bank."""
+        out: dict[str, dict[str, Any]] = {}
+        for s in store.sessions():
+            for i, p in enumerate(s["problems"]):
+                if p in out or s["round"] == "language" and i not in s.get("opened", []):
+                    continue
+                said, good = _ended(s, p)
+                lang = s["language"] if s["round"] != "design" else ""
+                out[p] = {"id": s["id"], "language": lang, "result": said, "good": good, "at": s["started"]}
+        return out
+
     def home(self) -> dict[str, Any]:
         if self.agent is None:  # one may have been installed since
             self.use(agents.pick(None))
         all_ = self.problems().values()
-        seen = store.seen()
+        seen, last = store.seen(), self.last()
         recent = []
         for s in store.sessions()[:12]:
             rep = s.get("report") or {}
@@ -229,7 +241,7 @@ class App:
             "rounds": [{"key": k, "name": v, "minutes": MINUTES[k]} for k, v in ROUNDS.items()],
             "topics": TOPICS,
             "settings": store.settings(),
-            "problems": [p.public() | {"seen": p.id in seen} for p in all_ if not p.data.get("untested")],
+            "problems": [p.public() | {"seen": p.id in seen, "last": last.get(p.id)} for p in all_ if not p.data.get("untested")],
             "unseen": {r: sum(p.round == r and p.id not in seen for p in all_) for r in ROUNDS},
             "due": [
                 {"id": m["id"], "topic": m["topic"], "round": m["round"], "roundName": ROUNDS[m["round"]], "at": m["at"]}
@@ -395,6 +407,26 @@ class App:
             self.question = str(b.get("text") or "").strip()[: prepare.LONGEST]
             return {"live": bool(self.session and self.session.d["state"] == "live")}
         raise KeyError(path)
+
+
+def _ended(s: dict[str, Any], problem: str) -> tuple[str, bool | None]:
+    """What to say about one question of a session, and whether that is good. A verdict stands for a session with one question."""
+    if s["state"] != "done":
+        return ("Unfinished" if s["state"] == "live" else "Review not finished"), None
+    rep = s.get("report") or {}
+    if s["round"] in ("test", "language"):
+        mine = next((f for f in s["finals"] if f["problem"] == problem), None)
+        if mine is None or mine.get("untested") or mine.get("trouble"):
+            return "Not tested", None
+        if mine.get("kind") == "explain":
+            points = [c["seen"] for c in rep.get("checklist", []) if c.get("of") == problem]
+            if rep.get("judged") is False or not points:
+                return "Done", None
+            had = sum({"yes": 1.0, "partly": 0.5}.get(x, 0.0) for x in points)
+            return f"{had:g} of {len(points)} points", had / len(points) >= 0.6
+        return ("Solved" if mine["ok"] else "Not solved"), bool(mine["ok"])
+    said = rep.get("verdict")
+    return said or "No verdict", said in ("Yes", "Lean yes") if said else None
 
 
 def whole(x: Any) -> Any:
