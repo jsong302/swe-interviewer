@@ -163,3 +163,15 @@ def test_a_new_file_may_use_the_others(s, agent):
     [c] = ask(s, agent, change("extra.py", f"import {FIRST[:-3]}\n"))
     s.act({"type": "decide", "id": c["id"], "accept": True})
     assert "extra.py" in s.d["code"]
+
+
+def test_the_page_opens_a_file_that_exists(agent):
+    for lang in P.langs:
+        item = Session.start("assist", lang, [P], agent).view()["problems"][0]
+        assert item["file"] in item["files"]
+
+
+def test_without_an_agent_the_prepared_questions_are_used():
+    s = Session.start("assist", "python", [P], None)
+    s.act({"type": "message", "text": "I will read the README first."})
+    assert s.d["chat"][-1]["text"] in P.data["probes"]

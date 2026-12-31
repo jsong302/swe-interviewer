@@ -87,6 +87,11 @@ class Problem:
         """The files of a multi-file problem: folder is repo, fixed, or an overlay such as wrong/name."""
         return {f.name: f.read_text(encoding="utf-8") for f in sorted((self.path / folder / lang).glob("*")) if lang_of(f.name) == lang}
 
+    def entry_file(self, lang: str) -> str:
+        """The file of a multi-file problem that defines what the tests call."""
+        e = self.data["entry"]
+        return f"{e['java_class']}.java" if lang == "java" else e[{"python": "python_file", "cpp": "cpp_file"}[lang]]
+
     def changes(self, lang: str) -> str:
         """What the finished repo changes, as a diff."""
         return diff_files(self.files("repo", lang), self.files("fixed", lang))

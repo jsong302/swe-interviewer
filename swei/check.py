@@ -35,6 +35,10 @@ def _texts(v: Any, least: int, why: str) -> None:
     _need(isinstance(v, list) and len(v) >= least and all(isinstance(x, str) and x.strip() for x in v), why)
 
 
+def _words(*values: Any) -> None:
+    _need(all(isinstance(v, str) for v in values), "A field that should be a text is something else.")
+
+
 def check_shape(p: Problem) -> None:
     """Everything needed to hold the interview and finish it is there and can be shown."""
     _parts(p)
@@ -51,7 +55,13 @@ def _parts(p: Problem) -> None:
     _texts(d.get("topics"), 1, "It needs topics, each a short text.")
     _need(len(p.text("model.md")) > 400, "The model answer is missing or too short.")
     _need(len(d.get("checklist", [])) >= 3, "The review checklist needs at least three points.")
+    for c in d["checklist"]:
+        _words(*((c.get("point"), c.get("area")) if isinstance(c, dict) else (c,)))
+    if p.round in ("design", "assist"):
+        _words(d.get("opening"))
+        _texts(d.get("hints"), 1, "A hint is not a text.")
     if p.round == "design":
+        _words(d.get("prompt"), *(x["ask"] for x in d.get("probes", [])))
         for k, n in (("opening", 1), ("prompt", 1), ("facts", 8), ("probes", 6), ("hints", 4), ("numbers", 3), ("checklist", 10)):
             _need(len(d.get(k, [])) >= n, f"The design question needs more in '{k}'.")
         return
@@ -65,8 +75,10 @@ def _parts(p: Problem) -> None:
         r = d.get("review") or {}
         _need(len(r.get("issues", [])) >= 3, "The change needs at least three planted problems.")
         _need(r.get("title") and r.get("context"), "The change to review is not described.")
+        _words(r["title"], r["context"], *(x[k] for x in r["issues"] for k in ("title", "why")))
         for lang in p.langs:
             _need(p.source("broken", lang), f"The {lang} program to debug is missing.")
+            _words(r.get("file", {}).get(lang), *(x for line in r.get("diff", {}).get(lang, []) for x in line))
             _need(r.get("diff", {}).get(lang) and r.get("file", {}).get(lang), f"The {lang} change is missing.")
     _need("python" in p.langs and len(p.langs) > 1, "It needs Python and at least one other language.")
     if p.round == "assist":
@@ -77,6 +89,7 @@ def _parts(p: Problem) -> None:
     _need(p.round not in ("live", "assist") or len(p.stages) == 3, "This round needs three stages.")
     for s in p.stages:
         _need(s.get("prompt") and s.get("title"), "A stage has no wording.")
+        _words(s["prompt"], s["title"], s.get("opening", ""), *s.get("signatures", {}).values(), *s.get("probes", []))
         _need(len(s.get("examples", [])) >= 2, "A stage needs at least two examples.")
         _texts(s.get("hints", []), 0, "A hint is not a text.")
         _need(

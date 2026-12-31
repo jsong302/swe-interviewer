@@ -1034,7 +1034,7 @@
   "Notices that orders expire in the order they arrived, and keeps a running sum instead of adding up",
   "Writes the trader and the firm logic once and uses it twice",
   "Says that the clean-up cost is small on average but not on every call",
-  "Uses 64-bit sums in Java",
+  "Uses 64-bit sums where whole numbers have a fixed size",
   "Handles a value that can never fit before searching for a time",
   "Explains why the later of the two waiting times is the answer",
   "Avoids a walk through the window for each waiting-time question"

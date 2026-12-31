@@ -131,18 +131,17 @@ public class Runner {
                     Object got;
                     if (k.containsKey("args")) {
                         List<?> raw = (List<?>) k.get("args"); Method m = method(c, fn, raw.size());
-                        Object self = Modifier.isStatic(m.getModifiers()) ? null : maker(c, 0).newInstance();
-                        Object[] av = args(raw, m.getGenericParameterTypes()); t0 = System.nanoTime(); got = m.invoke(self, av); t1 = System.nanoTime();
+                        Object[] av = args(raw, m.getGenericParameterTypes()); t0 = System.nanoTime();
+                        Object self = Modifier.isStatic(m.getModifiers()) ? null : maker(c, 0).newInstance(); got = copy(m.invoke(self, av)); t1 = System.nanoTime();
                     } else {
                         Constructor<?> made = maker(c, ((List<?>) k.get("init")).size()); Object[] with = args((List<?>) k.get("init"), made.getGenericParameterTypes());
                         t0 = System.nanoTime(); Object self = made.newInstance(with); long spent = System.nanoTime() - t0; List<Object> res = new ArrayList<>(); List<?> calls = (List<?>) k.get("calls");
                         Method[] ms = new Method[calls.size()]; Object[][] as = new Object[calls.size()][]; Map<String, Method> seen = new HashMap<>();
                         for (int q = 0; q < ms.length; q++) { List<?> call = (List<?>) calls.get(q); List<?> raw = (List<?>) call.get(1); String n = (String) call.get(0);
                             Method m = seen.get(n + raw.size()); if (m == null) { m = method(c, n, raw.size()); seen.put(n + raw.size(), m); } ms[q] = m; as[q] = args(raw, m.getGenericParameterTypes()); }
-                        t0 = System.nanoTime() - spent; long ours = 0;
-                        for (int q = 0; q < ms.length; q++) { Object r = ms[q].invoke(self, as[q]); if (r == null || r instanceof Number || r instanceof Boolean || r instanceof String) { res.add(r); continue; }
-                            long s = System.nanoTime(); res.add(copy(r)); ours += System.nanoTime() - s; }
-                        t1 = System.nanoTime() - ours; got = res;
+                        t0 = System.nanoTime() - spent;
+                        for (int q = 0; q < ms.length; q++) res.add(copy(ms[q].invoke(self, as[q])));
+                        t1 = System.nanoTime(); got = res;
                     }
                     b.append("\"got\":"); write(got, b); b.append(",\"ms\":").append((t1 - t0) / 1e6);
                 } catch (Throwable e) { b.append("\"error\":"); write(describe(e), b); b.append(",\"ms\":").append(t0 == 0 ? 0 : (System.nanoTime() - t0) / 1e6); }

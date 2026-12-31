@@ -232,7 +232,7 @@ with sync_playwright() as pw:
         click("Submit review")
         finish()
         expect(pg.get_by_role("heading", name="Your own review")).to_be_visible()
-        expect(pg.get_by_text("Your comment on line")).to_be_visible()
+        expect(pg.get_by_text("Your comment on line").first).to_be_visible()
         pg.locator(".tick input").first.check()
         click("Save my review")
         expect(pg.get_by_text("will come back")).to_be_visible()

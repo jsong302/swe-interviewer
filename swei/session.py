@@ -311,12 +311,14 @@ class Session:
         pool = (
             [x["ask"] for x in p.data["probes"]]
             if p.round == "design"
+            else list(p.data["probes"])
+            if p.round == "assist"
             else p.stages[self.d["stage"]].get("probes", [])
             if self.d["part"] == 1
             else []
         )
-        pool += ["What did you assume there, and what happens if it does not hold?", "Which case worries you most right now?", "Go on."]
-        self._say("interviewer", next((x for x in pool if x not in asked), "Go on."), "prepared")
+        general = ["What did you assume there, and what happens if it does not hold?", "Which case worries you most right now?", "Go on."]
+        self._say("interviewer", next((x for x in [*pool, *general] if x not in asked), "Go on."), "prepared")
 
     # What the candidate can do --------------------------------------------------------------
 
@@ -703,13 +705,11 @@ class Session:
                 ok = name in base or fresh and lang_of(name) == self.d["language"] and self._new_name(name)
                 old = base.get(name, "")
                 local = codefilter.own_modules([*self.d["code"], name])
-                banned = (
-                    [x for x in codefilter.problems_in(name, new, local) if x not in codefilter.problems_in(name, old, local)] if ok else []
-                )
+                banned = codefilter.problems_in(name, new, local) if ok else []
                 if not ok:
                     refused.append(name)
                 elif banned:
-                    notes.append(f"Its change to {name} was left out: {banned[0]}, which generated code may not do here.")
+                    notes.append(f"Its change to {name} was left out: {banned[0]}, which is not allowed in code it writes.")
                 elif new.rstrip() != old.rstrip():
                     cid = store.new_id()
                     self.d["changes"].append(
@@ -853,11 +853,11 @@ class Session:
             except Exception as e:  # a damaged problem must not leave the page waiting
                 rep, trouble = {**review.NOTHING}, trouble or f"The review failed: {type(e).__name__}"
         with self.lock:
-            self.d["report"], self.d["state"], self.busy, self.trouble = rep, "done", "", trouble
-            if rep["judged"]:
+            if rep["judged"]:  # otherwise what the candidate ticked stays
                 self.d["self"] = None
-            topics = sorted({t for p in self.problems for t in p.data.get("topics", [])})
-            store.record_misses(self.d["id"], self.d["round"], topics, [m["topic"] for m in rep["misses"]], rep["fixed"])
+                topics = sorted({t for p in self.problems for t in p.data.get("topics", [])})
+                store.record_misses(self.d["id"], self.d["round"], topics, [m["topic"] for m in rep["misses"]], rep["fixed"])
+            self.d["report"], self.d["state"], self.busy, self.trouble = rep, "done", "", trouble
             self._touch()
         if self.agent and not trouble and rep["judged"] and not self.d["tutor"]:
             self._tutor()
@@ -931,6 +931,7 @@ class Session:
                         None,
                     )
                     if p.round == "assist":
+                        item["file"] = p.entry_file(lang)
                         item["readme"], item["files"], item["given"] = p.text("repo/README.md"), d["code"], list(d["given"])
                         out["asks"] = d["asks"]
                         out["changes"] = {

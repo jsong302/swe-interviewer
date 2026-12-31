@@ -289,8 +289,9 @@ def make(
         else:
             if usable:
                 try:
+                    check_shape(Problem(work))  # a later repair may have broken it
                     job.result.update(_keep(Problem(work), work, tested=False))
-                except (OSError, ProblemError, KeyError):
+                except (OSError, ProblemError, KeyError, ValueError, TypeError):
                     pass
             job.finish(
                 "failed",

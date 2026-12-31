@@ -363,3 +363,25 @@ def test_a_damaged_question_still_ends(s, monkeypatch):
     s.act({"type": "end"})
     until(lambda: s.d["state"] == "done")
     assert s.view()["report"]["verdict"] is None
+
+
+def test_prepared_questions_do_not_change_the_problem(clock):
+    p = Problem(FIX)
+    before = json.dumps(p.data)
+    s = Session.start("live", "python", [p], None, now=clock)
+    for _ in range(4):
+        s.act({"type": "message", "text": "Go on"})
+    assert json.dumps(p.data) == before and len(set(said(s))) == len(said(s))
+
+
+def test_a_failed_ai_review_keeps_what_the_candidate_left_open(clock, agent):
+    s = Session.start("live", "python", [Problem(FIX)], None, now=clock)
+    s.act({"type": "message", "text": "I will keep them ordered by time."})
+    s.act({"type": "end"})
+    until(lambda: s.d["state"] == "done")
+    s.act({"type": "self_review", "marks": [False] * len(s.d["report"]["checklist"])})
+    n = len(store.due("live"))
+    s.agent, agent.says = agent, AgentError("Not signed in.")
+    s.act({"type": "retry_review"})
+    until(lambda: s.d["state"] == "done")
+    assert n and len(store.due("live")) == n and s.d["self"]

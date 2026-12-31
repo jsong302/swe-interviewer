@@ -256,11 +256,11 @@ const send = tryTo(act);
 
 function typing() { if (Date.now() - typedAt > 1500) { typedAt = Date.now(); act("typing").catch(() => {}); } }
 // One save at a time for each file, and nothing that depends on a save starts before it has arrived.
-function later(name, fn) { const s = saving[name] ??= {}; clearTimeout(s.t); s.fn = fn; s.t = setTimeout(() => store(s).catch(e => { if (!v.over) toast(e); }), 500); }
+function later(name, fn) { const s = saving[name] ??= {}; clearTimeout(s.t); s.fn = fn; s.n = (s.n || 0) + 1; s.t = setTimeout(() => store(s).catch(e => { if (!v.over) toast(e); }), 500); }
 function store(s) {
   clearTimeout(s.t);
-  const fn = s.fn; s.fn = null;
-  if (fn) s.p = (s.p || Promise.resolve()).catch(() => {}).then(fn).catch(e => { s.fn ??= fn; throw e; });
+  const fn = s.fn, n = s.n; s.fn = null;
+  if (fn) s.p = (s.p || Promise.resolve()).catch(() => {}).then(fn).catch(e => { if (s.n === n) s.fn = fn; throw e; });
   return s.p || Promise.resolve();
 }
 const flush = () => Promise.all(Object.values(saving).map(store));

@@ -85,6 +85,7 @@ def copy_of(tmp_path, **changes):
         {"starter": {"python": "x = 1\n"}},
         {"entry": {"python": "f", "java_class": "A; int x"}},
         {"round": "review"},
+        {"checklist": [["a"], "b", "c"]},
     ],
 )
 def test_a_problem_that_would_break_the_page_is_refused(tmp_path, change):

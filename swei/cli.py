@@ -50,17 +50,19 @@ def _address(info: dict[str, Any]) -> str:
 def _starting() -> Iterator[None]:
     """Two starts at once must not make two servers."""
     lock = store.home() / "start.lock"
-    for _ in range(200):
+    for _ in range(700):
         try:
             os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
             break
         except (FileExistsError, PermissionError):  # Windows says the second while it is being deleted
             try:
-                if time.time() - lock.stat().st_mtime > 40:  # left behind by a start that was cut off
+                if time.time() - lock.stat().st_mtime > 130:  # left behind by a start that was cut off
                     lock.unlink()
             except OSError:
                 pass
             time.sleep(0.2)
+    else:
+        sys.exit("Another start has not finished. Try again in a minute.")
     try:
         yield
     finally:
@@ -142,12 +144,16 @@ def _up(a: argparse.Namespace) -> dict[str, Any] | None:
         if os.name == "nt":
             kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}  # type: ignore[attr-defined]
         p = subprocess.Popen(argv, cwd=Path(__file__).parent.parent, stdin=subprocess.DEVNULL, stdout=log, stderr=log, **kw)
-        for _ in range(100):
+        end = time.monotonic() + 100  # it looks for compilers first, which can be slow on a busy computer
+        while time.monotonic() < end:
             time.sleep(0.15)
             info = _running()
             if info or p.poll() is not None:
                 break
         if not info:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
             print(
                 "The interview page did not start. Details:\n" + (store.home() / "server.log").read_text(encoding="utf-8")[-1500:],
                 file=sys.stderr,

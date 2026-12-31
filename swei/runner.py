@@ -61,7 +61,8 @@ def stop_tree(p: subprocess.Popen[Any]) -> None:
 
 
 def _job(p: subprocess.Popen[Any]) -> Any:
-    """Windows only: a job that ends everything the process started, even after the process itself has gone."""
+    """Windows only: puts a process that has not started yet into a job, then lets it run. Closing the job ends
+    everything the process started, even after the process itself has gone."""
     if not WINDOWS:
         return None
     import ctypes
@@ -82,8 +83,18 @@ def _job(p: subprocess.Popen[Any]) -> Any:
     job = k.CreateJobObjectW(None, None)
     limits = Limits()
     limits.basic.flags = 0x2000  # kill on close
-    k.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
-    k.AssignProcessToJobObject(job, int(p._handle))  # type: ignore[attr-defined]
+    handle = int(p._handle)  # type: ignore[attr-defined]
+    ready = (
+        job and k.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)) and k.AssignProcessToJobObject(job, handle)
+    )
+    resume = ctypes.WinDLL("ntdll").NtResumeProcess  # type: ignore[attr-defined]
+    resume.argtypes = [w.HANDLE]
+    if not ready or resume(handle) != 0:
+        why = ctypes.get_last_error()  # type: ignore[attr-defined]
+        p.kill()
+        if job:
+            k.CloseHandle(job)
+        raise OSError(f"Windows could not keep the program contained (error {why}).")
     return lambda: k.CloseHandle(job)
 
 
@@ -121,7 +132,7 @@ def run_process(
 ) -> tuple[int | None, str, str]:
     """(exit code or None on timeout or cancel, stdout, stderr). Output goes to files so a child that
     keeps a pipe open cannot block us."""
-    kw: dict[str, Any] = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True}  # type: ignore[attr-defined]
+    kw: dict[str, Any] = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | 0x4} if WINDOWS else {"start_new_session": True}  # type: ignore[attr-defined]
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err, tempfile.TemporaryFile() as inp:
         inp.write((stdin or "").encode("utf-8"))
         inp.seek(0)
@@ -132,8 +143,9 @@ def run_process(
             _active[p.pid] = p
         code: int | None = None
         flood = False
-        close = _job(p)
+        close = None
         try:
+            close = _job(p)
             end = time.monotonic() + timeout
             while code is None and not flood and not (cancel and cancel.is_set()) and (left := end - time.monotonic()) > 0:
                 try:
@@ -147,7 +159,7 @@ def run_process(
             p.wait()
             with _active_lock:
                 _active.pop(p.pid, None)
-        if flood:
+        if flood or _written(cwd, out, err) > MOST_OUTPUT:
             return None, "", TOO_MUCH
         out.seek(0)
         err.seek(0)

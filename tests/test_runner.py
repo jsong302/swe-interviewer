@@ -141,3 +141,9 @@ def test_a_child_does_not_outlive_its_parent(tmp_path):
 def test_file_names_work_on_every_system():
     assert runner.usable("Book.java") and runner.usable("price_feed.h")
     assert not any(runner.usable(x) for x in ("util.test.py", "con.py", "Aux.java", "runner.H", "../a.py", "main.cpp", "a b.py"))
+
+
+def test_a_program_that_writes_too_much_and_ends_at_once_is_noticed(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "MOST_OUTPUT", 1000)
+    code, _, err = runner.run_process([sys.executable, "-c", "open('x', 'w').write('x' * 5000)"], cwd=tmp_path, timeout=20)
+    assert code is None and err == runner.TOO_MUCH

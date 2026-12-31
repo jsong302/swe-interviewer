@@ -109,9 +109,13 @@ class App:
 
     def _leave(self) -> None:
         """One review per session: whoever comes back finds the one already running."""
-        self.reviewing = {k: s for k, s in self.reviewing.items() if s.d["state"] == "reviewing"}
-        if self.session and self.session.d["state"] == "reviewing":
-            self.reviewing[self.session.d["id"]] = self.session
+        for s in [self.session, *self.reviewing.values()]:
+            if s:
+                with s.lock:  # until everything about it has been saved
+                    if s.d["state"] == "reviewing":
+                        self.reviewing[s.d["id"]] = s
+                    else:
+                        self.reviewing.pop(s.d["id"], None)
 
     def open(self, sid: str) -> dict[str, Any]:
         """Reopen a finished session, or carry on with one that was cut off."""
