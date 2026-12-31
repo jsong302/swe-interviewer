@@ -60,6 +60,9 @@ new terminal, run `python3 run.py stop` and start again, so that the page finds 
 There are six problems for each round, and twelve language questions for each language. In the coding rounds you choose Java, Python or C++.
 The editor has colours and indentation and, on purpose, nothing else. Hints come only when you ask, and they count.
 
+**Question bank**, at the top, lists every question with its round, topic and how you did last time. Search or filter it, click a question,
+and start it in the language you want. The page follows your computer's light or dark setting, or you can choose one at the top.
+
 Except for the language questions, you can also have your agent **write a new problem**, **search** public pages for questions by company or
 topic, or **paste your own**. All of these are turned into a full problem and tested first: solutions in two languages must agree, wrong and
 slow answers must fail, and a separate attempt must solve it from the wording alone. For system design and code review, much of that cannot

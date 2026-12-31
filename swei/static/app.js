@@ -146,6 +146,7 @@ function dropEditors() { for (const e of new Set([editor, ui?.reader, ...Object.
 async function goHome(first) {
   leave(); checked = null;
   home = await call("/api/home");
+  paint(home.settings.theme || ""); // the page may have been served just before the choice was saved
   if (home.live || first === true && home.reviewing) return openSession(home.live || home.reviewing);
   const was = first === true && sessionStorage.getItem("swei-live"); // open here before the program was started again
   if (was && home.recent.some(x => x.id === was && x.result === "Unfinished")) return openSession(was);
@@ -157,7 +158,7 @@ async function goHome(first) {
     else toast("Yours was kept. Ask your agent to send its question again when you want it.");
     await call("/api/question", {text: ""}); return pasteScreen();
   }
-  drawHome();
+  draw();
 }
 async function begin(more = {}) {
   const off = [...document.querySelectorAll("main button:enabled")], slow = setTimeout(() => toast("Getting the tests ready."), 700);
@@ -195,11 +196,22 @@ function addAgent() {
   d.onclose = null; d.showModal();
 }
 
+// The two pages outside an interview: practise, and the question bank.
+let place = "home";
+const top = here => h("header", {}, h("b", {}, "Mock interview"),
+    h("nav", {class: "pages", "aria-label": "Pages"}, [["home", "Practise"], ["bank", "Question bank"]].map(([k, name]) => btn(name, () => { place = k; draw(); app.scrollTop = 0; }, "", {"aria-current": k === here ? "page" : null}))),
+      h("div", {class: "r"}, themes(), h("label", {class: "mut", for: "agent"}, "Agent"),
+        home.agents.some(a => a.there) && home.agent?.key !== "custom" ? h("select", {id: "agent", "aria-label": "Agent", onchange: tryTo(async e => { again(await call("/api/agent", {key: e.target.value})); })}, home.agents.map(a => h("option", {value: a.key, selected: a.key === home.agent?.key, disabled: !a.there}, a.there ? a.label : `${a.label} (not found)`)))
+          : h("span", {}, home.agent ? `${home.agent.label} (unverified)` : "None found"),
+        home.agent?.key !== "custom" && home.agents.some(a => !a.there) && btn("Add an agent", addAgent)));
+
 const languages = busy => Object.entries(NAMES).map(([k, name]) => [k, name, busy || k !== "python" && !home[k]]);
 const keep = o => call("/api/settings", o).catch(toast); // in the program's folder, because its address changes when it starts again
-const themes = () => h("select", {"aria-label": "Colours", onchange: e => { const t = home.settings.theme = e.target.value; t ? document.documentElement.dataset.theme = t : delete document.documentElement.dataset.theme; keep({theme: t}); }},
+const paint = t => { home.settings.theme = t; t ? document.documentElement.dataset.theme = t : delete document.documentElement.dataset.theme; };
+const themes = () => h("select", {"aria-label": "Colours", onchange: e => { const t = e.target.value; paint(t); keep({theme: t}); }},
   [["", "Automatic colours"], ["light", "Light"], ["dark", "Dark"]].map(([k, text]) => h("option", {value: k, selected: k === (home.settings.theme || "")}, text)));
-const again = h => { home = h; if (checkNote.isConnected) drawHome(); }; // an interview may have started meanwhile
+const draw = () => place === "bank" ? drawBank() : drawHome();
+const again = h => { home = h; if (checkNote.isConnected) draw(); }; // an interview may have started meanwhile
 function drawHome() {
   const r = home.rounds.find(x => x.key === set.round), minutes = set.minutes || r.minutes;
   const change = o => { Object.assign(set, o); if (o.language) keep({language: o.language}); if (o.round) { set.problems = []; set.minutes = null; if (o.round === "language" && set.how === "generate") set.how = "auto"; } drawHome(); };
@@ -212,11 +224,7 @@ function drawHome() {
   if (home.agent && checked?.key !== home.agent.key) checkAgent();
   if (!home.agent) checkNote.replaceChildren();
   show(
-    h("header", {}, h("b", {}, "Mock interview"), h("span", {class: "mut"}, "Running on this computer only"),
-      h("div", {class: "r"}, themes(), h("label", {class: "mut", for: "agent"}, "Agent"),
-        home.agents.some(a => a.there) && home.agent?.key !== "custom" ? h("select", {id: "agent", onchange: tryTo(async e => { again(await call("/api/agent", {key: e.target.value})); })}, home.agents.map(a => h("option", {value: a.key, selected: a.key === home.agent?.key, disabled: !a.there}, a.there ? a.label : `${a.label} (not found)`)))
-          : h("span", {}, home.agent ? `${home.agent.label} (unverified)` : "None found"),
-        home.agent?.key !== "custom" && home.agents.some(a => !a.there) && btn("Add an agent", addAgent))),
+    top("home"),
     h("main", {class: "start"},
       h("div", {class: "pad"},
         h("h1", {}, "What are you practising today?"),
@@ -225,13 +233,12 @@ function drawHome() {
         h("div", {class: "picks", role: "radiogroup", "aria-label": "Round"}, home.rounds.map(x => h("button", {type: "button", class: `pick r-${x.key}`, role: "radio", "aria-checked": String(x.key === set.round), onclick: () => change({round: x.key})}, icon(x.key), h("b", {}, x.name), h("span", {class: "mut"}, `${x.key === set.round ? minutes : x.minutes} min. ${ABOUT[x.key]}`)))),
         h("div", {class: "row"},
           set.round !== "design" && h("div", {}, h("h3", {}, "Language"), seg("Language", languages(), set.language, v => change({language: v}))),
-          h("div", {}, h("h3", {}, "Problem"), seg("Problem", [["auto", "Choose for me"], ["topic", "By topic"], ["generate", "Generate new", !home.agent], ["search", "Search online", !home.agent?.search], ["paste", "Paste my own", !home.agent]].slice(0, set.round === "language" ? 2 : 9), set.how, v => v === "search" ? findScreen() : v === "paste" ? pasteScreen() : change({how: v})))),
+          set.round !== "language" && h("div", {}, h("h3", {}, "Problem"), seg("Problem", [["auto", "Choose for me"], ["generate", "Generate new", !home.agent], ["search", "Search online", !home.agent?.search], ["paste", "Paste my own", !home.agent]], set.how, v => v === "search" ? findScreen() : v === "paste" ? pasteScreen() : change({how: v})))),
         (!home.java || !home.cpp) && h("p", {class: "mut", style: "margin-top:12px"}, [!home.java && "Java is off because no JDK 17 or newer was found.", !home.cpp && "C++ is off because no C++20 compiler was found.", !home.java && !home.cpp && "New questions, found or pasted, need one of the two as well, because each is tested in two languages."].filter(Boolean).join(" ")),
-        set.how === "topic" && topicList(),
         set.how === "generate" && h("p", {style: "margin-top:16px;max-width:420px"}, h("label", {}, "Topic (or leave blank)", h("input", {value: genTopic, maxLength: 200, oninput: e => genTopic = e.target.value}))),
         h("p", {class: "mut", style: "margin-top:26px;max-width:70ch"}, set.round === "test" ? "Each run shows which tests pass. Half of them are locked, and you can read those after the test." : set.round === "assist" && !home.agent ? "Without an assistant you change the files yourself. The tasks, the tests and the hints are the same." : set.round === "assist" ? "The assistant sees only the files you share, and you accept or reject each change it proposes. The interviewer watches how you check them." : set.round === "language" ? "You can go through the questions in any order. The interviewer asks about your answers, and hints come only when you ask." : set.round === "design" ? "The clock pauses while the interviewer replies. Every hint you ask for is recorded." : "You can run your code, but there is no autocomplete. Hints come only when you ask, and each one is recorded."),
         set.how === "auto" && left === 0 && h("p", {class: "mut"}, "You have seen every problem in this round. The one you saw longest ago comes first."),
-        set.how !== "topic" && h("div", {style: "margin-top:8px"}, btn(set.how === "generate" ? "Write a new problem" : `Start ${minutes}-minute ${set.round === "test" ? "test" : "interview"}`, tryTo(go[set.how]), "go big"))),
+        h("div", {style: "margin-top:8px"}, btn(set.how === "generate" ? "Write a new problem" : `Start ${minutes}-minute ${set.round === "test" ? "test" : "interview"}`, tryTo(go[set.how]), "go big"))),
       h("div", {class: "pad", style: "padding-inline:28px"},
         home.due.length > 0 && [h("h2", {}, "Work on next"), workOn(r => change({round: r, how: "auto"})), h("div", {style: "height:24px"})],
         mine.length > 0 && [h("h2", {}, "Your questions"), mine.map(p => h("div", {class: "item x"}, h("div", {}, h("b", {}, p.title), h("span", {class: "mut"}, [p.origin[0].toUpperCase() + p.origin.slice(1), p.round !== "design" && p.languages.map(x => NAMES[x]).join(" or "), p.label, p.seen && "Seen"].filter(Boolean).join(". "))), btn("Start", tryTo(() => begin({problems: [p.id]}))))), h("div", {style: "height:24px"})],
@@ -251,26 +258,61 @@ function workOn(practise) {
     })];
 }
 const opened = new Set();
-/** Every question about one topic: those of the chosen round first, and the ones not done yet before the others. */
-function topicList() {
-  const of = t => home.problems.filter(p => p.topics.includes(t)), names = home.topics.filter(t => of(t).length);
-  if (!names.includes(set.topic)) set.topic = names[0];
-  const list = h("div", {}), start = p => begin({round: p.round, problems: [p.id], ...(p.round === set.round ? {} : {minutes: null})});
-  const draw = () => {
-    const found = of(set.topic), ready = p => p.round === "design" || p.languages.includes(set.language);
-    const rounds = [set.round, ...home.rounds.map(r => r.key).filter(k => k !== set.round)];
-    list.replaceChildren(...rounds.flatMap(k => {
-      const mine = found.filter(p => p.round === k).sort((a, b) => a.seen - b.seen);
-      return !mine.length ? [] : [h("h3", {}, home.rounds.find(r => r.key === k).name), ...mine.map(p => h("div", {class: "item x"},
-        h("div", {}, h("b", {}, p.title), h("span", {}, p.about), h("span", {class: "mut also"}, [p.seen && "Done before", p.topics.filter(t => t !== set.topic).join(", "), !ready(p) && `Not in ${NAMES[set.language]}`].filter(Boolean).join(". "))),
-        btn("Start", tryTo(() => start(p)), "", {disabled: !ready(p), "aria-label": `Start ${p.title}`})))];
-    }));
-  };
-  draw();
-  return h("section", {style: "margin-top:20px;max-width:820px"}, h("label", {}, "Topic ", h("select", {id: "topic", onchange: e => { set.topic = e.target.value; draw(); }}, names.map(t => h("option", {value: t, selected: t === set.topic}, `${t} (${of(t).length})`)))),
-    h("p", {class: "mut", style: "margin:10px 0 0"}, `Coding questions start in ${NAMES[set.language]}. The timed test adds a second question, and a language question comes with five others.`), list);
-}
 let genTopic = "";
+
+// Question bank -----------------------------------------------------------------------------
+const bank = {text: "", round: "", topic: "", language: "", done: "", by: "title", up: true, picked: null};
+const DONE = {"": "Done or not", no: "Not done yet", yes: "Done before", bad: "Did not go well"};
+function drawBank() {
+  const all = [...home.problems, ...home.library.filter(p => !p.tested)], roundOf = k => home.rounds.find(r => r.key === k), order = k => home.rounds.findIndex(r => r.key === k);
+  if (home.agent && checked?.key !== home.agent.key) checkAgent();
+  if (!home.agent) checkNote.replaceChildren();
+  const SORT = {title: p => p.title, round: p => order(p.round), topic: p => p.topics[0] || "", time: p => roundOf(p.round).minutes, last: p => !p.last ? 3 : p.last.good === false ? 0 : p.last.good ? 2 : 1};
+  const fits = p => (!bank.round || p.round === bank.round) && (!bank.topic || p.topics.includes(bank.topic)) && (!bank.language || p.round === "design" || p.languages.includes(bank.language))
+    && (!bank.done || (bank.done === "bad" ? p.last?.good === false : (bank.done === "yes") === p.seen)) && bank.text.toLowerCase().split(/\s+/).every(w => [p.title, p.about, ...p.topics].join(" ").toLowerCase().includes(w));
+  const count = h("span", {class: "mut", role: "status"}), body = h("tbody", {}), head = h("tr", {}), panel = h("div", {class: "panel"});
+  const narrow = matchMedia("(max-width:1080px)");
+  const pick = (p, focus) => {
+    bank.picked = p.id;
+    for (const row of body.children) { const on = row.dataset.id === p.id; row.className = on ? "on" : ""; const b = row.querySelector("button"); b?.setAttribute("aria-pressed", String(on)); if (on && focus) { b.focus({preventScroll: true}); row.scrollIntoView({block: "nearest"}); } }
+    details(p);
+  };
+  const details = p => {
+    const r = roundOf(p.round), start = language => tryTo(async () => { if (p.round !== "design" && language !== set.language) { set.language = language; keep({language}); } await begin({round: p.round, language, problems: [p.id], minutes: null}); });
+    const can = k => p.languages.includes(k) && (k === "python" || home[k]), first = can(set.language) ? set.language : p.languages.find(can), others = {test: "The test adds a second question.", language: "Five other questions about the language come with it."}[p.round];
+    panel.replaceChildren(...[checkNote, h("h1", {}, p.title), h("p", {}, p.about),
+      h("dl", {class: "facts"}, h("dt", {}, "Round"), h("dd", {}, h("span", {class: `tag r-${p.round}`}, r.name)), h("dt", {}, "Time"), h("dd", {}, `${r.minutes} minutes`), h("dt", {}, "Topics"), h("dd", {}, p.topics.join(", ") || "None"), p.label && [h("dt", {}, "Note"), h("dd", {}, p.label)]),
+      p.round === "design" ? h("div", {}, btn("Start", start(set.language), "go"), h("p", {class: "mut", style: "margin:10px 0 0"}, "This round needs no code."))
+        : [h("h2", {}, "Start in"), h("div", {class: "starts"}, Object.entries(NAMES).filter(([k]) => p.languages.includes(k)).map(([k, name]) => btn(name, start(k), k === first ? "go" : "", {disabled: !can(k), "aria-label": `Start in ${name}`}))),
+          p.languages.some(k => !can(k)) && h("p", {class: "mut"}, `${p.languages.filter(k => !can(k)).map(k => NAMES[k]).join(" and ")} ${p.languages.filter(k => !can(k)).length > 1 ? "are" : "is"} not installed on this computer.`)],
+      others && h("p", {class: "mut", style: "margin:10px 0 0"}, others),
+      h("h2", {style: "margin-top:26px"}, "Your attempts"),
+      !p.tries?.length ? h("p", {class: "mut"}, "None yet.") : p.tries.map(t => h("div", {class: "item x"}, h("div", {}, h("b", {}, NAMES[t.language] || r.name), h("span", {class: "mut"}, ago(t.at))), ended(t), btn(t.result === "Unfinished" ? "Resume" : "Open review", tryTo(() => openSession(t.id))))),
+    ].flat(3).filter(Boolean));
+  };
+  const rows = () => {
+    const key = SORT[bank.by], way = bank.up ? 1 : -1, found = all.filter(fits).sort((a, b) => { const x = key(a), y = key(b); return (typeof x === "string" ? x.localeCompare(y) : x - y) * way || a.title.localeCompare(b.title); });
+    redraw(head, () => head.replaceChildren(...[["title", "Question"], ["round", "Round"], ["topic", "Topic"], ["time", "Time"], ["last", "Last result"]].map(([k, name]) => h("th", {class: `c-${k}`, "aria-sort": k === bank.by ? bank.up ? "ascending" : "descending" : null}, btn([name, k === bank.by && h("span", {"aria-hidden": "true"}, bank.up ? " ↑" : " ↓")], () => { bank.up = k !== bank.by || !bank.up; bank.by = k; rows(); }, "", {"aria-label": `Sort by ${name.toLowerCase()}`})))));
+    body.replaceChildren(...found.map(p => { const e = h("tr", {onclick: () => { pick(p); if (narrow.matches) panel.scrollIntoView({block: "nearest"}); }}, h("td", {class: "c-title"}, btn(p.title, () => {})), h("td", {class: "c-round"}, h("span", {class: `tag r-${p.round}`}, roundOf(p.round).name)), h("td", {class: "c-topic"}, p.topics[0] || ""), h("td", {class: "c-time"}, `${roundOf(p.round).minutes} min`), h("td", {class: "c-last"}, p.last ? ended(p.last) : h("span", {class: "mut"}, p.seen ? "Done before" : "Not done"))); e.dataset.id = p.id; return e; }));
+    count.textContent = found.length === all.length ? `${all.length} questions` : `${found.length} of ${all.length} questions`;
+    none.hidden = found.length > 0; table.hidden = !found.length;
+    const now = found.find(p => p.id === bank.picked) || found[0];
+    if (now) pick(now); else panel.replaceChildren(checkNote, h("p", {class: "mut"}, "Choose a question to see it here."));
+  };
+  const filter = (name, label, options) => h("select", {"aria-label": label, onchange: e => { bank[name] = e.target.value; rows(); }}, options.map(([k, text]) => h("option", {value: k, selected: k === bank[name]}, text)));
+  const names = home.topics.filter(t => all.some(p => p.topics.includes(t)));
+  const none = h("p", {class: "mut pad", hidden: true}, "No question fits. ", btn("Show all questions", () => { Object.assign(bank, {text: "", round: "", topic: "", language: "", done: ""}); drawBank(); }, "link"));
+  const table = h("table", {class: "bank", onkeydown: e => {
+    const step = {ArrowDown: 1, ArrowUp: -1}[e.key], row = e.target.closest("tbody tr"), next = step === 1 ? row?.nextElementSibling : step && row?.previousElementSibling;
+    if (next) { e.preventDefault(); pick(all.find(p => p.id === next.dataset.id), true); }
+  }}, h("thead", {}, head), body);
+  show(top("bank"), h("main", {class: "find bankpage"}, h("div", {class: "list"}, h("div", {class: "filters"},
+    h("input", {type: "search", "aria-label": "Search the questions", placeholder: "Search", value: bank.text, oninput: e => { bank.text = e.target.value.trim(); rows(); }}),
+    filter("round", "Round", [["", "All rounds"], ...home.rounds.map(r => [r.key, r.name])]), filter("topic", "Topic", [["", "All topics"], ...names.map(t => [t, t])]),
+    filter("language", "Language", [["", "Any language"], ...Object.entries(NAMES)]), filter("done", "Done or not", Object.entries(DONE)), count), table, none), panel));
+  rows();
+}
+const ended = t => h("span", {class: t.good == null ? "mut" : t.good ? "res1 ok" : "res1 bad"}, t.result);
 
 // Preparing questions -----------------------------------------------------------------------
 const STATE = {done: ["ok", "Done"], running: ["", "Running"], failed: ["bad", "Failed"], waiting: ["mut", "Waiting"]};

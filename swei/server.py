@@ -183,23 +183,28 @@ class App:
         if self.session:  # a finished session can still get its review
             self.session.agent = agent
 
-    def last(self) -> dict[str, dict[str, Any]]:
-        """For each question, how its newest session ended, for the question bank."""
-        out: dict[str, dict[str, Any]] = {}
+    def tries(self) -> dict[str, list[dict[str, Any]]]:
+        """For each question, how its sessions ended, newest first, for the question bank."""
+        out: dict[str, list[dict[str, Any]]] = {}
         for s in store.sessions():
             for i, p in enumerate(s["problems"]):
-                if p in out or s["round"] == "language" and i not in s.get("opened", []):
+                if s["round"] == "language" and i not in s.get("opened", []):
                     continue
                 said, good = _ended(s, p)
                 lang = s["language"] if s["round"] != "design" else ""
-                out[p] = {"id": s["id"], "language": lang, "result": said, "good": good, "at": s["started"]}
+                out.setdefault(p, []).append({"id": s["id"], "language": lang, "result": said, "good": good, "at": s["started"]})
         return out
 
     def home(self) -> dict[str, Any]:
         if self.agent is None:  # one may have been installed since
             self.use(agents.pick(None))
         all_ = self.problems().values()
-        seen, last = store.seen(), self.last()
+        seen, tries = store.seen(), self.tries()
+
+        def shown(p: Problem) -> dict[str, Any]:
+            mine = tries.get(p.id, [])
+            return p.public() | {"seen": p.id in seen, "last": mine[0] if mine else None, "tries": mine[:8]}
+
         recent = []
         for s in store.sessions()[:12]:
             rep = s.get("report") or {}
@@ -241,7 +246,7 @@ class App:
             "rounds": [{"key": k, "name": v, "minutes": MINUTES[k]} for k, v in ROUNDS.items()],
             "topics": TOPICS,
             "settings": store.settings(),
-            "problems": [p.public() | {"seen": p.id in seen, "last": last.get(p.id)} for p in all_ if not p.data.get("untested")],
+            "problems": [shown(p) for p in all_ if not p.data.get("untested")],
             "unseen": {r: sum(p.round == r and p.id not in seen for p in all_) for r in ROUNDS},
             "due": [
                 {"id": m["id"], "topic": m["topic"], "round": m["round"], "roundName": ROUNDS[m["round"]], "at": m["at"]}
@@ -249,8 +254,7 @@ class App:
             ],
             "recent": recent,
             "library": [
-                {**p.public(), "seen": p.id in seen, "tested": not p.data.get("untested"), "source": p.data.get("source")}
-                for p in prepare.library().values()
+                {**shown(p), "tested": not p.data.get("untested"), "source": p.data.get("source")} for p in prepare.library().values()
             ],
             "live": live,
             "reviewing": self.session.d["id"] if self.session and self.session.d["state"] == "reviewing" else None,
