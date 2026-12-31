@@ -13,6 +13,9 @@ python -m swei check problems/<id>          # one to two minutes
 
 - **Fresh.** Do not copy or lightly reword a known question from any firm, site or book. Set it in
   trading systems, and make the setting matter to the solution. Name no real firm.
+- **Or a classic, and marked as one.** `"classic": true` is for a problem that everybody asks, such as a cache with a limited size. The
+  idea may be well known. The wording, examples, tests and code are still our own, never pasted from a site, book or repository, and any
+  source that helped is credited in the README. A plain setting is fine. Everything below still applies.
 - **Senior level.** Someone with five or more years should be stretched, not tricked. Difficulty comes
   from a changing requirement, a cost, or an awkward edge, never from vague wording.
 - **Plain wording.** Short sentences. Define every trading term in half a sentence. State every rule
@@ -31,6 +34,7 @@ python -m swei check problems/<id>          # one to two minutes
 | `title` | Two to five words, sentence case |
 | `about` | One sentence of at most 110 characters for the list of questions: what is built or found out, never how |
 | `topics` | Two to five from: Java, Python, C++ (these three only for `language`), Data structures, Algorithms, Object-oriented design, Performance, Concurrency, Networking, Databases and storage, Distributed systems, System design, Debugging, Code review, Large codebases, Parsing text, Numbers and rounding. The most important first |
+| `classic` | Optional, `true` for a well-known problem. The page shows it. |
 | `checklist` | At least three things a strong candidate does. Shown only at the debrief. Each is one observable behaviour. A point that only makes sense in some languages is `{"point": ..., "languages": ["java", "cpp"]}`. For `design`, see below. |
 
 `model.md` is the model answer, shown at the debrief: the idea, why it works, its cost, the traps, and what
