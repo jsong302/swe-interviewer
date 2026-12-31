@@ -96,7 +96,7 @@ final class Main: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     }
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        web.loadHTMLString("<body style='font: 16px -apple-system; color: #55585e; padding: 40px'>Opening…", baseURL: nil)
+        web.loadHTMLString("<meta name='color-scheme' content='light dark'><body style='font: 16px -apple-system; color: gray; padding: 40px'>Opening…", baseURL: nil)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         open()

@@ -101,6 +101,14 @@ def record_misses(sid: str, round_: str, topics: list[str], new: list[str], fixe
         write(home() / "misses.json", all_)
 
 
+def settings() -> dict[str, str]:
+    return read(home() / "settings.json") or {}
+
+
+def set_settings(**new: str) -> None:
+    write(home() / "settings.json", settings() | new)
+
+
 def seen() -> dict[str, float]:
     """Problem id to when it was last started."""
     out: dict[str, float] = {}

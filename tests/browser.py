@@ -52,7 +52,9 @@ OVERFLOW = "document.documentElement.scrollWidth - document.documentElement.clie
 
 with sync_playwright() as pw:
     b = getattr(pw, os.environ.get("BROWSER", "chromium")).launch(executable_path=os.environ.get("CHROME"))
-    pg = b.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2 if shots else 1)
+    pg = b.new_page(
+        color_scheme=os.environ.get("COLOURS", "light"), viewport={"width": 1440, "height": 860}, device_scale_factor=2 if shots else 1
+    )
     errors, outside = [], []
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
@@ -255,6 +257,19 @@ with sync_playwright() as pw:
         expect(pg.get_by_role("radio", name="Timed online test", exact=False)).to_be_focused()
         expect(pg.get_by_role("radio", name="Timed online test", exact=False)).to_have_attribute("aria-checked", "true")
         pg.get_by_role("radio", name="Live coding", exact=False).click()
+        paper = "getComputedStyle(document.querySelector('main > *')).backgroundColor"
+        light = pg.evaluate(paper)
+        pg.get_by_label("Colours").select_option("Dark")
+        dark = pg.evaluate(paper)
+        pg.reload()
+        expect(pg.get_by_label("Colours")).to_have_value("dark")
+        assert pg.evaluate(paper) == dark != light
+        shot("dark")
+        pg.get_by_label("Colours").select_option("Automatic colours")
+        assert pg.evaluate(paper) == light
+        pg.emulate_media(color_scheme="dark")
+        assert pg.evaluate(paper) == dark
+        pg.emulate_media(color_scheme="light")
         pg.get_by_role("radio", name="By topic").click()
         pg.locator("#topic").select_option("Algorithms")
         every = load_all(SHIPPED)

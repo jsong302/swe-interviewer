@@ -228,6 +228,7 @@ class App:
             "cpp": bool(self.cpp),
             "rounds": [{"key": k, "name": v, "minutes": MINUTES[k]} for k, v in ROUNDS.items()],
             "topics": TOPICS,
+            "settings": store.settings(),
             "problems": [p.public() | {"seen": p.id in seen} for p in all_ if not p.data.get("untested")],
             "unseen": {r: sum(p.round == r and p.id not in seen for p in all_) for r in ROUNDS},
             "due": [
@@ -367,6 +368,10 @@ class App:
             return {"ok": True}
         if path == "/api/check":
             return self.check()
+        if path == "/api/settings":
+            known = {"theme": ("", "light", "dark"), "language": LANGS}
+            store.set_settings(**{k: b[k] for k in known if b.get(k) in known[k]})
+            return {"ok": True}
         if path == "/api/settle":
             store.settle(str(b.get("id")))
             return self.home()
@@ -467,9 +472,10 @@ class Handler(BaseHTTPRequestHandler):
         kind = {".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".woff2": "font/woff2"}.get(
             f.suffix
         ) or mimetypes.guess_type(f.name)[0]
-        self._send(
-            200, f.read_bytes(), (kind or "application/octet-stream") + ("; charset=utf-8" if (kind or "").startswith("text/") else "")
-        )
+        body = f.read_bytes()
+        if name == "index.html" and (theme := store.settings().get("theme")):  # before anything is painted
+            body = body.replace(b"<html ", f'<html data-theme="{theme}" '.encode(), 1)
+        self._send(200, body, (kind or "application/octet-stream") + ("; charset=utf-8" if (kind or "").startswith("text/") else ""))
 
     def do_GET(self) -> None:
         self._guard(lambda: self._handle(None))

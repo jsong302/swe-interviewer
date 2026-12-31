@@ -8,7 +8,7 @@ import {javaLanguage} from "@codemirror/lang-java";
 import {cppLanguage} from "@codemirror/lang-cpp";
 import {LanguageSupport} from "@codemirror/language";
 import {tags as t} from "@lezer/highlight";
-const style = HighlightStyle.define([{tag:[t.keyword,t.modifier,t.controlKeyword,t.definitionKeyword],color:"#8a2be2"},{tag:[t.typeName,t.className],color:"#0b6e99"},{tag:[t.string,t.character],color:"#0a6b3d"},{tag:[t.number,t.bool,t.null],color:"#b04a00"},{tag:t.comment,color:"#6d7078"}]);
+const style = HighlightStyle.define([{tag:[t.keyword,t.modifier,t.controlKeyword,t.definitionKeyword],color:"var(--k1)"},{tag:[t.typeName,t.className],color:"var(--k2)"},{tag:[t.string,t.character],color:"var(--k3)"},{tag:[t.number,t.bool,t.null],color:"var(--k4)"},{tag:t.comment,color:"var(--k5)"}]);
 export function create(parent, {doc="", lang="python", label="Code editor", onChange=()=>{}}={}) {
   const ro = new Compartment();
   const view = new EditorView({parent, state: EditorState.create({doc, extensions: [lineNumbers(), history(), drawSelection(), highlightActiveLine(), indentOnInput(), bracketMatching(), indentUnit.of("    "), EditorState.tabSize.of(4), syntaxHighlighting(style), new LanguageSupport({java:javaLanguage,cpp:cppLanguage}[lang]||pythonLanguage), keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]), EditorView.contentAttributes.of({"aria-label":label, spellcheck:"false", autocorrect:"off", autocapitalize:"off"}), ro.of(EditorState.readOnly.of(false)), EditorView.updateListener.of(u=>{if(u.docChanged)onChange(u.state.doc.toString())})]})});
