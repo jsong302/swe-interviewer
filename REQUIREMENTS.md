@@ -74,3 +74,27 @@ A question given to the agent in the chat opens the page with that question fill
 An app that is built on the user's own Mac by `install.py --app`, not a download, so that it needs no paid Apple account. It is a window
 around the same page and the same server. The browser version stays. It finds the tools that the user's terminal finds, and closing it
 keeps the work, as closing the tab does.
+
+## A bigger question bank, added 2026-12-31 by the owner
+
+66 questions are too few. The bank grows in batches, and each batch is checked and released before the next one:
+
+1. **30 coding problems:** 18 for the timed test and 12 for live coding. About half are well-known problems, marked "Classic".
+2. **24 language questions**, eight for each language.
+3. **16 more:** 6 debug and review, 6 system design, 4 AI-assisted.
+4. **A Discussion round,** see below.
+
+Well-known questions may come from any public list, with or without a licence. They are told in our own words, with our own tests and
+answers. Text and code are copied only where the licence allows it, and then credited.
+
+## Discussion round, added 2026-12-31 by the owner, planned after batch 1
+
+A seventh round: the interviewer talks through open questions about building software, and asks why. No code. The starting point is the list
+of about 200 questions in `arialdomartini/Back-End-Developer-Interview-Questions` (GPL, so used for ideas and worded by us). Our defaults,
+open to change:
+
+- Topics: design patterns, code design, languages, databases, distributed systems, concurrency, security, testing and delivery, and working
+  in a team. Questions that suit senior and trading roles come first. Those about the web, or that only ask for an opinion, are mostly left out.
+- 30 minutes with four questions, each with follow-ups prepared in advance, so that the round also works without an agent.
+- There is rarely one right answer. The review rates clear reasoning, naming the costs of a choice, a concrete example, and correct facts.
+- Every question has a page that explains the topic, as in the other rounds.
