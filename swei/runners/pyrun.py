@@ -26,7 +26,7 @@ def plain(x):
     if isinstance(x, (list, tuple)):
         return [plain(v) for v in x]
     if isinstance(x, (set, frozenset)):
-        return sorted((plain(v) for v in x), key=lambda v: json.dumps(v, sort_keys=True))
+        raise TypeError("Your answer has a set in it, which has no order. Return a list.")
     if isinstance(x, dict):
         return {str(k): plain(v) for k, v in x.items()}
     if isinstance(x, float) and (x != x or x in (float("inf"), float("-inf"))):

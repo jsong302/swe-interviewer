@@ -161,3 +161,10 @@ def test_an_endless_loop_ends_even_when_nobody_is_left_to_stop_it():
     assert "ulimit -t 30;" in argv[2]
     argv[2] = argv[2].replace("-t 30", "-t 1")
     assert subprocess.run(argv, timeout=30, capture_output=True).returncode != 0
+
+
+def test_a_python_set_is_not_put_in_order_for_the_candidate():
+    case = {"args": [[3, 1, 2]], "expected": [1, 2, 3]}
+    j = runner.judge("python", "def f(a): return set(a)", FN, [case])
+    assert not j.ok and "no order" in str(j)
+    assert runner.judge("python", "def f(a): return sorted(set(a))", FN, [case]).ok
