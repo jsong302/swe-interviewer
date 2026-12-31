@@ -4,12 +4,13 @@ import WebKit
 
 @MainActor func test(_ m: Main) async {
     let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SWEI_TEST_OUT"]!)
+    let began = Date()
     var log: [String] = [], outside: [String] = []
     m.openOutside = { outside.append($0.absoluteString) }
 
     func js(_ code: String) async -> Any? { try? await m.web.callAsyncJavaScript(code, arguments: [:], in: nil, contentWorld: .page) }
     func note(_ line: String) {
-        log.append(line)
+        log.append(line + (line.hasPrefix("ok") ? "  [\(Int(Date().timeIntervalSince(began))) s]" : ""))
         try? log.joined(separator: "\n").write(to: folder.appendingPathComponent("log.txt"), atomically: true, encoding: .utf8)
     }
     func shot(_ name: String) async {

@@ -1,5 +1,6 @@
 import http.client
 import json
+import socket
 import sys
 import time
 
@@ -75,6 +76,17 @@ def test_a_change_from_a_program_with_windows_line_ends_is_recognised(tmp_path):
     )
     said = agents.Custom(f"{sys.executable} {tmp_path / 'crlf.py'}").ask("s", "p").text
     assert prompts.CHANGE.findall(said) == [("a.py", "x = 1\n")]
+
+
+def test_starting_looks_nothing_up_on_the_network(monkeypatch):
+    def never(*a):
+        raise AssertionError("looked up a name")
+
+    for name in ("getfqdn", "gethostbyaddr", "gethostbyname"):
+        monkeypatch.setattr(socket, name, never)
+    s = server.serve(server.App(None))
+    assert s.server_address[1] == s.server_port
+    s.shutdown()
 
 
 def test_custom_command_agent_is_labelled_unverified(fake_command):

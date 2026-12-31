@@ -9,6 +9,7 @@ import mimetypes
 import os
 import random
 import secrets
+import socketserver
 import threading
 import time
 from functools import partial
@@ -446,6 +447,11 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != "nt"  # elsewhere it only means: right after a stop. On Windows it would share the port.
+
+    def server_bind(self) -> None:
+        # Not HTTPServer's own: it looks up this computer's name, which can take long, and macOS then asks about the local network.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
 
 
 def serve(app: App, port: int = 0) -> Server:
