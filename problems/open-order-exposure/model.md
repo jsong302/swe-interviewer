@@ -8,7 +8,7 @@ That is why it needs a busy day, and why reading the exposure at the right momen
 
 Take the row out of the list of its symbol before putting it on the free list. The rule is simple to state: a row on the free list is mentioned nowhere else. After that, reading needs no cleaning.
 
-Removing from a list costs time in proportion to the open orders of that symbol. If one symbol can have 20,000, use an ordered set of rows (`LinkedHashSet`, or a `dict` with no values in Python), which keeps the order and removes in constant time.
+Removing from a list costs time in proportion to the open orders of that symbol. If one symbol can have 20,000, use an ordered set of rows (`LinkedHashSet`, a `dict` with no values in Python, or a `std::list` in C++ with the place of each row remembered), which keeps the order and removes in constant time.
 
 ## Traps
 

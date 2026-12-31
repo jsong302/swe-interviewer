@@ -268,7 +268,7 @@ class App:
                 j.cancel.set()
             return {"ok": True}
         if path == "/api/quit":
-            self.stopping.set()
+            threading.Timer(0.5, self.stopping.set).start()  # after this answer has been sent
             return {"ok": True}
         if path == "/api/agent":
             if self.session and self.session.d["state"] == "live":

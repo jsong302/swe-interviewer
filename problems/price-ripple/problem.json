@@ -15,7 +15,7 @@
  "limit_ms": {
   "python": 4000,
   "java": 1500,
-  "cpp": 1000
+  "cpp": 500
  },
  "starter": {
   "python": "def settle(thresholds, links, updates):\n    pass\n",

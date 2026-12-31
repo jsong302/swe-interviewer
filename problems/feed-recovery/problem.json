@@ -854,6 +854,14 @@
      "private:"
     ],
     [
+     " ",
+     "    using BySymbol = std::unordered_map<std::string, long long>;"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
      "-",
      "    const Limits limits_;"
     ],

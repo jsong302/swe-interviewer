@@ -18,10 +18,11 @@ public:
     explicit OutboundQueue(long long maxWait) : maxWait_(maxWait) {}
 
     bool add(const std::string& id, int kind, long long now) {
+        now_ = now;
         if (byId_.contains(id)) return false;
         const Message message{id, kind, now, ++count_};
         const auto next = std::find_if(queue_.begin(), queue_.end(),
-                                       [&](const Message& other) { return goesBefore(message, other, now); });
+                                       [&](const Message& other) { return goesBefore(message, other); });
         const auto place = queue_.insert(next, message);
         byId_.emplace(id, place);
         byNumber_.emplace(message.number, place);
@@ -36,6 +37,7 @@ public:
     }
 
     std::optional<std::string> next(long long now) {
+        now_ = now;
         if (queue_.empty()) return std::nullopt;
         return take(queue_.begin());
     }
@@ -47,11 +49,11 @@ public:
 private:
     using Place = std::list<Message>::iterator;
 
-    bool isLate(const Message& message, long long now) const { return now - message.added > maxWait_; }
+    bool isLate(const Message& message) const { return now_ - message.added > maxWait_; }
 
-    bool goesBefore(const Message& a, const Message& b, long long now) const {
-        if (isLate(a, now) != isLate(b, now)) return isLate(a, now);
-        if (!isLate(a, now) && a.kind != b.kind) return a.kind < b.kind;
+    bool goesBefore(const Message& a, const Message& b) const {
+        if (isLate(a) != isLate(b)) return isLate(a);
+        if (!isLate(a) && a.kind != b.kind) return a.kind < b.kind;
         return a.number < b.number;
     }
 
@@ -65,6 +67,7 @@ private:
     }
 
     long long maxWait_;
+    long long now_ = 0;
     long long count_ = 0;
     std::list<Message> queue_;  // the next message to go is at the front
     std::unordered_map<std::string, Place> byId_;

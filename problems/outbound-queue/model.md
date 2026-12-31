@@ -1,23 +1,23 @@
 ## The bug
 
-Every single comparison in this program is right at the moment it is made. The trouble is that the answer changes as time passes. A heap (`heapq`, `PriorityQueue`) compares messages only when one is added or removed, and it relies on those answers staying the same afterwards. Here a waiting message becomes late without anyone touching it. It should now be at the front, but it still sits where it was placed, and the heap has no reason to move it. So a cancel at the top leaves first.
+Every single comparison in this program is right at the moment it is made. The trouble is that the answer changes as time passes. A heap (`heapq`, `PriorityQueue`) compares messages only when one is added or removed, and the sorted list in C++ only when one is added. Both rely on those answers staying the same. Here a waiting message becomes late without anyone touching it. It should now be at the front, but nothing moves it, so a cancel leaves first.
 
-This also explains the report. With one or two messages every pair is compared again on almost every call, so the fault hides. It needs a longer queue and long waits, which is a busy morning.
+This also explains the report. On quiet days messages leave before they are late, and a short heap compares almost every pair again on each call. The fault needs a longer queue and long waits, which is a busy morning.
 
 ## The fix
 
-Compare only by things that never change: kind, then order of arrival. Handle lateness separately. If any message is late, the oldest one is, and it is also the one that must go first. The map of waiting messages is already in order of arrival, so `next` looks at its first entry and takes it if it is late. Otherwise it uses the heap as before.
+Compare only by things that never change: kind, then order of arrival. Handle lateness separately. If any message is late, the oldest one is, and it is also the one that must go first. A map already holds the messages in order of arrival, so `next` takes its first entry if that is late. Otherwise it uses the heap or list as before.
 
-Finding the oldest message is constant time, and a heap step is O(log n). Rebuilding the heap inside every `next` also gives right answers, but costs O(n) for each message sent, and it is slowest exactly when the queue is long.
+Finding the oldest message is constant time, and a heap step is O(log n). Rebuilding the heap inside every `next` also gives right answers, but costs O(n) for each message sent, and is slowest when the queue is long. In the C++ list `next` is constant time, but `add` walks past every message that goes first. One list per kind would avoid that.
 
 ## Traps
 
-- Taking the top off and putting it back only repairs one path through the heap. The example passes and the fault stays.
+- Taking the top off the heap and putting it back only repairs one path through it. The example passes and the fault stays.
 - Late means more than `maxWait`, not equal to it.
-- A message can leave through the map while its old entry stays in the heap. Compare the message itself, not its id, because the id may have been used again.
-- Those old entries use memory until they reach the front. In a long overload it is worth clearing them out when they outnumber the live ones.
+- In Python and Java, a message can leave through the map while its old entry stays in the heap. Compare the message itself, not its id, because the id may have been used again. In a long overload, clear old entries out when they outnumber the live ones.
+- In C++, `std::priority_queue` or `std::set` with an order that changes is undefined behaviour.
 
-A strong candidate says: "The order depends on the clock, but the heap only looks when something is added or removed. I want a fixed order in the heap and a separate rule for late messages."
+A strong candidate says: "The order depends on the clock, but the queue only looks when something is added or removed. I want a fixed order in the queue and a separate rule for late messages."
 
 ## The review
 

@@ -1050,7 +1050,7 @@
       23
      ]
     },
-    "argument": "Thread A fetches the list and is paused before it adds. The background thread swaps the list and saves the old one. Thread A then adds to a list that nobody will read again, and has told its caller that the fill is accepted. Several threads adding to one Java `ArrayList` can also overwrite each other or fail. It needs unlucky timing, so tests on one thread always pass."
+    "argument": "Thread A fetches the list and is paused before it adds. The background thread swaps the list and saves the old one. Thread A then adds to a list that nobody will read again, and has told its caller that the fill is accepted. Several threads adding to one Java `ArrayList` can also overwrite each other or fail. In C++, using a `vector` from two threads like this is a data race, so the program can also crash. It needs unlucky timing, so tests on one thread always pass."
    },
    {
     "title": "Stopping the service drops the last fills",
@@ -1130,7 +1130,7 @@
       30
      ]
     },
-    "argument": "Two threads can read the same value and both write back that value plus one. If additions are lost, more than 10,000 fills may wait. If a subtraction is lost, up to a whole batch stays counted for ever, and in the end `add` refuses fills although nothing is waiting. In Java, `volatile` makes the value visible to other threads but does not make the change a single step."
+    "argument": "Two threads can read the same value and both write back that value plus one. If additions are lost, more than 10,000 fills may wait. If a subtraction is lost, up to a whole batch stays counted for ever, and in the end `add` refuses fills although nothing is waiting. In Java, `volatile` makes the value visible to other threads but does not make the change a single step. In C++ this is a data race on a plain number, so the language promises nothing about the result."
    },
    {
     "title": "Still waits for the disk once per fill",

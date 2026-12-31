@@ -20,8 +20,8 @@ bool Book::on_snapshot(long long number, const std::vector<PriceAndSize>& bids, 
 }
 
 Quote Book::quote() const {
-    if (!sure_) return {.symbol = symbol_, .sure = false};
-    return {.symbol = symbol_, .sure = true, .bid = bids_.best(), .ask = asks_.best()};
+    if (!sure_) return {symbol_, false, {}, {}};
+    return {symbol_, true, bids_.best(), asks_.best()};
 }
 
 void Book::apply(const Message& message) {

@@ -8,7 +8,7 @@ The fix is to make a new update for each client that needs one. The cost is one 
 
 **Traps**
 
-- A shallow copy repairs the total but not the volume per venue, because the copies still share the map inside.
+- A shallow copy repairs the total but not the volume per venue, because the copies still share the map inside. In C++ a copy of the update copies the map too, so keeping updates by value is the simplest fix.
 - Copying when the update is sent is too late. The number is already wrong.
 - Skipping an object that was "just updated" works for two clients and fails when clients that share are not next to each other.
 

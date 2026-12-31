@@ -15,7 +15,7 @@
  "limit_ms": {
   "python": 2000,
   "java": 1000,
-  "cpp": 1000
+  "cpp": 500
  },
  "starter": {
   "python": "def pauses(times, prices, window, limit, cooldown):\n    pass\n",

@@ -123,6 +123,10 @@ def cmd_stop() -> int:
     info = _running()
     if info:
         _call(info, "/api/quit", {})
+        for _ in range(40):  # so that a start right after this gets a fresh one
+            time.sleep(0.25)
+            if not _running():
+                break
     print("Stopped." if info else "Nothing is running.")
     return 0
 

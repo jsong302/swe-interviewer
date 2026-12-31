@@ -18,7 +18,7 @@ struct Node {
     long long value = 0;  // always up to date with what the sources have published
     long long published = 0;
     int rank = 0;  // place in an order where every node comes after its sources
-    std::vector<Reader> readers;
+    std::vector<Reader> readers = {};
 };
 
 /// Every node, each one after all the nodes that feed it.

@@ -141,7 +141,7 @@ def test_how_they_worked_counts_runs_between_accepts(s):
     ]
     s.d["runs"] = [{"at": 20}]
     said = review.how_they_worked(s.d)
-    assert "2 requests" in said and "accepted 2 of its changes and rejected 1" in said and "after 1 of the 2" in said
+    assert "2 requests" in said and "accepted 3 of its changes and rejected 1" in said and "after 1 of the 2 times" in said
 
 
 def test_diffs_mark_gaps():

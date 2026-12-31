@@ -15,7 +15,7 @@
  "limit_ms": {
   "python": 4000,
   "java": 1500,
-  "cpp": 1000
+  "cpp": 1500
  },
  "starter": {
   "python": "def credit(bids, asks, halts, depth, shortest):\n    pass\n",

@@ -160,13 +160,16 @@ def how_they_worked(d: dict[str, Any]) -> str:
     """Counted by code, so it needs no quotes."""
     took = [c for c in d["changes"] if c["state"] == "accepted"]
     tests = sorted([r["at"] for r in d["runs"]] + [r["at"] for r in d["submits"]] + [r["at"] for r in d["own"]])
-    ends = sorted(c["at"] + c["took"] for c in took)
+    answers: dict[float, float] = {}  # changes proposed in one answer belong together
+    for c in took:
+        answers[c["at"]] = max(answers.get(c["at"], 0), c["at"] + c["took"])
+    ends = sorted(answers.values())
     checked = sum(any(a <= t <= b for t in tests) for a, b in zip(ends, [*ends[1:], float("inf")]))
     n, no = sum(m["who"] == "you" for m in d["asks"]), sum(c["state"] == "rejected" for c in d["changes"])
     if not n:
         return "You did not use the assistant."
     out = f"{n} request{'s' * (n != 1)} to the assistant. You accepted {len(took)} of its changes and rejected {no}."
-    return out + (f" You ran something after {checked} of the {len(took)} before accepting the next." if took else "")
+    return out + (f" You ran something after {checked} of the {len(ends)} times you accepted changes." if took else "")
 
 
 def result_lines(d: dict[str, Any]) -> list[str]:

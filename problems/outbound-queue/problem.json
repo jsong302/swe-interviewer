@@ -883,7 +883,7 @@
     ],
     [
      " ",
-     "    static long long wholeNumber(std::string_view text) {"
+     "    static long long wholeNumber(std::string_view text);"
     ],
     [
      " ",

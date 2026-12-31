@@ -3,7 +3,7 @@ SYMBOLS = ("AB", "CD", "EF")
 
 
 def gen(stage, rng):
-    items, calls, sent = [], [], []
+    items, parents, calls, sent = [], {}, [], []
     horizon = rng.choice((6, 12, 30))
 
     def call(method, *args):
@@ -16,9 +16,10 @@ def gen(stage, rng):
         id = "PQabcdef"[len(items)]
         parent = None
         if items and rng.random() < 0.85:
-            parent = rng.choice(items[:2] if rng.random() < 0.7 else items)
+            parent = items[min(1, len(items) - 1)] if rng.random() < 0.6 else rng.choice(items)
         call("add", id, parent, rng.choice((0, 0, 0, moment())))
         items.append(id)
+        parents[id] = parent
 
     def message(item, field):
         if sent and rng.random() < 0.35:  # another word on something the vendor sent before
@@ -53,13 +54,22 @@ def gen(stage, rng):
             if rng.random() < 0.6:
                 item, time = rng.choice(favourite)
             call("value", item, field, time)
-        elif r < 0.80:
+        elif r < 0.76:  # ask, change something further up, ask again
+            time, source = moment(), item
+            for _ in range(rng.randint(1, 3)):
+                source = parents[source] or source
+            call("value", item, field, time)
+            start, revision = rng.randint(0, time), rng.randint(2, 6)
+            call("load", source, field, start, rng.choice(SYMBOLS if field == "symbol" else ("1", "10", "100", "1000")), revision)
+            sent.append((source, field, start, revision))
+            call("value", item, field, time)
+        elif r < 0.82:
             call("find", rng.choice(SYMBOLS), moment())
-        elif r < 0.84:
+        elif r < 0.85:
             call("facts", item, moment())
-        elif r < 0.88:
+        elif r < 0.90:
             call("end", item, rng.choice((None, moment(), moment())))
-        elif r < 0.90 and len(items) < 8:
+        elif r < 0.92 and len(items) < 8:
             add()
         elif stage >= 2:
             if rng.random() < 0.2:
@@ -73,7 +83,8 @@ def gen(stage, rng):
         call("find", symbol, moment())
     if stage >= 2:
         call("version")
-        for _ in range(6):
+        call("end", rng.choice(items), moment())
+        for _ in range(8):
             call("valueAtVersion", rng.choice(items), busy, moment(), rng.randint(0, len(calls)))
     return {"init": [], "calls": calls}
 

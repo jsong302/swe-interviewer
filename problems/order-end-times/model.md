@@ -19,7 +19,7 @@ A strong candidate states the promise in words, then asks of each method: "does 
 
 ## The change
 
-- **`add` and `drain` run at once with no lock.** A thread can fetch the old list, pause, and add its fill after the drain has finished with it. In Java the list itself can also break. How often this happens in Python depends on the version, so do not rely on it.
+- **`add` and `drain` run at once with no lock.** A thread can fetch the old list, pause, and add its fill after the drain has finished with it. In Java and C++ the list itself can also break. How often this happens in Python depends on the version, so do not rely on it.
 - **A failed flush loses the batch.** The fills have left the list before they are safe. Remove them only after the flush succeeds.
 - **`close` forgets what is waiting.** Every restart can lose up to 10 ms of fills.
 - **The counter drifts.** Adding one is a read and a write, so two threads can count as one. The error never heals, and the limit ends up wrong.

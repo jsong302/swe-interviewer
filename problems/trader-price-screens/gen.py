@@ -67,22 +67,22 @@ def large(stage, rng):
     # Number 1 is lost, so every symbol needs a snapshot.
     n = 2
     calls.append(["update", ["X", n, "S0", "BID", 1, 1]])
-    deep, best = symbols[:10], {}
+    deep, best = symbols[:5], {}
     for s in symbols:
-        depth = 4000 if s in deep else 3
-        bids = [[10000 - i, rng.randint(1, 500)] for i in range(depth)]
-        asks = [[10001 + i, rng.randint(1, 500)] for i in range(depth)]
+        depth = 10000 if s in deep else 3
+        bids = [[20000 - i, rng.randint(1, 500)] for i in range(depth)]
+        asks = [[20001 + i, rng.randint(1, 500)] for i in range(depth)]
         rng.shuffle(bids)
         rng.shuffle(asks)
         calls.append(["snapshot", [s, n, bids, asks]])
-        best[s] = [10000, 10001]
+        best[s] = [20000, 20001]
     for i in range(40000):
         n += 1
         s = rng.choice(deep) if i % 2 else rng.choice(symbols)
         bid = rng.random() < 0.5
         k, away = (0, -1) if bid else (1, 1)
         r = rng.random()
-        if r < 0.3 and abs(best[s][k] - 10000) < 1000 and s in deep:  # the best price goes
+        if r < 0.3 and abs(best[s][k] - 20000) < 5000 and s in deep:  # the best price goes
             price, size = best[s][k], 0
             best[s][k] += away
         elif r < 0.6:

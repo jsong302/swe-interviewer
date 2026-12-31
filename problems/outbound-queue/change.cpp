@@ -71,13 +71,7 @@ public:
 
 private:
     /** Throws std::invalid_argument unless all of the text is one whole number. */
-    static long long wholeNumber(std::string_view text) {
-        long long value = 0;
-        const char* end = text.data() + text.size();
-        const auto [stop, error] = std::from_chars(text.data(), end, value);
-        if (error != std::errc() || stop != end) throw std::invalid_argument(std::string(text));
-        return value;
-    }
+    static long long wholeNumber(std::string_view text);
 
     Log& log_;
     std::unordered_map<std::string, long long> last_;    // symbol -> last price in cents
@@ -85,6 +79,14 @@ private:
     long long bad_ = 0;
     std::string rest_;
 };
+
+inline long long TradeFeed::wholeNumber(std::string_view text) {
+    long long value = 0;
+    const char* end = text.data() + text.size();
+    const auto [stop, error] = std::from_chars(text.data(), end, value);
+    if (error != std::errc() || stop != end) throw std::invalid_argument(std::string(text));
+    return value;
+}
 
 class Harness {
 public:
