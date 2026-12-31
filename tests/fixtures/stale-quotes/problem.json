@@ -11,9 +11,9 @@
     "java_class": "StaleQuotes"
   },
   "limit_ms": {
-    "python": 1500,
-    "java": 800,
-    "cpp": 250
+    "python": 1000,
+    "java": 400,
+    "cpp": 200
   },
   "starter": {
     "python": "class StaleQuotes:\n    def __init__(self, max_age):\n        pass\n\n    def onQuote(self, symbol, time):\n        pass\n\n    def stale(self, now):\n        pass\n",

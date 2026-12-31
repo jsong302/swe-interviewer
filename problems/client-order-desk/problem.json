@@ -1331,7 +1331,7 @@
   },
   {
    "title": "A full trading day",
-   "prompt": "The desk has grown and the program no longer keeps up. A day now has 20,000 orders and about 75,000 calls in total. There are 200 clients, and each trades up to 10 of the 500 symbols. One large client sends half of all orders and has thousands of open orders at the same time. Prices change all day, as often as orders arrive. The screens ask for exposures, working orders and the last few journal lines all the time.\n\nMake the program fast enough to handle such a day in 4 seconds in Python, 1.5 seconds in Java or 1 second in C++. All answers must stay exactly the same, and all rules still hold. You may change any file and the methods inside it, but `OrderDesk` keeps its methods.",
+   "prompt": "The desk has grown and the program no longer keeps up. A day now has 30,000 orders and about 110,000 calls in total. There are 200 clients, and each trades up to 10 of the 500 symbols. One large client sends half of all orders and has thousands of open orders at the same time. Prices change all day, as often as orders arrive. The screens ask for exposures, working orders and the last few journal lines all the time.\n\nMake the program fast enough to handle such a day in 4 seconds in Python, 1.5 seconds in Java or 1 second in C++. All answers must stay exactly the same, and all rules still hold. You may change any file and the methods inside it, but `OrderDesk` keeps its methods.",
    "signatures": {
     "python": "unchanged",
     "java": "unchanged",

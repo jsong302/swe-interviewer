@@ -15,7 +15,7 @@
  },
  "limit_ms": {
   "python": 4000,
-  "java": 2500,
+  "java": 1700,
   "cpp": 800
  },
  "opening": "Before you ask the assistant for anything, walk me through what happens in this code when a strategy dies.",

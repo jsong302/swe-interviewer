@@ -98,7 +98,7 @@ class Agent:
             raise AgentError("Cancelled.")
         if code is None:
             raise AgentError(f"{self.label} did not answer within {timeout:.0f} seconds.")
-        reply = self.parse(out)
+        reply = self.parse(out.replace("\r\n", "\n"))  # Windows programs end lines with both
         if not reply.text.strip():
             last = (err.strip() or out.strip() or "no output").splitlines()[-1][:300]
             raise AgentError(f"{self.label} gave no reply: {last}")

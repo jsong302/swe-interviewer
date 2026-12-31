@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from swei import agents, server
+from swei import agents, prompts, server
 
 HTML = "text/html; charset=utf-8"
 
@@ -67,6 +67,14 @@ def test_problem_choice_prefers_unseen_then_oldest(web):
 
     Session.start("live", "python", [first], None)
     assert all(app.choose("live", "python", 1)[0].id != first.id for _ in range(5))
+
+
+def test_a_change_from_a_program_with_windows_line_ends_is_recognised(tmp_path):
+    (tmp_path / "crlf.py").write_text(
+        "import sys\nsys.stdin.read()\nsys.stdout.buffer.write(b'Done.\\r\\n=== FILE a.py ===\\r\\nx = 1\\r\\n=== END ===\\r\\n')\n"
+    )
+    said = agents.Custom(f"{sys.executable} {tmp_path / 'crlf.py'}").ask("s", "p").text
+    assert prompts.CHANGE.findall(said) == [("a.py", "x = 1\n")]
 
 
 def test_custom_command_agent_is_labelled_unverified(fake_command):

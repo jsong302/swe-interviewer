@@ -53,8 +53,9 @@ def test_start_reuses_a_current_server_and_replaces_an_outdated_one(stopped, tmp
 
 
 def test_an_agent_that_is_not_there_is_named(stopped):
-    out = swei("start", "--no-open", "--agent", "codex", bare=True).stdout
-    assert "`codex` was not found" in out and "http://" in out
+    done = swei("start", "--no-open", "--agent", "codex", bare=True)
+    out = done.stdout
+    assert "`codex` was not found" in out and "http://" in out, done.stderr
     assert json.dumps(cli._call(store.read(cli._state()), "/api/home")["agent"]) == "null"
 
 

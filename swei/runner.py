@@ -196,7 +196,7 @@ CPP_FLAGS = ["-std=c++20", "-O2", "-w", "-D_GLIBCXX_ASSERTIONS", "-D_LIBCPP_HARD
 @lru_cache
 def find_cpp() -> tuple[str, str] | None:
     """(compiler, its name and version) for a compiler that really builds C++20, or None."""
-    if sys.platform == "darwin" and subprocess.run(["xcode-select", "-p"], capture_output=True, check=False).returncode:
+    if sys.platform == "darwin" and subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True, check=False).returncode:
         return None  # Apple's stub would open an install window instead of compiling
     for name in ("clang++", "g++", "c++") if sys.platform == "darwin" else ("g++", "clang++", "c++"):
         path = shutil.which(name)

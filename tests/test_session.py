@@ -428,7 +428,7 @@ def test_half_an_emoji_does_not_stop_later_saves(s):
     s.act({"type": "message", "text": "one \ud800 half"})
     s.act({"type": "code", "problem": "stale-quotes", "text": "x = '\ud83d'"})
     assert store.session(s.d["id"])["code"]["stale-quotes"] == "x = '?'"
-    assert not list(store.folder("sessions").glob(".tmp-*"))
+    until(lambda: not list(store.folder("sessions").glob(".tmp-*")))  # the interviewer may be saving too
 
 
 def test_only_the_tab_opened_last_can_write(s):

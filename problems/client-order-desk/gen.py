@@ -112,7 +112,7 @@ def large(stage, rng):
     price = {s: rng.randint(1000, 20000) for s in symbols}
     calls = [["price", [s, p]] for s, p in price.items()] + [["setLimit", [c, 10**12]] for c in clients]
     live, n = [], 0
-    for i in range(20000):
+    for i in range(30000):
         # Half of the orders come from one client, and most of them stay in the market.
         c = clients[0] if i % 2 else rng.choice(clients)
         s = rng.choice(owns[c])
