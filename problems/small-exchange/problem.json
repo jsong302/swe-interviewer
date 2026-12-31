@@ -13,7 +13,7 @@
   "java_class": "SmallExchange"
  },
  "limit_ms": {
-  "python": 2500,
+  "python": 2000,
   "java": 1000,
   "cpp": 500
  },

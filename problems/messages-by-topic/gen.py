@@ -45,8 +45,8 @@ def large(stage, rng):
         calls += [["subscribe", [program, "news.*"]] for program in crowd]
         rng.shuffle(crowd)
         calls += [["unsubscribe", [program, "news.*"]] for program in crowd[1:]]
-        calls += [["publish", ["news.all", "x"]] for _ in range(18_000)]
-    for k in range(12_000 if stage == 2 else 8_000):
+        calls += [["publish", ["news.all", "x"]] for _ in range(30_000)]
+    for k in range(16_000 if stage == 2 else 8_000):
         levels = topic()
         if k % 5 == 0:
             levels[3:] = [">"]
@@ -58,7 +58,7 @@ def large(stage, rng):
         calls.append(["subscribe", kept[-1]])
         if k % 4 == 3:
             calls.append(["unsubscribe", kept.pop(rng.randrange(len(kept)))])
-    for k in range(10_000 if stage == 2 else 5_000):
+    for k in range(12_000 if stage == 2 else 5_000):
         calls.append(["publish", [".".join(topic()), str(k)]])
     for k in range(9_000 if stage == 3 else 0):
         start = f"prices.{rng.choice(markets)}.{rng.choice(symbols)}"

@@ -32,35 +32,35 @@ def large(stage, rng):
     if stage == 1:
         return None
     # A very long line at one price. Orders far from its front keep moving to the back.
-    calls, n = [], 50_000 if stage == 2 else 88_000
+    calls, n = [], 58_000 if stage == 2 else 88_000
     for id in range(1, n + 1):
-        calls.append(["submit", [id, "B", 500, 90]])
-    line, sizes = list(range(1, n + 1)), dict.fromkeys(range(1, n + 1), 90)
-    for k in range(30_000 if stage == 2 else 3_000):
-        i = rng.randrange(len(line) // 2, len(line))
+        calls.append(["submit", [id, "B", 5, 9]])
+    line, sizes = list(range(1, n + 1)), dict.fromkeys(range(1, n + 1), 9)
+    for k in range(48_000 if stage == 2 else 3_000):
+        i = rng.randrange(len(line) * 9 // 10, len(line))
         id = line[i]
         line[i] = line[-1]
         if k % 2:
             line[-1] = id
             sizes[id] += 1
-            calls.append(["change", [id, 500, sizes[id]]])
+            calls.append(["change", [id, 5, sizes[id]]])
         else:
             line.pop()
             del sizes[id]
             calls.append(["cancel", [id]])
     first = n + 1
-    if stage == 2:  # many prices on the other side, and new orders that each use up the best one
-        m, size = 25_000, 600_000_000_000
-        for id, price in enumerate(rng.sample(range(1_000, 900_000_000), m), first):
-            calls.append(["submit", [id, "S", price, size]])
-        for k in range(15_000):
+    if stage == 2:  # many prices on the other side, and new orders that take half of the best one
+        m = 34_000
+        for id, price in enumerate(rng.sample(range(10, 100_000), m), first):
+            calls.append(["submit", [id, "S", price, 6]])
+        for k in range(18_000):
             if k % 10 == 0:
                 calls.append(["cancel", [rng.randrange(first, first + m)]])
-            calls.append(["submit", [first + m + k, "B", 900_000_000, size]])
+            calls.append(["submit", [first + m + k, "B", 100_000, 3]])
     else:  # one order takes the whole line, and the next one trades with many small parts
-        for id in range(first, first + 20):
-            calls.append(["submitPart", [id, "B", 500, 1_000, 1]])
-        calls.append(["submit", [first + 20, "S", 500, sum(sizes.values())]])
-        calls.append(["submit", [first + 21, "S", 500, 19_500]])
-        calls.append(["cancel", [first + 19]])
+        for id in range(first, first + 60):
+            calls.append(["submitPart", [id, "B", 5, 1_000, 1]])
+        calls.append(["submit", [first + 60, "S", 5, sum(sizes.values())]])
+        calls.append(["submit", [first + 61, "S", 5, 59_500]])
+        calls.append(["cancel", [first + 59]])
     return {"init": [], "calls": calls}

@@ -13,8 +13,8 @@
   "java_class": "MessageRouter"
  },
  "limit_ms": {
-  "python": 2000,
-  "java": 1000,
+  "python": 1500,
+  "java": 1500,
   "cpp": 700
  },
  "starter": {
