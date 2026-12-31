@@ -24,6 +24,7 @@ from .session import Refused, Session
 
 STATIC = Path(__file__).parent / "static"
 IDLE_EXIT = 2 * 3600
+CHECKED_FOR = 1800
 POLL = 20
 CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
@@ -40,6 +41,7 @@ class App:
         self.last_seen = time.time()
         self.stopping = threading.Event()
         self.question = ""
+        self.answered: dict[str, float] = {}  # when each agent last passed the check
         v = runner.java_version()
         self.java = v if v and v >= runner.MIN_JAVA else None
         self.cpp = runner.find_cpp()
@@ -152,6 +154,18 @@ class App:
             threading.Thread(target=s.debrief, daemon=True).start()
         self.session = s
 
+    def check(self) -> dict[str, Any]:
+        """Asks the agent for one word, because only a reply proves that it is signed in."""
+        a = self.agent
+        if a is None or time.time() - self.answered.get(a.key, 0) < CHECKED_FOR:
+            return {"trouble": ""}
+        try:
+            agents.timed(a)
+        except agents.AgentError as e:
+            return {"trouble": str(e)}
+        self.answered[a.key] = time.time()
+        return {"trouble": ""}
+
     def use(self, agent: agents.Agent | None) -> None:
         self.agent = agent
         if self.session:  # a finished session can still get its review
@@ -187,14 +201,25 @@ class App:
             "version": __version__,
             "agent": self.agent
             and {"key": self.agent.key, "label": self.agent.label, "checked": self.agent.checked, "search": self.agent.can_search},
-            "agents": [{"key": a.key, "label": a.label} for a in agents.installed()],
+            "agents": [
+                {
+                    "key": a.key,
+                    "label": a.label,
+                    "there": a().available(),
+                    "command": a.binary,
+                    "install": a.install.get(agents.SHELL, ""),
+                    "signIn": a.sign_in,
+                }
+                for a in agents.KNOWN.values()
+            ],
             "java": bool(self.java),
             "cpp": bool(self.cpp),
             "rounds": [{"key": k, "name": v, "minutes": MINUTES[k]} for k, v in ROUNDS.items()],
             "topics": {r: sorted({t for p in all_ if p.round == r for t in p.data["topics"]}) for r in ROUNDS},
             "unseen": {r: sum(p.round == r and p.id not in seen for p in all_) for r in ROUNDS},
             "due": [
-                {"topic": m["topic"], "round": m["round"], "roundName": ROUNDS[m["round"]], "at": m["at"]} for m in store.due()[::-1][:60]
+                {"id": m["id"], "topic": m["topic"], "round": m["round"], "roundName": ROUNDS[m["round"]], "at": m["at"]}
+                for m in sorted(store.due(), key=lambda m: m["session"], reverse=True)  # each review puts the most useful first
             ],
             "recent": recent,
             "library": [
@@ -318,6 +343,11 @@ class App:
             if j:
                 j.cancel.set()
             return {"ok": True}
+        if path == "/api/check":
+            return self.check()
+        if path == "/api/settle":
+            store.settle(str(b.get("id")))
+            return self.home()
         if path == "/api/once":
             token = "once." + secrets.token_urlsafe(24)
             self.once.add(token)

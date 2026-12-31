@@ -1,5 +1,6 @@
 """What we promise about the built-in problems. `run.py check` proves each one; this only looks at the set."""
 
+import re
 from collections import Counter
 
 from swei import codefilter
@@ -28,3 +29,13 @@ def test_files_of_the_repo_pass_the_filter_for_the_assistant():
                 files = p.files(folder, lang)
                 for name, text in files.items():
                     assert codefilter.problems_in(name, text, codefilter.own_modules(files)) == [], (p.id, name)
+
+
+def test_the_time_limits_in_the_wording_are_the_real_ones():
+    names, found = {"Python": "python", "Java": "java", "C++": "cpp"}, 0
+    for p in load_all(SHIPPED).values():
+        for s in p.stages if p.round != "design" else ():
+            for n, name in re.findall(r"([\d.]+) seconds? in (Python|Java|C\+\+)", s["prompt"]):
+                assert float(n) * 1000 == p.limit_ms(names[name]), (p.id, name)
+                found += 1
+    assert found

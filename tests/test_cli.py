@@ -14,7 +14,10 @@ ROOT = Path(__file__).parent.parent
 
 
 def swei(*args, **kw):
-    env = os.environ | {"PATH": os.path.dirname(sys.executable)} if kw.pop("bare", False) else os.environ
+    env = dict(os.environ)
+    if kw.pop("bare", False):  # nothing on the PATH, and nothing in the usual folders of this user
+        empty = os.path.join(os.environ["SWEI_HOME"], "nobody")
+        env |= {"PATH": os.path.dirname(sys.executable), **dict.fromkeys(("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA"), empty)}
     return subprocess.run(
         [sys.executable, str(ROOT / "run.py"), *args], capture_output=True, text=True, encoding="utf-8", timeout=120, env=env, **kw
     )

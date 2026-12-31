@@ -1,6 +1,6 @@
 """Drives the real page with a fake agent, one round per process:
 
-    uv run --with playwright python tests/browser.py live|test|review|design|assist|offline|paste|tabs [screenshot folder]
+    uv run --with playwright python tests/browser.py live|test|review|design|assist|offline|paste|tabs|agents [screenshot folder]
 
 Set CHROME to a browser binary if Playwright's own is not installed, or BROWSER to webkit for the engine of Safari and the Mac app."""
 
@@ -17,7 +17,7 @@ os.environ.setdefault("FAKE_DELAY", "0.3")
 
 from playwright.sync_api import expect, sync_playwright  # noqa: E402
 
-from swei import agents, server  # noqa: E402
+from swei import agents, server, store  # noqa: E402
 from swei.problems import SHIPPED, load_all  # noqa: E402
 
 round_, shots = sys.argv[1], Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -26,7 +26,24 @@ if os.name == "nt":
     command = command.replace('"', "")
 if round_ == "offline":
     agents.KNOWN.clear()  # nothing is installed
-app = server.App(None if round_ == "offline" else agents.Custom(command))
+if round_ == "agents":
+
+    class Fake(agents.Custom):
+        key, label, checked, can_search, sign_in = "claude", "Claude Code", True, True, "claude auth login"
+
+        def __init__(self, model=None):
+            super().__init__(command)
+            self.label = "Claude Code"
+
+        def parse(self, out):
+            if signed_out:
+                raise agents.AgentError("Failed to authenticate: OAuth session expired and could not be refreshed")
+            return super().parse(out)
+
+    signed_out = [1]
+    agents.KNOWN["claude"] = Fake
+    agents.Codex.available = agents.Antigravity.available = lambda self: False
+app = server.App(None if round_ == "offline" else agents.pick("claude") if round_ == "agents" else agents.Custom(command))
 web = server.serve(app)
 url = f"http://127.0.0.1:{web.server_address[1]}/#{app.key}"
 OVERFLOW = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
@@ -75,11 +92,34 @@ with sync_playwright() as pw:
         click(name, exact=False)
         expect(pg.locator(".clock")).to_be_visible()
 
-    if round_ == "live":
+    if round_ == "agents":
+        expect(pg.get_by_text("Claude Code is not signed in. Run this in a terminal: claude auth login")).to_be_visible()
+        shot("agents-signed-out")
+        pg.route("**/api/check", lambda r: r.abort())
+        click("Check again")  # no answer is not a good answer
+        expect(pg.get_by_text("is not signed in")).to_have_count(0)
+        expect(pg.get_by_role("button", name="Check again")).to_be_visible()
+        expect(pg.get_by_text("Claude Code is ready.")).to_have_count(0)
+        pg.unroute("**/api/check")
+        errors.clear()
+        signed_out.clear()
+        click("Check again")
+        expect(pg.get_by_text("Claude Code is ready.")).to_be_visible()
+        expect(pg.get_by_text("is not signed in")).to_have_count(0)
+        assert pg.locator("#agent option:disabled").all_inner_texts() == ["Codex (not found)", "Antigravity (not found)"]
+        click("Add an agent")
+        expect(pg.locator("dialog")).to_contain_text("codex login")
+        shot("agents-add")
+        agents.Codex.available = lambda self: True
+        click("Look again")
+        expect(pg.get_by_text("Found. Choose it at the top.")).to_be_visible()
+        assert pg.locator("#agent option:disabled").all_inner_texts() == ["Antigravity (not found)"]
+
+    elif round_ == "live":
         begin("Start 45-minute")
         p = app.session.problem
         click("Run examples")
-        expect(pg.locator(".out")).to_be_visible()
+        expect(pg.locator(".score.bad")).to_be_visible(timeout=60000)
         for i in range(3):
             say(f"Stage {i + 1}: each call only touches the oldest entries, so it is cheap.")
             expect(pg.locator(".chat .y")).to_have_count(i + 1)
@@ -89,8 +129,15 @@ with sync_playwright() as pw:
                 type_code(p.source("ref", lang))
                 expect(pg.locator(".tab .mut")).to_have_text("Saved")
                 click("Run examples")
-                expect(pg.locator(".out .res .ok")).to_have_count(len(p.stages[0]["examples"]))
-                pg.get_by_text("Try your own input").click()
+                n = len(p.stages[0]["examples"])
+                expect(pg.locator(".out .res .ok")).to_have_count(n, timeout=60000)
+                expect(pg.locator(".score")).to_have_text(f"{n} of {n} passed")
+                pg.get_by_role("tab", name="Tests", exact=True).click()
+                expect(pg.locator(".tests .ex")).to_have_count(n)
+                expect(pg.locator(".cm-content")).to_be_hidden()
+                shot("live-tests")
+                pg.locator(".tab [role=tab]").first.click()
+                pg.get_by_role("tab", name="Try your own input").click()
                 click("Run it")
                 expect(pg.locator(".own .ex")).to_be_visible()
                 shot("live")
@@ -111,6 +158,17 @@ with sync_playwright() as pw:
         expect(pg.get_by_role("heading", name="Model answer: ")).to_be_visible()
         click("Save and close")
         expect(pg.get_by_text("Ordering after an update")).to_be_visible()
+        store.record_misses("20200101-000000-aaaaaa", "live", [], ["First old point", "Second old point"], [])
+        store.record_misses("20200101-000001-bbbbbb", "design", [], ["A design point"], [])
+        pg.reload()
+        expect(pg.get_by_text("A design point")).to_be_visible()
+        expect(pg.get_by_text("First old point")).to_be_hidden()
+        shot("work-on-next")
+        pg.get_by_role("button", name="Done: A design point").click()
+        expect(pg.get_by_text("A design point")).to_have_count(0)
+        assert store.due("design") == []
+        pg.get_by_role("button", name="Practise Live coding").click()
+        expect(pg.get_by_role("radio", name="Live coding", exact=False)).to_have_attribute("aria-checked", "true")
 
     elif round_ == "test":
         pg.get_by_role("radio", name="Timed online test", exact=False).click()
@@ -132,7 +190,24 @@ with sync_playwright() as pw:
         pg.get_by_role("radio", name="Debug and code review", exact=False).click()
         begin("Start 30-minute")
         p = app.session.problem
+        click("Run examples")
+        expect(pg.locator(".score")).to_contain_text("passed", timeout=60000)
+        shot("review-run")
+        pg.locator(".res").first.click()
+        opened = pg.locator(".case[open]").count()
+        app.session._say("system", "An update")  # keeps open what was open
+        expect(pg.get_by_text("An update")).to_be_visible()
+        assert pg.locator(".case[open]").count() == opened
         type_code(p.source("ref", lang))
+        expect(pg.get_by_text("This is from before your last change.").first).to_be_visible()
+        pg.get_by_role("tab", name="Try your own input").click()
+        expect(pg.locator(".score")).to_contain_text("before your last change")
+        last = app.session.d["runs"][-1]  # as when the first example never ends
+        app.session.d["runs"].append({**last, "at": last["at"] + 1, "rows": last["rows"][:1]})
+        app.session._say("system", "Another update")
+        expect(pg.locator(".score")).to_contain_text(f"of {len(p.stages[0]['examples'])} passed")
+        pg.get_by_role("tab", name="Examples", exact=True).click()
+        expect(pg.get_by_text("did not run, because your program stopped")).to_be_visible()
         click("Submit fix")
         expect(pg.get_by_text("Part 2 of 2")).to_be_visible(timeout=60000)
         for i, text in ((2, "This fails when nothing traded in the window."), (6, "This gets slower through the day.")):

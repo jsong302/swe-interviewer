@@ -41,7 +41,7 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - name: Every round in a real browser
         shell: bash
-        run: for r in live test review design assist offline paste tabs; do python tests/browser.py $r shots || exit 1; done
+        run: for r in live test review design assist offline paste tabs agents; do python tests/browser.py $r shots || exit 1; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rounds: [live test review design, assist offline paste tabs]
+        rounds: [live test review design, assist offline paste tabs agents]
     runs-on: macos-latest
     timeout-minutes: 30
     env:

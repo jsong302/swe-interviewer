@@ -39,8 +39,13 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}p code,li code,.m code{backgroun
 .ed{background:#fbfbfc;padding:0;overflow:hidden}.tab{min-height:42px;border-bottom:1px solid #dcdde1;display:flex;align-items:center;padding:0 18px;gap:18px;flex:none;font-weight:500}.tab .mut{font-weight:400;white-space:nowrap}.fact{border-top:1px solid #dcdde1;padding:8px 0}.fact p{margin:6px 0 0}summary{cursor:pointer}.tab .mut:last-child{margin-left:auto}
 .cm{flex:1;min-height:180px;overflow:hidden;display:flex}.cm .cm-editor{flex:1;max-width:100%}.cm .cm-editor.cm-focused{outline:none;box-shadow:inset 3px 0 0 #ff4f00}
 .cm .cm-scroller{font:14px/1.62 "Geist Mono",ui-monospace,Menlo,Consolas,monospace;overflow:auto}.cm .cm-gutters{background:#fbfbfc;border:0;color:#747781;padding-right:8px}.cm .cm-activeLine,.cm .cm-activeLineGutter{background:#f1f2f4}
-.out{border-top:1px solid #c9cbd0;padding:12px 18px;flex:none;background:#fff;max-height:38%;overflow:auto}.res code{overflow-wrap:anywhere}.res{display:flex;flex-wrap:wrap;gap:3px 12px;padding:3px 0}
-.own summary{cursor:pointer;padding:3px 0}.own p{margin:4px 0 8px}.own textarea{height:104px;font-size:13px}.own .below{margin-top:8px}
+.out{border-top:1px solid #c9cbd0;flex:none;background:#fff;max-height:46%;display:flex;flex-direction:column}
+.outhead{display:flex;flex-wrap:wrap;align-items:center;gap:2px 18px;padding:0 18px;min-height:42px;border-bottom:1px solid #dcdde1;flex:none}.score{margin-left:auto}.score.old{color:#5d6068;font-weight:400}.outbody{overflow:auto;padding:12px 18px}.outbody p{margin-bottom:8px}
+.case{border:1px solid #c9cbd0;border-radius:8px;margin:0 0 8px}.case.failed,.case.fatal{border-color:#b3261e}.case.fatal{padding:10px 12px;color:#b3261e}.stale .case{opacity:.6}
+.res{padding:8px 12px}.res .ok,.res .bad{display:inline-block;width:3.2em}.case[open] .res{border-bottom:1px solid #dcdde1}
+.case dl{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;margin:0;padding:10px 12px}.case dt{color:#5d6068}.case dd{margin:0;font:13.5px/1.6 "Geist Mono",ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.tests{flex:1;min-height:180px;overflow:auto;padding:14px 18px;background:#fff}.point{display:flex;gap:12px;align-items:baseline;justify-content:space-between}.point.more{padding:5px 0}.item details{margin-top:6px}
+.own p{margin:0 0 8px}.own textarea{height:104px;font-size:13px}.own .below{margin-top:8px}
 .ok{color:#0a6b3d;font-weight:600}.bad{color:#b3261e;font-weight:600}
 .act{display:flex;flex-wrap:wrap;gap:10px;padding:12px 18px;border-top:1px solid #dcdde1;flex:none;align-items:center;background:#fff}.act .mut{margin-left:auto}
 .talk{overflow:hidden!important}.chat{flex:1;display:flex;flex-direction:column;gap:13px;overflow:auto;min-height:120px;padding-right:4px}.chat>:first-child{margin-top:auto}

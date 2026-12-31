@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from swei import agents, prompts, server
+from swei import agents, prompts, server, store
 
 HTML = "text/html; charset=utf-8"
 
@@ -95,6 +95,51 @@ def test_custom_command_agent_is_labelled_unverified(fake_command):
     assert a.ask("Be brief.", "Hello").text.startswith("What does that cost")
 
 
+@pytest.mark.parametrize(
+    ("agent", "said"),
+    [
+        (agents.Claude, "Claude Code: Failed to authenticate: OAuth session expired and could not be refreshed"),
+        (agents.Claude, "Claude Code: Not logged in \u00b7 Please run /login"),
+        (agents.Codex, "Codex gave no reply: Error: Not logged in. Run `codex login` or set CODEX_API_KEY."),
+        (agents.Antigravity, "Antigravity: authentication failed or timed out"),
+    ],
+)
+def test_signed_out_agents_say_what_to_do(agent, said, monkeypatch):
+    def fail(*a, **k):
+        raise agents.AgentError(said)
+
+    monkeypatch.setattr(agent, "_ask", fail)
+    with pytest.raises(agents.AgentError, match=f"{agent.label} is not signed in. Run this in a terminal: {agent.sign_in}$"):
+        agent().ask("x", "y")
+    app = server.App(agent())
+    assert "not signed in" in app.post("/api/check", {})["trouble"]
+    monkeypatch.setattr(agent, "_ask", lambda *a, **k: agents.Reply("ready"))
+    assert app.post("/api/check", {}) == {"trouble": ""}
+    monkeypatch.setattr(agent, "_ask", fail)  # a good answer counts for a while
+    assert app.post("/api/check", {}) == {"trouble": ""}
+
+
+def test_other_troubles_keep_their_words(monkeypatch):
+    def fail(*a, **k):
+        raise agents.AgentError("Claude Code: usage limit reached")
+
+    monkeypatch.setattr(agents.Claude, "_ask", fail)
+    with pytest.raises(agents.AgentError, match="usage limit reached"):
+        agents.Claude().ask("x", "y")
+
+
+def test_a_freshly_installed_agent_is_found_in_the_usual_place(tmp_path, monkeypatch):
+    name = "codex.exe" if sys.platform == "win32" else "codex"
+    (tmp_path / name).write_text("x")
+    (tmp_path / name).chmod(0o755)
+    monkeypatch.setenv("PATH", "")
+    monkeypatch.setattr(agents, "_usual", lambda: [])
+    assert not agents.Codex().available()
+    monkeypatch.setattr(agents, "_usual", lambda: [str(tmp_path)])
+    assert agents.Codex().available()
+    assert [a["there"] for a in server.App(None).get("/api/home", {})["agents"]] == [False, True, False]
+
+
 def test_cancel_stops_a_slow_agent(fake_command, monkeypatch):
     import threading
 
@@ -161,3 +206,12 @@ def test_codex_without_a_tool_list_is_refused(monkeypatch):
     with pytest.raises(agents.AgentError, match="tools"):
         agents.Codex()._features()
     assert agents.Codex._known is None
+
+
+def test_what_to_work_on_starts_with_the_most_useful_point_of_the_last_session():
+    store.record_misses("20260101-000000-aaaaaa", "live", [], ["Old"], [])
+    store.record_misses("20260102-000000-bbbbbb", "live", [], ["Most useful", "Less useful"], [])
+    a = server.App(None)
+    due = a.get("/api/home", {})["due"]
+    assert [m["topic"] for m in due] == ["Most useful", "Less useful", "Old"]
+    assert [m["topic"] for m in a.post("/api/settle", {"id": due[0]["id"]})["due"]] == ["Less useful", "Old"]

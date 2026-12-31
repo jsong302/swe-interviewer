@@ -261,6 +261,9 @@ def cmd_doctor(quick: bool) -> int:
             None,
             "No agent was found: install and sign in to Claude Code, Codex or Antigravity. Without one you can practise, but you review yourself",
         )
+    for k in agents.KNOWN.values():
+        if found and not k().available():
+            line(None, f"{k.label} was not found. It is optional. To add it: {k.install.get(agents.SHELL)}")
     for x in found:
         if quick:
             line(True, f"{x.label} is installed. Whether it is signed in was not checked")

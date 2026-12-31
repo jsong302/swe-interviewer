@@ -76,6 +76,16 @@ def due(round_: str | None = None) -> list[dict[str, Any]]:
     return [m for m in misses() if not m.get("fixed") and (round_ is None or m["round"] == round_)]
 
 
+def settle(id_: str) -> None:
+    """The candidate says that this point is done."""
+    with _misses:
+        all_ = misses()
+        for m in all_:
+            if m["id"] == id_:
+                m["fixed"] = time.time()
+        write(home() / "misses.json", all_)
+
+
 def record_misses(sid: str, round_: str, topics: list[str], new: list[str], fixed: list[str]) -> None:
     with _misses:
         all_ = [m for m in misses() if m["session"] != sid]

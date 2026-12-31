@@ -41,6 +41,7 @@ time in the browser, use `python3 run.py start --browser`. If the window's title
 Python alone is enough for the built-in problems. New questions, whether written, found or pasted, also need Java or C++, because each is
 tested in two languages.
 
+The start page tells you when your agent is not signed in, and **Add an agent** there shows how to install the others.
 `python3 run.py doctor` says what is ready and what is missing, and checks that your agent is signed in. After installing a tool, open a
 new terminal, run `python3 run.py stop` and start again, so that the page finds it.
 

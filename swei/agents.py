@@ -35,8 +35,26 @@ class Reply:
 NESTED = re.compile(r"^(CLAUDECODE|CLAUDE_CODE_(?!OAUTH|USE_)\w*|CODEX_(?!HOME)\w*|AGY_\w*|ANTIGRAVITY_(?!HOME)\w*)$")
 
 
+# How the agents say that nobody is signed in, each in its own words.
+SIGNED_OUT = re.compile(r"not (logged|signed) in|/login|codex login|oauth|authenticat|unauthori[sz]ed|\b401\b|invalid api key", re.I)
+SHELL = "powershell" if os.name == "nt" else "sh"
+
+
 def _env() -> dict[str, str]:
-    return {k: v for k, v in os.environ.items() if not NESTED.match(k)}
+    env = {k: v for k, v in os.environ.items() if not NESTED.match(k)}
+    env["PATH"] = os.pathsep.join([env.get("PATH", ""), *_usual()])  # what one of them starts may be there too
+    return env
+
+
+def _usual() -> list[str]:
+    """Where the installers put these programs, for when that is not on the PATH yet."""
+    if os.name == "nt":
+        return [str(Path.home() / ".local" / "bin"), str(Path(os.environ.get("LOCALAPPDATA", ""), "agy", "bin"))]
+    return [str(Path.home() / ".local" / "bin"), "/opt/homebrew/bin", "/usr/local/bin"]
+
+
+def find(binary: str) -> str | None:
+    return shutil.which(binary) or shutil.which(binary, path=os.pathsep.join(_usual()))
 
 
 def _lines(out: str) -> list[dict[str, Any]]:
@@ -59,12 +77,14 @@ class Agent:
     can_search = True
     long = True  # takes requests that hold a whole small codebase
     search_tools: tuple[str, ...] = ()
+    install: dict[str, str] = {}
+    sign_in = ""
 
     def __init__(self, model: str | None = None) -> None:
         self.model = model
 
     def available(self) -> bool:
-        return shutil.which(self.binary) is not None
+        return find(self.binary) is not None
 
     def command(self, system: str, prompt: str, search: bool, effort: str, aside: Path) -> tuple[list[str], str]:
         """(arguments, stdin). `aside` is a folder for files the agent reads at startup."""
@@ -73,7 +93,15 @@ class Agent:
     def parse(self, out: str) -> Reply:
         raise NotImplementedError
 
-    def ask(
+    def ask(self, system: str, prompt: str, **kw: Any) -> Reply:
+        try:
+            return self._ask(system, prompt, **kw)
+        except AgentError as e:
+            if self.sign_in and SIGNED_OUT.search(str(e)):
+                raise AgentError(f"{self.label} is not signed in. Run this in a terminal: {self.sign_in}") from e
+            raise
+
+    def _ask(
         self,
         system: str,
         prompt: str,
@@ -89,7 +117,7 @@ class Agent:
             empty, aside = Path(tmp, "empty"), Path(tmp, "aside")
             empty.mkdir()
             aside.mkdir()
-            exe = shutil.which(self.binary)
+            exe = find(self.binary)
             if not exe:
                 raise AgentError(f"{self.label} is not installed.")
             argv, stdin = self.command(system, prompt, search, effort, aside)
@@ -111,6 +139,8 @@ class Agent:
 
 class Claude(Agent):
     key, label, binary = "claude", "Claude Code", "claude"
+    install = {"sh": "curl -fsSL https://claude.ai/install.sh | bash", "powershell": "irm https://claude.ai/install.ps1 | iex"}
+    sign_in = "claude auth login"
     search_tools = ("WebSearch",)
 
     def command(self, system, prompt, search, effort, aside):
@@ -144,6 +174,11 @@ class Claude(Agent):
 
 class Codex(Agent):
     key, label, binary = "codex", "Codex", "codex"
+    install = {
+        "sh": "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+        "powershell": "irm https://chatgpt.com/codex/install.ps1 | iex",
+    }
+    sign_in = "codex login"
     search_tools = ("web_search",)
     OFF = (
         "shell_tool",
@@ -163,7 +198,7 @@ class Codex(Agent):
     def _features(self) -> list[str]:
         """Only name features this version has: an unknown one stops the run."""
         if Codex._known is None:
-            exe = shutil.which("codex") or "codex"
+            exe = find("codex") or "codex"
             code, out, _ = run_process([exe, "features", "list"], cwd=Path(tempfile.gettempdir()), timeout=20, env=_env())
             known = {x.split()[0] for x in out.splitlines() if x.split() and "removed" not in x}
             if code != 0 or "shell_tool" not in known:
@@ -204,6 +239,11 @@ class Codex(Agent):
 
 class Antigravity(Agent):
     key, label, binary = "agy", "Antigravity", "agy"
+    install = {
+        "sh": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+        "powershell": "irm https://antigravity.google/cli/install.ps1 | iex",
+    }
+    sign_in = "agy login"
     search_tools = ("search_web",)
     long = False
     LIMIT = 110_000  # above this it hands the text over as a file, which the rules below then block
