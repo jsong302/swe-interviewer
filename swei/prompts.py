@@ -344,7 +344,9 @@ def _solution(p: Problem, lang: str) -> str:
 def evidence(d: dict[str, Any], problems: list[Problem], results: list[str]) -> str:
     """All of the session, with the solution. Only ever used after the interview."""
     lang = d["language"]
-    parts = [f"ROUND: {d['round']}. Language: {NAMES[lang]}. Used {clock(d['elapsed'])} of {d['minutes']} minutes."]
+    parts = [
+        f"ROUND: {d['round']}. Language: {NAMES[lang]}. Used {int(d['elapsed']) // 60} minutes and {int(d['elapsed']) % 60} seconds of {d['minutes']} minutes. Times in brackets are minutes:seconds."
+    ]
     for p in problems:
         last = 0 if p.round == "test" else len(p.stages) - 1
         parts.append(f"PROBLEM: {p.data['title']}\n{wording(p, last, lang)}")
