@@ -1,10 +1,11 @@
 import json
+import threading
 from pathlib import Path
 
 import pytest
 from conftest import until
 
-from swei import review, session, store
+from swei import prompts, review, session, store
 from swei.agents import AgentError
 from swei.problems import Problem
 from swei.session import Refused, Session
@@ -138,6 +139,7 @@ def test_time_runs_out_and_locks_the_work(s, clock):
     clock.t += 45 * 60 + 1
     s.tick()
     assert s.view()["over"] and s.view()["left"] == 0
+    clock.t += session.LATE + 1
     with pytest.raises(Refused):
         s.act({"type": "code", "problem": "stale-quotes", "text": "x"})
 
@@ -275,3 +277,89 @@ def test_a_failed_example_names_the_first_wrong_call(s):
     rows = until(lambda: s.d["runs"] and s.d["runs"][-1]["rows"])
     bad = [r for r in rows if not r["ok"]]
     assert bad and all(", stale(" in r["call"] and r["expected"] != r["got"] for r in bad)
+
+
+@pytest.mark.parametrize("round_", ["live", "test"])
+def test_without_an_agent_only_the_timed_test_gets_a_verdict(clock, round_):
+    s = Session.start(round_, "python", [Problem(FIX)], None, now=clock)
+    if round_ == "live":
+        s.act({"type": "message", "text": "I will keep them ordered by time."})
+        assert s.d["chat"][-1]["kind"] == "prepared"
+    else:
+        s.d["code"]["stale-quotes"] = REF
+    s.act({"type": "end"})
+    until(lambda: s.d["state"] == "done")
+    rep = s.d["report"]
+    assert rep["judged"] == (round_ == "test") and (rep["verdict"] in review.VERDICTS if round_ == "test" else rep["verdict"] is None)
+
+
+def test_own_review_brings_open_points_back_and_the_agent_can_follow(clock, agent):
+    s = Session.start("live", "python", [Problem(FIX)], None, now=clock)
+    s.act({"type": "message", "text": "I will keep them ordered by time."})
+    s.act({"type": "end"})
+    until(lambda: s.d["state"] == "done")
+    n = len(s.d["report"]["checklist"])
+    with pytest.raises(Refused):
+        s.act({"type": "self_review", "marks": [True]})
+    s.act({"type": "self_review", "marks": [True] * (n - 1) + [False]})
+    assert len(store.due("live")) == 1 and s.view()["self"][-1] is False
+    assert s.answers()[0]["mine"] == s.d["code"]["stale-quotes"]
+    with pytest.raises(Refused, match="No agent"):
+        s.act({"type": "retry_review"})
+    s.agent, agent.says = agent, json.dumps({"summary": "Fine.", "ratings": [], "checklist": [], "misses": []})
+    assert s.view()["canReview"]
+    s.act({"type": "retry_review"})
+    until(lambda: s.d["state"] == "done")
+    assert s.d["report"]["judged"] and s.d["report"]["verdict"] and not store.due("live") and s.d["self"] is None
+
+
+def test_a_submission_still_being_judged_counts_when_the_interview_ends(s, monkeypatch):
+    real, go = s._result, threading.Event()
+    monkeypatch.setattr(s, "_result", lambda *a: (go.wait(20), real(*a))[1])
+    s.act({"type": "code", "problem": "stale-quotes", "text": REF})
+    s.act({"type": "submit"})
+    s.act({"type": "code", "problem": "stale-quotes", "text": "broken("})
+    s.act({"type": "end"})
+    assert s.view()["busy"] == "review"
+    go.set()
+    until(lambda: s.d["state"] == "done")
+    assert s.d["finals"][0]["ok"]
+
+
+def test_an_answer_does_not_follow_into_the_next_stage(s, agent):
+    agent.says, agent.delay = "An answer about stage one.", 0.6
+    s.act({"type": "message", "text": "What about ties?"})
+    s.act({"type": "skip"})
+    until(lambda: s.pending is None)
+    assert "An answer about stage one." not in said(s) and s.d["stage"] == 1
+
+
+def test_quotes_from_the_example_or_the_starter_do_not_count(s):
+    start = s.d["given"]["stale-quotes"]
+    line = max(start.splitlines(), key=len)
+    s.d["code"]["stale-quotes"] = start.replace(line, line + "  # keeps the newest quote first")
+    assert review.find_quote(s.d, line) is None
+    assert review.find_quote(s.d, "keeps the newest quote first")
+    shown = prompts.show_case(s.problem.data["entry"], s.problem.stages[0]["examples"][0])
+    text = "\n".join(x.split("→")[0].strip() for x in shown.splitlines())
+    s.act({"type": "try", "text": text})
+    until(lambda: s.d["own"])
+    assert review.find_quote(s.d, text.splitlines()[-1]) is None
+
+
+def test_the_last_keystrokes_arrive_after_the_clock_but_nothing_later(s, clock):
+    clock.t += 45 * 60 + 1
+    s.act({"type": "code", "problem": "stale-quotes", "text": "last = 1"})
+    assert s.d["over"] and s.d["code"]["stale-quotes"] == "last = 1"
+    with pytest.raises(Refused):
+        s.act({"type": "submit"})
+    clock.t += 10
+    with pytest.raises(Refused):
+        s.act({"type": "code", "problem": "stale-quotes", "text": "too late"})
+
+
+def test_a_damaged_question_still_ends(s, monkeypatch):
+    monkeypatch.setattr(review, "clean", lambda *a: 1 / 0)
+    s.act({"type": "end"})
+    until(lambda: s.d["state"] == "done")
+    assert s.view()["report"]["verdict"] is None

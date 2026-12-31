@@ -149,3 +149,17 @@ def test_diffs_mark_gaps():
     old = "\n".join(str(i) for i in range(30))
     d = session.small_diff(old, old.replace("\n3\n", "\nx\n").replace("\n25\n", "\ny\n"))
     assert ["-", "3"] in d and ["+", "y"] in d and d.count(["@", ""]) == 1
+
+
+@pytest.mark.parametrize(
+    "name,text",
+    [("extra.py", "import os\n"), ("util.test.py", "x = 1\n"), ("os.py", "x = 1\n"), (FIRST.upper().replace(".PY", ".py"), "x = 1\n")],
+)
+def test_unusable_or_unsafe_files_are_left_out(s, agent, name, text):
+    assert ask(s, agent, change(name, text)) == [] and "left out" in s.d["asks"][-1]["text"]
+
+
+def test_a_new_file_may_use_the_others(s, agent):
+    [c] = ask(s, agent, change("extra.py", f"import {FIRST[:-3]}\n"))
+    s.act({"type": "decide", "id": c["id"], "accept": True})
+    assert "extra.py" in s.d["code"]

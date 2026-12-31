@@ -21,18 +21,22 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip().strip("\"'`.").lower()
 
 
+def _given(d: dict[str, Any]) -> set[str]:
+    """Lines of code that somebody else wrote."""
+    return {norm(x) for text in [*d["given"].values(), *(c["text"] for c in d["changes"])] for x in text.splitlines()} - {""}
+
+
 def own_words(d: dict[str, Any]) -> list[tuple[str, str]]:
     """(source, text) for everything the candidate wrote."""
     out = [(f"chat, {prompts.clock(m['at'])}", m["text"]) for m in d["chat"] if m["who"] == "you"]
     out += [(f"to the assistant, {prompts.clock(m['at'])}", m["text"]) for m in d["asks"] if m["who"] == "you"]
     out += [(f"comment on line {c['line']}", c["text"]) for c in d["comments"]]
-    out += [(f"your input, {prompts.clock(o['at'])}", o["text"]) for o in d["own"]]
+    out += [(f"your input, {prompts.clock(o['at'])}", o.get("typed", o["text"])) for o in d["own"]]
     out += [(f"notes, {k}", v) for k, v in d["notes"].items()]
     # Starter code, the program to debug and the assistant's code are not the candidate's words.
-    given = {norm(x) for text in d["given"].values() for x in text.splitlines()}
-    given |= {norm(x) for c in d["changes"] for x in c["text"].splitlines()}
+    given = _given(d)
     for text in [*d["code"].values(), *(s["code"] for s in reversed(d["snapshots"]))]:
-        out.append(("code", "\n".join(x for x in text.splitlines() if norm(x) not in given)))
+        out.append(("code", "\n".join("\0" if norm(x) in given else x for x in text.splitlines())))
     return out
 
 
@@ -41,7 +45,9 @@ def find_quote(d: dict[str, Any], quote: Any) -> str | None:
     q = norm(quote) if isinstance(quote, str) else ""
     if len(q) < 8:
         return None
-    return next((where for where, text in own_words(d) if q in norm(text)), None)
+    given = _given(d)
+    # A line may have been changed in one place: the rest of it is still not theirs.
+    return next((w for w, text in own_words(d) if q in norm(text) and not (w == "code" and any(q in g for g in given))), None)
 
 
 def independence(d: dict[str, Any]) -> dict[str, Any]:
@@ -184,9 +190,20 @@ def result_lines(d: dict[str, Any]) -> list[str]:
     return out
 
 
+NOTHING: dict[str, Any] = {
+    "summary": "This question is damaged, so there is no review.",
+    **{k: [] for k in ("ratings", "checklist", "misses", "fixed")},
+    "dropped": 0,
+    "judged": True,
+    "verdict": None,
+}
+
+
 def build(d: dict[str, Any], problems: list[Problem], agent: Agent | None, due: list[dict[str, Any]]) -> dict[str, Any]:
+    judged = agent is not None or d["round"] == "test"
     if (
-        d["round"] in ("live", "design", "review")
+        judged
+        and d["round"] in ("live", "design", "review")
         and not any(m["who"] == "you" for m in d["chat"])
         and not d["comments"]
         and not any(d["notes"].values())
@@ -194,7 +211,7 @@ def build(d: dict[str, Any], problems: list[Problem], agent: Agent | None, due: 
     ):
         raw: dict[str, Any] = {"summary": "You ended before saying or running anything, so there is nothing to review."}
     elif agent is None:
-        raw = {"summary": "No agent was available, so only the test results are shown."}
+        raw = {"summary": "No AI has judged this session, so only the test results are certain."}
     else:
         raw = ask_json(agent, prompts.REVIEWER, prompts.review_request(d, problems, result_lines(d), due), effort="medium", timeout=300)
     rep = clean(d, raw, problems)
@@ -203,6 +220,7 @@ def build(d: dict[str, Any], problems: list[Problem], agent: Agent | None, due: 
         rep["ratings"].append(independence(d))
     if d["round"] == "assist":
         rep["work"] = how_they_worked(d)
-    v = verdict(d, rep)
+    rep["judged"] = judged  # without it, everything the agent would have found counts as missing
+    v = verdict(d, rep) if judged else None
     rep["verdict"] = None if v is None else VERDICTS[v]
     return rep

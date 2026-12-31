@@ -30,7 +30,9 @@ class App:
     def __init__(self, agent: agents.Agent | None) -> None:
         self.agent = agent
         self.key = secrets.token_urlsafe(24)
+        self.once: set[str] = set()  # addresses that open the page one time
         self.session: Session | None = None
+        self.reviewing: dict[str, Session] = {}  # left while their review was still being written
         self.jobs: dict[str, prepare.Job] = {}
         self.lock = threading.Lock()
         self.last_seen = time.time()
@@ -101,8 +103,15 @@ class App:
             raise Refused("There is no problem for this choice.")
         minutes = b.get("minutes")
         minutes = int(minutes) if isinstance(minutes, (int, float)) and 15 <= minutes <= 180 else MINUTES[round_]
+        self._leave()
         self.session = Session.start(round_, lang, got, self.agent, minutes)
         return self.session.view()
+
+    def _leave(self) -> None:
+        """One review per session: whoever comes back finds the one already running."""
+        self.reviewing = {k: s for k, s in self.reviewing.items() if s.d["state"] == "reviewing"}
+        if self.session and self.session.d["state"] == "reviewing":
+            self.reviewing[self.session.d["id"]] = self.session
 
     def open(self, sid: str) -> dict[str, Any]:
         """Reopen a finished session, or carry on with one that was cut off."""
@@ -110,6 +119,11 @@ class App:
             return self.session.view()
         if self.session and self.session.d["state"] == "live":
             raise Refused("An interview is already running.")
+        self._leave()
+        if sid in self.reviewing:
+            self.session = self.reviewing[sid]
+            self.session.agent = self.agent
+            return self.session.view()
         d, known = store.session(sid), self.problems()
         if not d or any(p not in known for p in d["problems"]):
             raise Refused("That session is no longer available.")
@@ -120,7 +134,14 @@ class App:
         self.session = s
         return s.view()
 
+    def use(self, agent: agents.Agent | None) -> None:
+        self.agent = agent
+        if self.session:  # a finished session can still get its review
+            self.session.agent = agent
+
     def home(self) -> dict[str, Any]:
+        if self.agent is None:  # one may have been installed since
+            self.use(agents.pick(None))
         all_ = self.problems().values()
         seen = store.seen()
         recent = []
@@ -189,6 +210,10 @@ class App:
                     raise Refused("Search again. Those results are no longer available.")
                 q = found[b["index"]]
                 round_, wording, source = q["round"], q["_wording"], q["source"]
+            if round_ == "assist" and not self.agent.long:
+                raise Refused(
+                    f"{self.agent.label} cannot take in enough text to write a small codebase. Use another agent for this, or a built-in problem."
+                )
             if round_ not in ROUNDS or lang not in LANGS or kind not in ("generate", "paste", "found"):
                 raise Refused("Choose a round and a language.")
             if round_ != "design":
@@ -267,6 +292,10 @@ class App:
             if j:
                 j.cancel.set()
             return {"ok": True}
+        if path == "/api/once":
+            token = "once." + secrets.token_urlsafe(24)
+            self.once.add(token)
+            return {"once": token}
         if path == "/api/quit":
             threading.Timer(0.5, self.stopping.set).start()  # after this answer has been sent
             return {"ok": True}
@@ -274,7 +303,7 @@ class App:
             if self.session and self.session.d["state"] == "live":
                 raise Refused("Finish the interview first.")
             if b.get("key") in agents.KNOWN:
-                self.agent = agents.pick(b["key"])
+                self.use(agents.pick(b["key"]))
             return self.home()
         if path == "/api/question":  # from the chat with the agent that opened the page
             self.question = str(b.get("text") or "").strip()[:20_000]
@@ -319,6 +348,11 @@ class Handler(BaseHTTPRequestHandler):
     def _handle(self, body: dict[str, Any] | None) -> None:
         u = urlparse(self.path)
         api = u.path.startswith("/api/")
+        if u.path == "/api/enter" and body is not None and self._allowed(False):
+            known = body.get("once") in self.app.once
+            self.app.once.discard(str(body.get("once")))
+            self._json({"key": self.app.key} if known else {"error": "This address has been used."}, 200 if known else 403)
+            return
         if not self._allowed(api):
             self._json({"error": "Not allowed. Open the page with the address from the start command."}, 403)
             return

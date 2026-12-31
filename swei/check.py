@@ -12,8 +12,9 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import runner
+from . import codefilter, runner
 from .problems import ROUNDS, Problem, ProblemError, lang_of
+from .session import Session
 
 AGREE_CASES = 2000
 Report = Callable[[str, str], None]
@@ -30,10 +31,24 @@ def _stage_of(source: str) -> int:
     return int(m.group(1)) - 1  # type: ignore[union-attr]
 
 
+def _texts(v: Any, least: int, why: str) -> None:
+    _need(isinstance(v, list) and len(v) >= least and all(isinstance(x, str) and x.strip() for x in v), why)
+
+
 def check_shape(p: Problem) -> None:
+    """Everything needed to hold the interview and finish it is there and can be shown."""
+    _parts(p)
+    for lang, source in (p.data.get("starter") or {}).items() if p.round != "design" else ():
+        why = codefilter.problems_in({"python": "x.py", "java": "X.java", "cpp": "x.cpp"}[lang], source)
+        _need(not why, "The starter code was refused.", f"{lang}: {why[:1]}")
+    Session.rehearse(p)
+
+
+def _parts(p: Problem) -> None:
     d = p.data
     _need(d.get("round") in ROUNDS, "The round is not one we know.")
-    _need(d.get("title") and d.get("topics"), "It needs a title and topics.")
+    _need(isinstance(d.get("title"), str) and d["title"].strip(), "It needs a title.")
+    _texts(d.get("topics"), 1, "It needs topics, each a short text.")
     _need(len(p.text("model.md")) > 400, "The model answer is missing or too short.")
     _need(len(d.get("checklist", [])) >= 3, "The review checklist needs at least three points.")
     if p.round == "design":
@@ -41,6 +56,18 @@ def check_shape(p: Problem) -> None:
             _need(len(d.get(k, [])) >= n, f"The design question needs more in '{k}'.")
         return
     _need(p.stages, "It has no stages.")
+    for entry in (d["entry"], (d.get("review") or {}).get("entry", {})):
+        _need(
+            all(re.fullmatch(r"[A-Za-z_]\w*(\.(py|java|h|cpp))?", str(v), re.A) for v in entry.values() if v),
+            "An entry name is not a plain name.",
+        )
+    if p.round == "review":
+        r = d.get("review") or {}
+        _need(len(r.get("issues", [])) >= 3, "The change needs at least three planted problems.")
+        _need(r.get("title") and r.get("context"), "The change to review is not described.")
+        for lang in p.langs:
+            _need(p.source("broken", lang), f"The {lang} program to debug is missing.")
+            _need(r.get("diff", {}).get(lang) and r.get("file", {}).get(lang), f"The {lang} change is missing.")
     _need("python" in p.langs and len(p.langs) > 1, "It needs Python and at least one other language.")
     if p.round == "assist":
         _need(
@@ -51,6 +78,7 @@ def check_shape(p: Problem) -> None:
     for s in p.stages:
         _need(s.get("prompt") and s.get("title"), "A stage has no wording.")
         _need(len(s.get("examples", [])) >= 2, "A stage needs at least two examples.")
+        _texts(s.get("hints", []), 0, "A hint is not a text.")
         _need(
             p.round in ("test", "assist") or (s.get("opening") and len(s.get("hints", [])) >= 3 and s.get("probes")),
             "A stage needs an opening question, three hints and follow-ups.",
@@ -66,7 +94,7 @@ def _refs_agree(p: Problem, count: int) -> None:
     for i in range(len(p.stages)):
         cases = p.cases(i, seed=7, count=count)
         small = [c for c in cases if not c.get("large")]
-        _need(len({str(c["expected"]) for c in small}) > 5, f"Stage {i + 1}: the random tests almost all have the same answer.")
+        _need(len({str(c["expected"]) for c in small[-count:]}) > 5, f"Stage {i + 1}: the random tests almost all have the same answer.")
         for lang in p.langs:
             j = runner.judge(lang, p.reference(lang), p.data["entry"], cases, tol=p.tol, limit_ms=p.limit_ms(lang) / 2)
             _need(j.fatal is None, f"Stage {i + 1}: the {lang} reference does not run.", str(j.fatal))
@@ -164,8 +192,8 @@ def _assist(p: Problem) -> None:
 def _slow_fails(p: Problem) -> None:
     slow = [f for f in sorted(p.path.glob("[sS]low*")) if lang_of(f.name)]
     _need(
-        {lang_of(f.name) for f in slow} == set(p.langs) or not p.data.get("limit_ms"),
-        "It sets a time limit but lacks a slow answer in some language to test it.",
+        {lang_of(f.name) for f in slow} == set(p.langs) or p.round != "test" and not p.data.get("limit_ms"),
+        "It needs a slow answer in every language, to prove its time limit.",
     )
     for f in slow:
         src = f.read_text(encoding="utf-8")
@@ -277,5 +305,5 @@ def check(p: Problem, report: Report = lambda step, state: None, *, count: int |
             raise
         except (KeyError, TypeError, IndexError, ValueError, AttributeError, SyntaxError) as e:
             report(name, "failed")
-            raise ProblemError(f"{name}: the problem files are malformed ({type(e).__name__}: {e}).") from e
+            raise ProblemError(f"{name}: the problem files are malformed.", f"{type(e).__name__}: {e}") from e
         report(name, "done")

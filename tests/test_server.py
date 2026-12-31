@@ -112,3 +112,32 @@ def test_a_language_without_its_tools_is_refused(web):
     web.app.cpp = None
     status, body, _ = web("/api/start", {"round": "live", "language": "cpp"})
     assert status == 409 and "C++" in body["error"]
+
+
+def test_an_address_opens_the_page_once(web):
+    assert web("/api/once", {}, key=None)[0] == 403
+    once = web("/api/once", {})[1]["once"]
+    assert web("/api/enter", {"once": once}, key=None, origin="https://evil.example")[0] == 403
+    assert web("/api/enter", {"once": "once.wrong"}, key=None)[0] == 403
+    assert web("/api/enter", {"once": once}, key=None)[1] == {"key": web.app.key}
+    assert web("/api/enter", {"once": once}, key=None)[0] == 403
+
+
+def test_reopening_a_session_joins_the_review_already_running(web, agent):
+    agent.says = lambda *a: time.sleep(1.5) or "{}"
+    v = web("/api/start", {"round": "design", "language": "python"})[1]
+    web("/api/act", {"type": "message", "text": "I would start with the numbers."})
+    web("/api/act", {"type": "end"})
+    first = web.app.session
+    web("/api/start", {"round": "design", "language": "python"})
+    web("/api/act", {"type": "end"})
+    web("/api/open", {"id": v["id"]})
+    assert web.app.session is first
+
+
+def test_codex_without_a_tool_list_is_refused(monkeypatch):
+    monkeypatch.setattr(agents, "run_process", lambda *a, **k: (None, "", ""))
+    monkeypatch.setattr(agents.Codex, "_known", None)
+    with pytest.raises(agents.AgentError, match="tools"):
+        agents.Codex()._features()
+    assert agents.Codex._known is None

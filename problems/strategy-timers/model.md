@@ -16,7 +16,7 @@
 - Letting a second pause overwrite the time of the first.
 - Giving a timer started during a pause the shared clock instead of the stopped one.
 - Firing strategy by strategy, so that the result is no longer in order across strategies.
-- Changing a strategy while it sits in the ordered set of strategies. It must be taken out first and put back afterwards.
+- Changing a strategy while it sits in the ordered set of strategies. It must be taken out first and put back afterwards. The C++ reference stores a copy of the key in the ordered map, so a change cannot break the order, but the entry must still be replaced.
 
 **Memory.** With one-hour timeouts cancelled within a millisecond, dead heap entries would pile up for an hour. Rebuilding the heap when more than half of it is dead keeps memory in line with the running timers, at a small average cost.
 

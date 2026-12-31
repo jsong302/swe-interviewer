@@ -1,10 +1,23 @@
 import {create} from "./editor.js";
 
-const key = location.hash.slice(1) || sessionStorage.getItem("swei") || "";
+let key = location.hash.slice(1) || sessionStorage.getItem("swei") || "";
+if (key.startsWith("once.")) { // an address that works one time, exchanged for the real key
+  const r = await fetch("/api/enter", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({once: key})}).catch(() => null);
+  key = r?.ok ? (await r.json()).key : sessionStorage.getItem("swei") || "";
+  history.replaceState(null, "", "#" + key);
+}
 sessionStorage.setItem("swei", key);
 const app = document.getElementById("app");
 const NAMES = {java: "Java", python: "Python", cpp: "C++"};
 const ABOUT = {live: "One problem in three stages, with an interviewer.", test: "Two problems, a clock and nobody to ask.", review: "Fix a bug, then review a change.", design: "Talk through a design and keep notes.", assist: "Direct an AI assistant through three tasks in a small codebase."};
+
+const OFFLINE = {
+  live: "You can still do this round: hidden tests, hints and follow-up questions written in advance. You review the talking part yourself.",
+  test: "This round does not need one.",
+  review: "You can still do this round. You review your comments yourself against the planted problems.",
+  design: "You can still do this round with questions written in advance. You review it yourself against the model answer.",
+  assist: "You can still do the three tasks by hand, without the assistant. You review the rest yourself.",
+};
 
 // Small helpers -----------------------------------------------------------------------------
 function h(tag, props, ...kids) {
@@ -24,7 +37,8 @@ const btn = (text, onclick, cls, more) => h("button", {type: "button", class: cl
 async function call(path, body, signal) {
   let r;
   try {
-    r = await fetch(path, {signal, method: body ? "POST" : "GET", headers: {"X-Swei-Key": key, ...(body && {"Content-Type": "application/json"})}, body: body && JSON.stringify(body)});
+    const sent = body && JSON.stringify(body);
+    r = await fetch(path, {signal, keepalive: !!sent && sent.length < 15000, method: body ? "POST" : "GET", headers: {"X-Swei-Key": key, ...(body && {"Content-Type": "application/json"})}, body: sent});
   } catch (e) {
     if (e.name === "AbortError") throw e;
     throw Object.assign(new Error("The program behind this page has stopped. Start it again from your agent."), {gone: true});
@@ -126,7 +140,7 @@ function drawHome() {
     h("main", {class: "start"},
       h("div", {class: "pad"},
         h("h1", {}, "What are you practising today?"),
-        !home.agent && h("p", {class: "warn", style: "margin-top:18px"}, "No agent is signed in on this computer. You can still take a timed test."),
+        !home.agent && h("p", {class: "warn", style: "margin-top:18px"}, `No AI agent was found on this computer. ${OFFLINE[set.round]}`),
         h("div", {class: "picks", role: "radiogroup", "aria-label": "Round"}, home.rounds.map(x => h("button", {type: "button", class: "pick", role: "radio", "aria-checked": String(x.key === set.round), onclick: () => change({round: x.key})}, h("b", {}, x.name), h("span", {class: "mut"}, `${x.minutes} min. ${ABOUT[x.key]}`)))),
         h("div", {class: "row"},
           set.round !== "design" && h("div", {}, h("h3", {}, "Language"), seg("Language", languages(), set.language, v => change({language: v}))),
@@ -235,12 +249,22 @@ function findScreen() {
 
 // The interview -----------------------------------------------------------------------------
 let v, ui, editor, clockTimer, saving = {}, typedAt = 0;
-const act = (type, more) => call("/api/act", {type, session: v.id, ...more});
+// In the order they were made: a review must not overtake the comment added just before it.
+let queue = Promise.resolve();
+const act = (type, more) => { const body = {type, session: v.id, ...more}; return queue = queue.catch(() => {}).then(() => call("/api/act", body)); };
 const send = tryTo(act);
 
 function typing() { if (Date.now() - typedAt > 1500) { typedAt = Date.now(); act("typing").catch(() => {}); } }
-function later(name, fn) { clearTimeout(saving[name]?.t); saving[name] = {fn, t: setTimeout(() => { delete saving[name]; fn(); }, 500)}; }
-async function flush() { const all = Object.values(saving); saving = {}; for (const s of all) { clearTimeout(s.t); await s.fn(); } }
+// One save at a time for each file, and nothing that depends on a save starts before it has arrived.
+function later(name, fn) { const s = saving[name] ??= {}; clearTimeout(s.t); s.fn = fn; s.t = setTimeout(() => store(s).catch(e => { if (!v.over) toast(e); }), 500); }
+function store(s) {
+  clearTimeout(s.t);
+  const fn = s.fn; s.fn = null;
+  if (fn) s.p = (s.p || Promise.resolve()).catch(() => {}).then(fn).catch(e => { s.fn ??= fn; throw e; });
+  return s.p || Promise.resolve();
+}
+const flush = () => Promise.all(Object.values(saving).map(store));
+addEventListener("pagehide", () => { flush().catch(() => {}); });
 
 function enter(view) {
   leave(); v = view; saving = {};
@@ -268,12 +292,13 @@ function tickClock() {
   v.got ??= performance.now();
   const left = Math.max(0, v.left - (v.ticking ? (performance.now() - v.got) / 1000 : 0));
   ui.clock.textContent = mmss(left);
+  if (left <= 0 && !ui.last) { ui.last = true; flush().catch(() => {}); } // the last keystrokes still count
   ui.clock.className = "clock" + (!v.ticking ? " off" : left < 300 ? " low" : "");
   if (ui.paused) ui.paused.textContent = !v.ticking && !v.over && v.state === "live" ? "Paused" : "";
 }
 const end = tryTo(async () => {
   if (!v.over && !await confirmBox(v.round === "test" ? "Finish the test now? You cannot come back to it." : "End the interview now? Your debrief comes next.", v.round === "test" ? "Finish test" : "End interview")) return;
-  await flush(); await act("end");
+  await flush().catch(e => { if (!v.over) throw e; }); await act("end");
 });
 
 function talkPanel(tutor) {
@@ -300,7 +325,7 @@ function stageText(s, i, many) {
   return [h("h3", {class: "mut", style: i ? "" : "margin-top:0"}, many ? `Stage ${i + 1}: ${s.title}` : s.title), rich(s.prompt), s.signature && [h("h3", {}, "Signature"), h("pre", {class: "ex"}, s.signature)], h("h3", {}, s.examples.length > 1 ? "Examples" : "Example"), s.examples.map(x => h("pre", {class: "ex"}, x))];
 }
 function edit(parent, id, doc, file) {
-  return create(parent, {doc, lang: v.language, label: file, onChange: text => { ui.saved.textContent = "Saving"; typing(); const saved = ui.saved; later(id, async () => { try { await act("code", {problem: id, text}); saved.textContent = "Saved"; } catch (e) { saved.textContent = "Not saved"; if (!v.over) toast(e); } }); }});
+  return create(parent, {doc, lang: v.language, label: file, onChange: text => { ui.saved.textContent = "Saving"; typing(); const saved = ui.saved; later(id, async () => { try { await act("code", {problem: id, text}); saved.textContent = "Saved"; } catch (e) { saved.textContent = "Not saved"; throw e; } }); }});
 }
 function runParts(p) {
   ui.out = h("div", {"aria-live": "polite"}); ui.saved = h("span", {class: "mut"}, "Saved");
@@ -426,7 +451,7 @@ function layout() {
   } else if (v.round === "design") {
     ui.notes = {};
     body = h("main", {class: "design"}, h("div", {}, h("h2", {}, p.title), tag, rich(p.prompt), h("div", {class: "notes"}, Object.entries(v.notes).map(([k, text]) => {
-      const t = ui.notes[k] = h("textarea", {oninput: e => { typing(); const value = e.target.value; later("n" + k, () => send("notes", {section: k, text: value})); }}); t.value = text;
+      const t = ui.notes[k] = h("textarea", {oninput: e => { typing(); const value = e.target.value; later("n" + k, () => act("notes", {section: k, text: value})); }}); t.value = text;
       return h("label", {}, k, t);
     }))), h("div", {class: "talk"}, h("h2", {}, "Interviewer"), talkPanel(), ui.acts = h("div", {class: "below"}, hint())));
   } else if (v.round === "assist") {
@@ -439,7 +464,7 @@ function layout() {
   } else if (v.part === 2) {
     editor?.destroy(); editor = null;
     ui.diff = h("div", {class: "diff"}); ui.open ??= null;
-    ui.sendReview = btn("Submit review", tryTo(async () => { if (!v.comments.length && !await confirmBox("Submit without any comments?", "Submit")) return; await act("send_review"); }), "go");
+    ui.sendReview = btn("Submit review", tryTo(async () => { if (!v.comments.length && !ui.commented && !await confirmBox("Submit without any comments?", "Submit")) return; await act("send_review"); }), "go");
     body = h("main", {class: "two"}, h("div", {class: "ed"}, h("div", {style: "padding:16px 22px 6px;flex:none;max-height:32%;overflow:auto;background:#fff;border-bottom:1px solid #dcdde1"}, h("h2", {}, p.review.title), tag, rich(p.review.context)), h("div", {class: "tab"}, h("span", {}, p.review.file), h("span", {class: "mut"}, "A colleague wants to merge this today")), ui.diff, h("div", {class: "act"}, h("span", {style: "color:#5d6068"}, "Click a line to comment. Put the most serious problem first."), h("span", {style: "margin-left:auto"}, ui.sendReview))),
       h("div", {class: "talk"}, h("h2", {}, "Interviewer"), talkPanel()));
   } else {
@@ -489,7 +514,7 @@ function drawDiff(lines) {
   const form = n => {
     const t = h("textarea", {"aria-label": `Comment on line ${n}`, oninput: e => { ui.draftText = e.target.value; typing(); }, placeholder: "What is wrong, and what does it cost?"});
     t.value = ui.draftText || "";
-    const add = sev => tryTo(async () => { await act("comment", {line: n, text: t.value, severity: sev}); ui.open = null; ui.draftText = ""; drawDiff(lines); });
+    const add = sev => tryTo(async () => { ui.commented = true; await act("comment", {line: n, text: t.value, severity: sev}); ui.open = null; ui.draftText = ""; drawDiff(lines); });
     return h("div", {class: "note"}, t, h("div", {class: "below"}, btn("Must fix", add("must"), "go"), btn("Should fix", add("should")), btn("Cancel", () => { ui.open = null; ui.draftText = ""; drawDiff(lines); }, "link")));
   };
   const focused = ui.diff.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA" ? document.activeElement.selectionStart : null;
@@ -513,32 +538,52 @@ function debrief() {
       h("main", {class: "debrief"}, ui.left, h("div", {class: "talk"}, h("h2", {}, "Work through what you missed"), talkPanel(true))));
     drawReport(); poll();
   }
-  ui.warn.replaceChildren(v.trouble ? h("p", {class: "warn"}, v.trouble, " ", btn("Try the review again", () => send("retry_review"), "link")) : "");
+  const again = v.canReview && btn("Get the AI review now", () => send("retry_review"), "link");
+  ui.warn.replaceChildren(v.state === "reviewing" ? h("p", {class: "warn", role: "status"}, "Getting your review. This can take a minute or two.")
+    : v.trouble ? h("p", {class: "warn"}, v.trouble, " ", again || btn("Try the review again", () => send("retry_review"), "link"))
+    : v.report.judged === false ? h("p", {class: "warn"}, "Tutoring needs an AI agent. ", again || "This session is saved, so you can open it again and ask for the review once an agent is available.") : "");
+  ui.box.disabled = v.state !== "done"; ui.box.parentElement.hidden = v.report?.judged === false;
   drawChat(v.tutor || [], v.replying, "Tutor is replying.");
 }
 const quote = x => x.quote && h("div", {class: "q"}, `“${x.quote}”`, h("span", {class: "mut"}, `  ${x.where}`));
 function drawReport() {
   const r = v.report, SEEN = {yes: ["ok", "Yes"], partly: ["", "Partly"], no: ["bad", "No"]};
-  const list = (title, items) => h("details", {style: "margin-top:20px"}, h("summary", {}, h("b", {}, title)), items.map(c => h("div", {class: "sc", style: "grid-template-columns:60px 1fr"}, h("span", {class: SEEN[c.seen][0]}, SEEN[c.seen][1]), h("div", {}, c.point || [h("b", {}, c.title), ` (line ${c.lines.join(", ")}). ${c.why}`], quote(c)))));
+  const list = (title, items) => h("details", {style: "margin-top:20px"}, h("summary", {}, h("b", {}, title)), items.map(c => h("div", {class: "sc", style: "grid-template-columns:60px 1fr"}, h("span", {class: SEEN[c.seen][0]}, SEEN[c.seen][1]), h("div", {}, c.point ? inline(c.point) : [h("b", {}, inline(c.title)), ` (line${c.lines.length > 1 ? "s" : ""} ${c.lines.join(", ")}). `, inline(c.why), commented(c)], quote(c)))));
   ui.left.replaceChildren(...[
-    h("div", {style: "display:flex;align-items:baseline;gap:18px;margin-bottom:8px;flex-wrap:wrap"}, h("h1", {}, r.verdict || "No verdict"), h("span", {class: "mut"}, r.verdict ? "Our own judgement. Firms do not publish their scoring." : v.tested ? "There was too little to judge." : "This question was not tested, so its model answer is unverified too.")),
+    h("div", {style: "display:flex;align-items:baseline;gap:18px;margin-bottom:8px;flex-wrap:wrap"}, h("h1", {}, r.verdict || (r.judged === false ? "Your own review" : "No verdict")), h("span", {class: "mut"}, r.verdict ? "Our own judgement. Firms do not publish their scoring." : r.judged === false ? "No AI has judged this session." : v.tested ? "There was too little to judge." : "This question was not tested, so its model answer is unverified too.")),
     h("p", {style: "max-width:74ch"}, r.summary),
     v.finals.map(f => h("div", {class: "sc"}, h("b", {}, f.label), h("div", {}, h("span", {class: f.ok ? "ok" : f.untested || f.trouble ? "mut" : "bad"}, f.untested ? "Not tested" : f.trouble ? "Could not be tested" : f.ok ? "Passed" : f.reached === false ? "Not reached" : "Not passed"), f.total > 0 && ` ${f.passed} of ${f.total} hidden tests${f.slow ? ", too slow on the large input" : ""}.`, f.trouble && ` ${f.trouble}`, f.fatal && h("pre", {class: "q"}, f.fatal), f.fail && h("pre", {class: "q"}, `${f.fail}\n\nYour answer: ${f.error || JSON.stringify(f.got)}`)))),
     r.work && h("div", {class: "sc"}, h("b", {}, "The assistant"), h("div", {}, r.work)),
-    r.ratings.map(x => h("div", {class: "sc"}, h("b", {}, x.area, h("span", {class: "rate"}, RATE[x.rating] || "Not judged")), h("div", {}, x.finding, quote(x)))),
+    r.judged === false && selfReview(r),
+    r.judged !== false && r.ratings.map(x => h("div", {class: "sc"}, h("b", {}, x.area, h("span", {class: "rate"}, RATE[x.rating] || "Not judged")), h("div", {}, x.finding, quote(x)))),
     r.misses.length > 0 && [h("h2", {style: "margin-top:24px"}, "Practise next"), r.misses.map(m => h("div", {class: "item"}, h("b", {}, m.topic), m.what))],
-    r.issues && list("Problems planted in the change", r.issues),
-    r.checklist.length > 0 && list("What a strong candidate does", r.checklist),
+    r.judged !== false && r.issues && list("Problems planted in the change", r.issues),
+    r.judged !== false && r.checklist.length > 0 && list("What a strong candidate does", r.checklist),
     r.dropped > 0 && h("p", {class: "mut", style: "margin-top:18px"}, `${r.dropped} finding${r.dropped > 1 ? "s were" : " was"} removed because the quote was not in your words.`),
     ui.answer = h("div", {}),
   ].flat(3).filter(Boolean));
 }
+const commented = x => v.comments.filter(c => x.lines.includes(c.line)).map(c => h("div", {class: "q"}, h("b", {}, `Your comment on line ${c.line}. `), c.text));
+/** The points the agent would have judged, for the candidate to tick. */
+function selfReview(r) {
+  const all = [...r.checklist.map(c => h("span", {}, inline(c.point))), ...(r.issues || []).map(x => h("span", {}, h("b", {}, inline(x.title)), ` (line${x.lines.length > 1 ? "s" : ""} ${x.lines.join(", ")}). `, inline(x.why), commented(x)))];
+  const boxes = all.map((_, i) => h("input", {type: "checkbox", checked: !!v.self?.[i]}));
+  const row = i => h("label", {class: "tick"}, boxes[i], all[i]);
+  const said = h("span", {class: "mut", role: "status"}, v.self ? "Saved" : "");
+  boxes.forEach(b => b.onchange = () => said.textContent = "Not saved yet");
+  const n = r.checklist.length;
+  return h("section", {style: "margin-top:20px"}, h("h2", {}, "Tick what you really did"), h("p", {class: "mut"}, "Open the model answer first and compare it with your own work. What you leave open comes back in later sessions."),
+    r.checklist.map((_, i) => row(i)), r.issues?.length > 0 && [h("h3", {}, "Problems planted in the change that you found"), r.issues.map((_, i) => row(n + i))],
+    h("div", {class: "below", style: "align-items:center"}, btn("Save my review", tryTo(async () => { await act("self_review", {marks: boxes.map(b => b.checked)}); const open = boxes.filter(b => !b.checked).length; said.textContent = open ? `Saved. ${open} point${open > 1 ? "s" : ""} will come back.` : "Saved"; }), "go"), said));
+}
+const diffText = s => h("div", {class: "diff"}, s.split("\n").filter(x => !x.startsWith("--- ")).map(x => x.startsWith("+++ ") ? h("b", {class: "fname"}, x.slice(4)) : x.startsWith("@@") ? h("div", {class: "dl code gap"}, h("span", {}, "⋯")) : h("div", {class: `dl code ${{"+": "add", "-": "del"}[x[0]] || ""}`}, h("span", {}, `${x[0] || " "} ${x.slice(1)}`))));
+const pair = (mine, model) => h("div", {class: "pair"}, h("div", {}, h("h3", {}, mine[0]), mine[1]), h("div", {}, h("h3", {}, model[0]), model[1]));
 const answers = tryTo(async () => {
   const all = await call("/api/answers");
-  ui.answer.replaceChildren(...all.map(a => h("section", {class: "ans"}, h("h2", {}, `Model answer: ${a.title}`), !a.verified && h("p", {class: "warn"}, "Unverified. This answer never passed our checks."), rich(a.text.replace(/^\s*#\s.*\n/, "")), a.code && (v.round === "assist" ? [h("h3", {}, "What changes in the repo"), h("div", {class: "diff"}, a.code.split("\n").filter(x => !x.startsWith("--- ")).map(x => x.startsWith("+++ ") ? h("b", {class: "fname"}, x.slice(4)) : x.startsWith("@@") ? h("div", {class: "dl code gap"}, h("span", {}, "⋯")) : h("div", {class: `dl code ${{"+": "add", "-": "del"}[x[0]] || ""}`}, h("span", {}, `${x[0] || " "} ${x.slice(1)}`))))] : [h("h3", {}, "Code"), h("pre", {}, a.code)]), a.fixed && [h("h3", {}, "The change, corrected"), h("pre", {}, a.fixed)])));
+  ui.answer.replaceChildren(...all.map(a => h("section", {class: "ans"}, h("h2", {}, `Model answer: ${a.title}`), !a.verified && h("p", {class: "warn"}, "Unverified. This answer never passed our checks."), ...(v.round === "design" ? [pair(["Your notes", h("pre", {}, a.mine)], ["Model design", rich(a.text.replace(/^\s*#\s.*\n/, ""))])]
+    : [rich(a.text.replace(/^\s*#\s.*\n/, "")), v.round === "assist" ? pair(["What you changed", a.mine ? diffText(a.mine) : h("p", {class: "mut"}, "Nothing.")], ["What the model changes", diffText(a.code)]) : pair(["Your code", h("pre", {}, a.mine)], ["Model code", h("pre", {}, a.code)])]), a.fixed && [h("h3", {}, "The change, corrected"), h("pre", {}, a.fixed)])));
   ui.show.disabled = true; ui.answer.scrollIntoView({block: "start"});
 });
 
 if (!key) show(h("p", {class: "wait"}, "Open this page with the address your agent printed. It holds a secret that keeps other sites out."));
 else goHome().catch(e => show(h("p", {class: "wait"}, e.message)));
-window.addEventListener("beforeunload", () => { for (const s of Object.values(saving)) s.fn(); });

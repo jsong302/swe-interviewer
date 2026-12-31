@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import subprocess
@@ -10,6 +11,7 @@ import sys
 import time
 import urllib.request
 import webbrowser
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +46,27 @@ def _address(info: dict[str, Any]) -> str:
     return f"http://127.0.0.1:{info['port']}/#{info['key']}"
 
 
+@contextlib.contextmanager
+def _starting() -> Iterator[None]:
+    """Two starts at once must not make two servers."""
+    lock = store.home() / "start.lock"
+    for _ in range(200):
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
+            break
+        except (FileExistsError, PermissionError):  # Windows says the second while it is being deleted
+            try:
+                if time.time() - lock.stat().st_mtime > 40:  # left behind by a start that was cut off
+                    lock.unlink()
+            except OSError:
+                pass
+            time.sleep(0.2)
+    try:
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
+
+
 def _serve(a: argparse.Namespace) -> int:
     """The long-lived process behind `start`."""
     from . import server
@@ -59,8 +82,11 @@ def _serve(a: argparse.Namespace) -> int:
             pass
     except KeyboardInterrupt:
         pass
+    for j in app.jobs.values():
+        j.cancel.set()
     if app.session:
         app.session.save()
+    runner.stop_all()
     if (store.read(_state()) or {}).get("pid") == os.getpid():
         _state().unlink(missing_ok=True)
     return 0
@@ -74,6 +100,29 @@ def cmd_start(a: argparse.Namespace) -> int:
         except (OSError, UnicodeDecodeError) as e:
             print(f"The question could not be read: {e}", file=sys.stderr)
             return 1
+    if a.foreground:
+        return _serve(a)
+    with _starting():
+        info = _up(a)
+    if not info:
+        return 1
+    if question:
+        _call(info, "/api/question", {"text": question})
+    url = _address(info)
+    opened = False
+    if not a.no_open:
+        # Other people on this computer may be able to read the browser's command line, so that address works once.
+        once = _call(info, "/api/once", {})["once"]
+        try:
+            opened = webbrowser.open(f"http://127.0.0.1:{info['port']}/#{once}")
+        except webbrowser.Error:
+            pass
+    print(f"{'Opened' if opened else 'Open this in your browser:'} {url}")
+    return 0
+
+
+def _up(a: argparse.Namespace) -> dict[str, Any] | None:
+    """The running server, started if need be. Says why when there is none."""
     info = _running()
     if info and info.get("version") != __version__:
         _call(info, "/api/quit", {})
@@ -84,8 +133,6 @@ def cmd_start(a: argparse.Namespace) -> int:
             _call(info, "/api/agent", {"key": a.agent})
         except OSError:
             pass  # an interview is running, so keep its agent
-    if a.foreground and not info:
-        return _serve(a)
     if not info:
         argv = [sys.executable, "-m", "swei", "start", "--foreground", "--no-open"]
         for flag, value in (("--agent", a.agent), ("--agent-command", a.agent_command), ("--model", a.model), ("--port", a.port)):
@@ -105,18 +152,7 @@ def cmd_start(a: argparse.Namespace) -> int:
                 "The interview page did not start. Details:\n" + (store.home() / "server.log").read_text(encoding="utf-8")[-1500:],
                 file=sys.stderr,
             )
-            return 1
-    if question:
-        _call(info, "/api/question", {"text": question})
-    url = _address(info)
-    opened = False
-    if not a.no_open:
-        try:
-            opened = webbrowser.open(url)
-        except webbrowser.Error:
-            pass
-    print(f"{'Opened' if opened else 'Open this in your browser:'} {url}")
-    return 0
+    return info
 
 
 def cmd_stop() -> int:

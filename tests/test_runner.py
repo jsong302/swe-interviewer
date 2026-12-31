@@ -86,3 +86,58 @@ def test_secrets_do_not_reach_solutions(monkeypatch):
     monkeypatch.setenv("MY_API_KEY", "secret")
     src = "import os\ndef f(): return os.environ.get('MY_API_KEY')"
     assert runner.judge("python", src, FN, [{"args": [], "expected": None}]).ok
+
+
+def test_a_dataclass_with_postponed_annotations_works():
+    src = "from __future__ import annotations\nfrom dataclasses import dataclass\n@dataclass(order=True)\nclass P:\n    x: int\ndef f(a):\n    return P(a).x"
+    assert runner.judge("python", src, FN, [{"args": [3], "expected": 3}]).ok
+
+
+@pytest.mark.skipif(runner.java_version() is None, reason="no JDK")
+def test_java_array_is_recorded_as_it_was_returned():
+    src = "class Box { int[] x = {0}; Box(int n) {} int[] add(int v) { x[0] = v; return x; } }"
+    assert runner.judge("java", src, ENTRY, [{"init": [1], "calls": [["add", [1]], ["add", [2]]], "expected": [[1], [2]]}]).ok
+
+
+SLOW_START = {
+    "python": "import time\nclass Box:\n    def __init__(self, n): time.sleep(.3)\n    def add(self, v): return v",
+    "java": "class Box { Box(int n) throws Exception { Thread.sleep(300); } int add(int v) { return v; } }",
+    "cpp": "#include <thread>\nstruct Box { Box(int) { std::this_thread::sleep_for(std::chrono::milliseconds(300)); } int add(int v) { return v; } };",
+}
+SAYS = {
+    "python": "def f(a):\n    for _ in range(a): print('x' * 1999 + '\\u2028é')\n    return a",
+    "java": 'class Solution { static int f(int a) { for (int i = 0; i < a; i++) System.out.println("x".repeat(1999) + "\\u2028é"); return a; } }',
+    "cpp": '#include <iostream>\nint f(int a) { for (int i = 0; i < a; i++) std::cout << std::string(1999, 120) + "\\u2028é\\n"; return a; }',
+}
+ALL = [*LANGS, pytest.param("cpp", marks=pytest.mark.skipif(runner.find_cpp() is None, reason="no C++"))]
+
+
+@pytest.mark.parametrize("lang", ALL)
+def test_work_in_the_constructor_counts(lang):
+    case = {"init": [1], "calls": [["add", [2]]], "expected": [2], "large": True}
+    assert runner.judge(lang, SLOW_START[lang], ENTRY, [case], limit_ms=200).slow
+
+
+@pytest.mark.parametrize("lang", ALL)
+def test_printing_does_not_spoil_an_answer(lang):
+    assert runner.judge(lang, SAYS[lang], FN, [{"args": [1], "expected": 1}, {"args": [500], "expected": 500}]).ok
+
+
+def test_endless_output_is_stopped(tmp_path):
+    t = time.time()
+    code, _, err = runner.run_process([sys.executable, "-c", "while 1: print('x' * 100000)"], cwd=tmp_path, timeout=60)
+    assert code is None and err == runner.TOO_MUCH and time.time() - t < 30
+
+
+def test_a_child_does_not_outlive_its_parent(tmp_path):
+    mark = tmp_path / "alive"
+    child = f"import time; time.sleep(3); open({str(mark)!r}, 'w').close()"
+    argv = [sys.executable, "-c", f"import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(.5)"]
+    assert runner.run_process(argv, cwd=tmp_path, timeout=20)[0] == 0
+    time.sleep(4)
+    assert not mark.exists()
+
+
+def test_file_names_work_on_every_system():
+    assert runner.usable("Book.java") and runner.usable("price_feed.h")
+    assert not any(runner.usable(x) for x in ("util.test.py", "con.py", "Aux.java", "runner.H", "../a.py", "main.cpp", "a b.py"))

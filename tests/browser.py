@@ -1,6 +1,6 @@
 """Drives the real page with a fake agent, one round per process:
 
-    uv run --with playwright python tests/browser.py live|test|review|design|assist|paste [screenshot folder]
+    uv run --with playwright python tests/browser.py live|test|review|design|assist|offline|paste [screenshot folder]
 
 Set CHROME to a browser binary if Playwright's own is not installed."""
 
@@ -23,7 +23,9 @@ round_, shots = sys.argv[1], Path(sys.argv[2]) if len(sys.argv) > 2 else None
 command = f'"{Path(sys.executable).as_posix()}" "{(HERE / "fake_agent.py").as_posix()}"'
 if os.name == "nt":
     command = command.replace('"', "")
-app = server.App(agents.Custom(command))
+if round_ == "offline":
+    agents.KNOWN.clear()  # nothing is installed
+app = server.App(None if round_ == "offline" else agents.Custom(command))
 web = server.serve(app)
 url = f"http://127.0.0.1:{web.server_address[1]}/#{app.key}"
 OVERFLOW = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
@@ -60,7 +62,7 @@ with sync_playwright() as pw:
         pg.locator("dialog").get_by_role("button", name=name, exact=True).click()
         expect(pg.get_by_role("button", name="Show model answer")).to_be_visible(timeout=60000)
 
-    lang = "java" if app.java and round_ in ("live", "review", "assist") else "python"
+    lang = "java" if app.java and round_ in ("live", "review", "assist", "offline") else "python"
     known = {p.round: p for p in load_all(SHIPPED).values()}
     pg.goto(url)
     expect(pg.get_by_role("heading", name="What are you practising today?")).to_be_visible()
@@ -212,8 +214,37 @@ with sync_playwright() as pw:
         finish()
         expect(pg.get_by_text("1 request to the assistant")).to_be_visible()
         click("Show model answer")
-        expect(pg.get_by_role("heading", name="What changes in the repo")).to_be_visible()
+        expect(pg.get_by_role("heading", name="What the model changes")).to_be_visible()
         shot("assist-debrief")
+
+    elif round_ == "offline":
+        expect(pg.get_by_text("No AI agent was found")).to_be_visible()
+        pg.get_by_role("radio", name="Debug and code review", exact=False).click()
+        begin("Start 30-minute")
+        p = app.session.problem
+        type_code(p.source("ref", lang))
+        click("Submit fix")
+        expect(pg.get_by_text("Part 2 of 2")).to_be_visible(timeout=60000)
+        line = p.data["review"]["issues"][0]["lines"][lang][0]
+        pg.locator(".dl").nth(line - 1).click()
+        pg.locator(".note textarea").fill("This one is wrong in the first case.")
+        click("Must fix")
+        click("Submit review")
+        finish()
+        expect(pg.get_by_role("heading", name="Your own review")).to_be_visible()
+        expect(pg.get_by_text("Your comment on line")).to_be_visible()
+        pg.locator(".tick input").first.check()
+        click("Save my review")
+        expect(pg.get_by_text("will come back")).to_be_visible()
+        shot("offline-debrief")
+        click("Show model answer")
+        expect(pg.get_by_role("heading", name="Your code")).to_be_visible()
+        app.use(agents.Custom(command))  # an agent is available again
+        pg.reload()
+        click("Save and close") if pg.get_by_role("button", name="Save and close").count() else None
+        pg.get_by_role("button", name="Open", exact=True).first.click()
+        click("Get the AI review now")
+        expect(pg.get_by_text("Our own judgement")).to_be_visible(timeout=30000)
 
     elif round_ == "paste":
         pg.get_by_role("radio", name="Paste my own").click()

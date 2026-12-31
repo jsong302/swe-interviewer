@@ -207,14 +207,28 @@ SWEI_METHOD(noexcept)
 SWEI_METHOD(const noexcept)
 #undef SWEI_METHOD
 
+using Clock = std::chrono::steady_clock;
+inline Clock::duration spent{}, reading{};  // time in the constructor, and the part of it that was reading its arguments
+
 /** Stands for one constructor argument and becomes whatever type the constructor asks for. */
 template <class Self> struct Arg {
     const Json* j;
-    template <class U> requires(!std::same_as<std::remove_cvref_t<U>, Self>) operator U() const { return from<std::remove_cvref_t<U>>(*j); }
+    template <class U> requires(!std::same_as<std::remove_cvref_t<U>, Self>) operator U() const {
+        const auto t = Clock::now();
+        auto x = from<std::remove_cvref_t<U>>(*j);
+        reading += Clock::now() - t;
+        return x;
+    }
 };
 template <class T, size_t N> std::unique_ptr<T> make(const Json& init) {
     return [&]<size_t... I>(std::index_sequence<I...>) -> std::unique_ptr<T> {
-        if constexpr (requires { new T(Arg<T>{&init.a[I]}...); }) return std::unique_ptr<T>(new T(Arg<T>{&init.a[I]}...));
+        if constexpr (requires { new T(Arg<T>{&init.a[I]}...); }) {
+            const auto t = Clock::now();
+            reading = {};
+            std::unique_ptr<T> made(new T(Arg<T>{&init.a[I]}...));
+            spent = Clock::now() - t - reading;
+            return made;
+        }
         else throw std::invalid_argument("your class needs a public constructor with " + std::to_string(N) + (N == 1 ? " parameter" : " parameters"));
     }(std::make_index_sequence<N>{});
 }
@@ -247,9 +261,10 @@ inline int run(int argc, char** argv, const Prepare& prepare) {
         auto t0 = std::chrono::steady_clock::now(), t1 = t0;
         try {
             const bool many = c.get("calls") != nullptr;
+            spent = {};
             auto calls = prepare(c);
             if (many) got += '[';
-            t0 = std::chrono::steady_clock::now();
+            t0 = std::chrono::steady_clock::now() - spent;
             for (size_t k = 0; k < calls.size(); k++) { if (k) got += ','; calls[k](got); }
             t1 = std::chrono::steady_clock::now();
             if (many) got += ']';

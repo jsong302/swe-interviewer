@@ -73,7 +73,7 @@ Files:
 
 | File | Meaning |
 |---|---|
-| `gen.py` | `gen(stage, rng)` returns one small random case (stage counts from 1). `large(stage, rng)` returns one big case, or `None` when that stage is not about speed. Use only `rng` for randomness and import only the standard library. Random cases must reach every rule. |
+| `gen.py` | `gen(stage, rng)` returns one small random case every time it is called (stage counts from 1). `large(stage, rng)` returns one big case, or `None` when that stage is not about speed. Use only `rng` for randomness and import only the standard library. Random cases must reach every rule. |
 | `ref.py`, `Ref.java`, `ref.cpp` | The reference solutions. **One solution covers all stages**: later stages add methods or input size, and never change what an earlier call returns. |
 | `simple.py` | Slow, obviously correct, and written with a different idea from the reference, so that both are unlikely to share a mistake |
 | `slow.py`, `Slow.java`, `slow.cpp` | Correct but too slow, one in every language when there is a time limit. First line `# stage: N` or `// stage: N`, the stage whose large test it must fail. Several are allowed: `slow2.py`. Not used for `review`. |
@@ -88,7 +88,7 @@ answer stops being good enough. Stage 3 adds a requirement that tests the struct
 
 ### Timed online test: one stage
 
-`level` is 1 (about 25 minutes) or 2 (about 40 minutes). Both languages, always with a large test.
+`level` is 1 (about 25 minutes) or 2 (about 40 minutes). Every language, always with a large test and a slow answer that fails it.
 
 ### Debug and code review: one stage, then a change to review
 

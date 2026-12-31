@@ -6,20 +6,23 @@ shown only if it still fits what the candidate is doing."""
 from __future__ import annotations
 
 import difflib
+import json
 import random
 import re
+import sys
 import threading
 import time
 from collections.abc import Callable
 from typing import Any
 
-from . import prompts, review, runner, store
+from . import codefilter, prompts, review, runner, store
 from .agents import Agent, AgentError
-from .problems import FILES, LANGS, MINUTES, ROUNDS, Problem, ProblemError, lang_of
+from .problems import FILES, LANGS, MINUTES, ROUNDS, Problem, ProblemError, diff_files, lang_of
 
 QUIET = 240  # seconds without progress before the interviewer asks something
 PAUSE = 4  # seconds without a keystroke that count as not typing
 HOLD = 45  # how long an unasked-for question may wait for a pause before it is dropped
+LATE = 3  # seconds after the end in which the last keystrokes may still arrive
 GAP = 60  # least time between two unasked-for questions about running code
 
 
@@ -35,12 +38,19 @@ def small_diff(old: str, new: str) -> list[list[str]]:
     return out[1:] if out and out[0][0] == "@" else out
 
 
+def _calls(shown: str) -> list[str]:
+    return [x.split("→")[0].strip() for x in shown.splitlines()]
+
+
 class Session:
     def __init__(self, d: dict[str, Any], problems: list[Problem], agent: Agent | None, *, now: Callable[[], float] = time.time) -> None:
         self.d, self.problems, self.agent, self.now = d, problems, agent, now
         self.lock = threading.RLock()
         self.changed = threading.Condition(self.lock)
         self.version = 1
+        self.keep = True
+        self.judging = False  # hidden tests are running
+        self.over_at: float | None = None
         self.turn = 0  # increases with everything the candidate does that makes older replies stale
         self.pending: threading.Event | None = None  # cancels the request in flight
         self.pending_kind = ""
@@ -55,7 +65,17 @@ class Session:
     # Creating -------------------------------------------------------------------------------
 
     @classmethod
-    def start(cls, round_: str, lang: str, problems: list[Problem], agent: Agent | None, minutes: int | None = None, **kw: Any) -> Session:
+    def start(
+        cls,
+        round_: str,
+        lang: str,
+        problems: list[Problem],
+        agent: Agent | None,
+        minutes: int | None = None,
+        *,
+        keep: bool = True,
+        **kw: Any,
+    ) -> Session:
         if round_ not in ROUNDS or lang not in LANGS:
             raise Refused("Choose a round and a language.")
         if any(lang not in p.langs for p in problems):
@@ -77,10 +97,29 @@ class Session:
             "finals": [], "report": None, "asks": [], "changes": [], "tutor": [], "over": False,
         }  # fmt: skip
         s = cls(d, problems, agent, **kw)
+        s.keep = keep
         with s.lock:
             s._opening()
         s.save()
         return s
+
+    @classmethod
+    def rehearse(cls, p: Problem) -> None:
+        """Builds everything the page and the agent will be shown, so that a malformed file fails now and not mid-interview."""
+        for lang in p.langs:
+            s = cls.start(p.round, lang, [p], None, keep=False)
+            for stage in range(len(p.stages) if p.round == "live" else 1):
+                s.d["stage"] = stage
+                s._opening()
+                s._fallback("message")
+                json.dumps([s.view(), prompts.turn({**s.d, "elapsed": 0}, p, "message", [])])
+            if p.round == "review":
+                s.d["part"] = 2
+                json.dumps([s.view(), prompts.turn({**s.d, "elapsed": 0}, p, "message", [])])
+            if p.round == "assist":
+                prompts.assistant_turn(p, s.d, list(s.d["code"]))
+            s.d["report"], s.d["state"] = review.build(s.d, [p], None, []), "done"
+            json.dumps([s.view(), s.answers(), prompts.review_request(s.d, [p], [], []), prompts.tutor_turn(s.d, [p], [])])
 
     # Clock ----------------------------------------------------------------------------------
 
@@ -112,7 +151,7 @@ class Session:
 
     def _time_up(self) -> None:
         self._pause()
-        self.d["over"] = True
+        self.d["over"], self.over_at = True, self.now()
         self._cancel()
         self._say("system", "Time is up. Your work is locked.")
 
@@ -127,7 +166,8 @@ class Session:
 
     def save(self) -> None:
         with self.lock:
-            store.save_session({**self.d, "elapsed": self.elapsed()})
+            if self.keep:
+                store.save_session({**self.d, "elapsed": self.elapsed()})
 
     def _touch(self) -> None:
         with self.lock:
@@ -139,10 +179,12 @@ class Session:
         self.d["chat"].append({"who": who, "text": text, "at": round(self.elapsed(), 1), "kind": kind})
         self._touch()
 
-    def _live(self) -> None:
+    def _live(self, *, saving: bool = False) -> None:
         if self.d["state"] != "live":
             raise Refused("This interview has ended.")
-        if self.d["over"]:
+        if not self.d["over"] and self.elapsed() >= self.d["minutes"] * 60:
+            self._time_up()  # the clock's own check runs only once a second
+        if self.d["over"] and not (saving and self.over_at is not None and self.now() - self.over_at <= LATE):
             raise Refused("Time is up. End the interview to see your debrief.")
 
     def _progress(self) -> None:
@@ -209,10 +251,13 @@ class Session:
         with self.lock:
             snap = {**self.d, "elapsed": self.elapsed()}
             text = prompts.turn(snap, self.problem, event, due)
-        threading.Thread(target=self._fetch, args=(event, text, self.turn, cancel), daemon=True).start()
+        threading.Thread(target=self._fetch, args=(event, text, self.turn, self._where(), cancel), daemon=True).start()
         self._touch()
 
-    def _fetch(self, event: str, text: str, turn: int, cancel: threading.Event) -> None:
+    def _where(self) -> tuple[int, int, int]:
+        return self.d["current"], self.d["stage"], self.d["part"]
+
+    def _fetch(self, event: str, text: str, turn: int, where: tuple[int, int, int], cancel: threading.Event) -> None:
         said, trouble = "", ""
         try:
             for extra in ("", "\n\nYour last reply contained code, which is not allowed. Ask it in words only."):
@@ -230,7 +275,8 @@ class Session:
             self.pending = None
             self._resume()
             self.trouble = trouble
-            if self.d["state"] != "live" or turn != self.turn and event != "message":
+            # An answer to the candidate still fits after a run, but not once the interview has moved on.
+            if self.d["state"] != "live" or (where != self._where() if event == "message" else turn != self.turn):
                 self._touch()
                 return
             if not said:
@@ -286,7 +332,7 @@ class Session:
 
     def do_code(self, a: dict[str, Any]) -> None:
         with self.lock:
-            self._live()
+            self._live(saving=True)
             if a.get("problem") not in self.d["code"] or self.d["part"] != 1:
                 raise Refused("There is no code to save here.")
             text = str(a.get("text", ""))[:200_000]
@@ -296,7 +342,7 @@ class Session:
 
     def do_notes(self, a: dict[str, Any]) -> None:
         with self.lock:
-            self._live()
+            self._live(saving=True)
             if a.get("section") not in self.d["notes"]:
                 raise Refused("Unknown section.")
             self.d["notes"][a["section"]] = str(a.get("text", ""))[:20_000]
@@ -414,6 +460,9 @@ class Session:
 
     def _try(self, p: Problem, code: str | dict[str, str], text: str, case: dict[str, Any]) -> None:
         shown, error, stdout = "", "", ""
+        # The box starts with an example. Running that as it is shows nothing about the candidate.
+        examples = [prompts.show_case(p.data["entry"], c) for s in p.stages for c in s["examples"]]
+        typed = "" if _calls(text) in [_calls(x) for x in examples] else text
         try:
             out = runner.run_solution(self.d["language"], code, p.data["entry"], [case], 10)
             r = out.results[0] if out.results else {}
@@ -430,7 +479,15 @@ class Session:
         with self.lock:
             self.busy = ""
             self.d["own"].append(
-                {"problem": p.id, "at": round(self.elapsed(), 1), "text": text, "result": shown, "error": error, "stdout": stdout}
+                {
+                    "problem": p.id,
+                    "at": round(self.elapsed(), 1),
+                    "text": text,
+                    "typed": typed,
+                    "result": shown,
+                    "error": error,
+                    "stdout": stdout,
+                }
             )
             if self.d["round"] == "test":
                 self._touch()
@@ -440,6 +497,7 @@ class Session:
     def do_submit(self, a: dict[str, Any]) -> None:
         with self.lock:
             p, stage, code = self._begin("submit")
+            self.judging = True
         work = (self._submit_tasks, (p, code)) if p.round == "assist" else (self._submit, (p, stage, code))
         threading.Thread(target=work[0], args=work[1], daemon=True).start()
 
@@ -467,9 +525,11 @@ class Session:
             except Exception as e:
                 results.append({"ok": False, "passed": 0, "total": 0, "slow": False, "fatal": None, "trouble": f"{type(e).__name__}: {e}"})
         with self.lock:
-            self.busy = ""
+            self.judging = False
+            self.changed.notify_all()
             if self.d["state"] != "live":
-                return
+                return  # the review judges the last version of every task itself
+            self.busy = ""
             at = round(self.elapsed(), 1)
             self.d["submits"] += [{"problem": p.id, "stage": i, "at": at, **r} for i, r in enumerate(results)]
 
@@ -496,10 +556,12 @@ class Session:
         except Exception as e:
             r = {"ok": False, "passed": 0, "total": 0, "slow": False, "fatal": None, "trouble": f"{type(e).__name__}: {e}"}
         with self.lock:
-            self.busy = ""
-            if self.d["state"] != "live":
-                return
+            self.judging = False
+            self.changed.notify_all()
             self.d["submits"].append({"problem": p.id, "stage": stage, "at": round(self.elapsed(), 1), **r})
+            if self.d["state"] != "live":
+                return  # it still counts: the review waits for it
+            self.busy = ""
             if self.d["round"] == "test":
                 self._touch()  # results stay hidden until the test is over
                 return
@@ -634,13 +696,20 @@ class Session:
             self.helping = None
             if self.d["state"] != "live":
                 return
-            ids, refused = [], []
+            ids: list[str] = []
+            refused, notes = [], []
             for name, new in prompts.CHANGE.findall(said):
                 fresh = name not in self.d["code"]
-                ok = name in base or fresh and lang_of(name) == self.d["language"] and name[0].isalpha() and name not in runner.OURS
+                ok = name in base or fresh and lang_of(name) == self.d["language"] and self._new_name(name)
                 old = base.get(name, "")
+                local = codefilter.own_modules([*self.d["code"], name])
+                banned = (
+                    [x for x in codefilter.problems_in(name, new, local) if x not in codefilter.problems_in(name, old, local)] if ok else []
+                )
                 if not ok:
                     refused.append(name)
+                elif banned:
+                    notes.append(f"Its change to {name} was left out: {banned[0]}, which generated code may not do here.")
                 elif new.rstrip() != old.rstrip():
                     cid = store.new_id()
                     self.d["changes"].append(
@@ -658,9 +727,15 @@ class Session:
                     ids.append(cid)
             words = re.sub(r"\n{3,}", "\n\n", prompts.CHANGE.sub("", said)).strip()
             if refused:
-                words += f"\n\n(It also tried to change {', '.join(refused)}, which you have not shared. That was left out.)"
+                words += f"\n\n(It also tried to write {', '.join(refused)}. That was left out: you have not shared the file, or its name cannot be used.)"
+            for note in notes:
+                words += f"\n\n({note})"
             self.d["asks"].append({"who": "assistant", "text": words, "changes": ids, "at": round(self.elapsed(), 1)})
             self._touch()
+
+    def _new_name(self, name: str) -> bool:
+        taken = {n.lower() for n in self.d["code"]}  # Mac and Windows do not tell a.py from A.py
+        return runner.usable(name) and name.lower() not in taken and name.partition(".")[0] not in sys.stdlib_module_names
 
     def do_decide(self, a: dict[str, Any]) -> None:
         with self.lock:
@@ -696,11 +771,30 @@ class Session:
 
     def do_retry_review(self, a: dict[str, Any]) -> None:
         with self.lock:
-            if self.d["state"] != "done" or not self.trouble and (self.d["report"] or {}).get("ratings"):
+            if self.d["state"] != "done" or not self.trouble and (self.d["report"] or {}).get("judged", True):
                 raise Refused("The review is already complete.")
+            if self.agent is None:
+                raise Refused("No agent is available yet.")
             self.d["state"], self.busy, self.trouble = "reviewing", "review", ""
             self._touch()
         threading.Thread(target=self.debrief, daemon=True).start()
+
+    def do_self_review(self, a: dict[str, Any]) -> None:
+        """Without an agent, the candidate ticks the same points. What is left open comes back in later sessions."""
+        with self.lock:
+            rep = self.d["report"] or {}
+            points, issues = rep.get("checklist", []), rep.get("issues", [])
+            marks = a.get("marks")
+            if self.d["state"] != "done" or rep.get("judged", True):
+                raise Refused("There is nothing to review yourself here.")
+            if not isinstance(marks, list) or len(marks) != len(points) + len(issues):
+                raise Refused("The list has changed. Reload the page.")
+            self.d["self"] = [m is True for m in marks]
+            open_ = [t for t, m in zip([p["point"] for p in points] + [x["title"] for x in issues], marks) if m is not True]
+            topics = sorted({t for p in self.problems for t in p.data.get("topics", [])})
+            short = [t if len(t) <= 80 else t[:80].rsplit(" ", 1)[0] + "…" for t in open_]
+            store.record_misses(self.d["id"], self.d["round"], topics, short, [])
+            self._touch()
 
     def _finals(self) -> list[dict[str, Any]]:
         """The result that counts for each stage or problem. A pass during the interview stands;
@@ -739,6 +833,8 @@ class Session:
     def debrief(self) -> None:
         trouble, rep = "", None
         due = store.due(self.d["round"])
+        with self.changed:
+            self.changed.wait_for(lambda: not self.judging, 300)
         try:
             if not self.d["finals"] and self.d["round"] != "design":
                 finals = self._finals()
@@ -752,13 +848,18 @@ class Session:
         except Exception as e:
             trouble = f"The review failed: {type(e).__name__}: {e}"
         if rep is None:  # the test results never depend on the agent
-            rep = review.build(self.d, self.problems, None, due)
+            try:
+                rep = review.build(self.d, self.problems, None, due)
+            except Exception as e:  # a damaged problem must not leave the page waiting
+                rep, trouble = {**review.NOTHING}, trouble or f"The review failed: {type(e).__name__}"
         with self.lock:
             self.d["report"], self.d["state"], self.busy, self.trouble = rep, "done", "", trouble
+            if rep["judged"]:
+                self.d["self"] = None
             topics = sorted({t for p in self.problems for t in p.data.get("topics", [])})
             store.record_misses(self.d["id"], self.d["round"], topics, [m["topic"] for m in rep["misses"]], rep["fixed"])
             self._touch()
-        if self.agent and not trouble and not self.d["tutor"]:
+        if self.agent and not trouble and rep["judged"] and not self.d["tutor"]:
             self._tutor()
 
     # Tutoring -------------------------------------------------------------------------------
@@ -845,7 +946,8 @@ class Session:
             out["stages"] = len(self.problem.stages)
             out["finished"] = d["round"] in ("live", "review") and self._finished()
             if not live:
-                out["report"], out["tutor"] = d["report"], d["tutor"]
+                out["report"], out["tutor"], out["self"] = d["report"], d["tutor"], d.get("self")
+                out["canReview"] = self.agent is not None and not (d["report"] or {}).get("judged", True)
                 out["finals"] = (
                     [
                         {k: f.get(k) for k in ("label", "ok", "passed", "total", "slow", "fatal", "untested", "trouble", "reached")}
@@ -879,6 +981,11 @@ class Session:
                 "text": p.text("model.md"),
                 "code": p.changes(lang) if p.round == "assist" else p.source("ref", lang) if p.round != "design" else "",
                 "verified": not p.data.get("untested"),
+                "mine": prompts.notes_text(self.d)
+                if p.round == "design"
+                else diff_files(self.d["given"], self.d["code"])
+                if p.round == "assist"
+                else self.d["code"][p.id],
             }
             if p.round == "review":
                 a["fixed"] = p.source("fixed", lang)

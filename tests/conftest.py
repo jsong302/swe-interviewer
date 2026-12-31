@@ -17,7 +17,7 @@ def private_home(tmp_path, monkeypatch):
 class FakeAgent:
     """Answers at once, from the test's own process."""
 
-    key, label, checked, can_search = "fake", "Fake", True, False
+    key, label, checked, can_search, long = "fake", "Fake", True, False, True
 
     def __init__(self):
         self.says, self.asked, self.delay = "What does that cost when nothing is stale?", [], 0.0

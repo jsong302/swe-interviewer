@@ -10,6 +10,16 @@ import os
 import sys
 import time
 import traceback
+import types
+
+
+class Printed(io.StringIO):
+    """Keeps the start of what a solution prints, however much that is."""
+
+    def write(self, s):
+        if self.tell() < 2000:
+            super().write(s[:2000])
+        return len(s)
 
 
 def plain(x):
@@ -56,9 +66,10 @@ def main():
             out.write(json.dumps(rec) + "\n")
             out.flush()
 
-        ns = {"__name__": "solution"}
+        module = sys.modules["solution"] = types.ModuleType("solution")  # dataclasses look their module up
+        ns = vars(module)
         try:
-            with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stdout(Printed()):
                 if "repo" in job:
                     REPO = job["repo"]
                     sys.path.insert(0, REPO)
@@ -73,7 +84,7 @@ def main():
         if job["entry"] not in ns:
             return emit({"fatal": f"Your file must define {job['entry']}."})
         for case in job["cases"]:
-            buf, rec = io.StringIO(), {}
+            buf, rec = Printed(), {}
             t0 = time.perf_counter()
             try:
                 with contextlib.redirect_stdout(buf):

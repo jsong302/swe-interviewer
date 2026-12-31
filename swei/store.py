@@ -6,9 +6,12 @@ import json
 import os
 import secrets
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any
+
+_misses = threading.Lock()
 
 
 def home() -> Path:
@@ -73,14 +76,16 @@ def due(round_: str | None = None) -> list[dict[str, Any]]:
 
 
 def record_misses(sid: str, round_: str, topics: list[str], new: list[str], fixed: list[str]) -> None:
-    all_ = [m for m in misses() if m["session"] != sid]
-    for m in all_:
-        if m["id"] in fixed:
-            m["fixed"] = time.time()
-    all_ += [
-        {"id": f"{sid}-{i}", "session": sid, "round": round_, "topics": topics, "topic": t, "at": time.time()} for i, t in enumerate(new)
-    ]
-    write(home() / "misses.json", all_)
+    with _misses:
+        all_ = [m for m in misses() if m["session"] != sid]
+        for m in all_:
+            if m["id"] in fixed:
+                m["fixed"] = time.time()
+        all_ += [
+            {"id": f"{sid}-{i}", "session": sid, "round": round_, "topics": topics, "topic": t, "at": time.time()}
+            for i, t in enumerate(new)
+        ]
+        write(home() / "misses.json", all_)
 
 
 def seen() -> dict[str, float]:

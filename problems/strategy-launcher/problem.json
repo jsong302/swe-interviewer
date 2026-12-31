@@ -10,11 +10,13 @@
  "entry": {
   "python": "Launcher",
   "python_file": "launcher.py",
-  "java_class": "Launcher"
+  "java_class": "Launcher",
+  "cpp_file": "launcher.h"
  },
  "limit_ms": {
   "python": 3000,
-  "java": 2000
+  "java": 2000,
+  "cpp": 800
  },
  "opening": "Before you ask the assistant for anything, walk me through what happens in this code when a strategy dies.",
  "stages": [
@@ -23,7 +25,8 @@
    "prompt": "Operators report two separate problems.\n\nAfter a morning with several crashes, the launcher starts fewer strategies at a time than `slots` allows. On bad days it stops starting anything at all.\n\nA strategy ran well for hours, then began to die during every start. It should have been marked as failed after a few attempts. Instead the launcher retried it all afternoon, always after the shortest delay.\n\nFind and fix both. The README is right and the code is wrong.",
    "signatures": {
     "python": "unchanged",
-    "java": "unchanged"
+    "java": "unchanged",
+    "cpp": "unchanged"
    },
    "examples": [
     {
@@ -490,7 +493,8 @@
    "prompt": "An operator needs to take a strategy out for a while, for example to change its settings.\n\nAdd `hold(name, now)`. The strategy stays down until it is released. If it is up, it is told to stop. The call returns the names of all strategies told to stop because of the hold, in the order told. A strategy that is waiting or failed can be held too. If the name is unknown or already held, nothing changes and the list is empty.\n\nAdd `release(name)`. It ends the hold and returns true, or returns false if the strategy was not held or is unknown. It starts nothing by itself: the next `tick` does.\n\nWhile a strategy is held, `state` returns `held`, whatever it would return otherwise. A hold is not a crash, and a release is not a reset. `reset` treats a held strategy like any other and does not end the hold. All rules in the README still apply.",
    "signatures": {
     "python": "hold(name, now) -> list[str]; release(name) -> bool",
-    "java": "List<String> hold(String name, long now); boolean release(String name)"
+    "java": "List<String> hold(String name, long now); boolean release(String name)",
+    "cpp": "std::vector<std::string> hold(const std::string& name, long long now); bool release(const std::string& name)"
    },
    "examples": [
     {
@@ -818,10 +822,11 @@
   },
   {
    "title": "Thirty thousand strategies",
-   "prompt": "The firm now runs one launcher for 30,000 strategies, and `tick` is called every few milliseconds. Most ticks have little or nothing to start, although many strategies may be waiting for a slot.\n\nMake it fast without changing any answer. A day with 30,000 strategies and up to 150,000 calls in total must finish within 3 seconds in Python or 2 seconds in Java. Each strategy needs only a few others, but hundreds may need the same one.",
+   "prompt": "The firm now runs one launcher for 30,000 strategies, and `tick` is called every few milliseconds. Most ticks have little or nothing to start, although many strategies may be waiting for a slot.\n\nMake it fast without changing any answer. A day with 30,000 strategies and up to 150,000 calls in total must finish within 3 seconds in Python, 2 seconds in Java or 0.8 seconds in C++. Each strategy needs only a few others, but hundreds may need the same one.",
    "signatures": {
     "python": "unchanged",
-    "java": "unchanged"
+    "java": "unchanged",
+    "cpp": "unchanged"
    },
    "examples": [
     {

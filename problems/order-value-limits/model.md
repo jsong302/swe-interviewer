@@ -6,7 +6,7 @@
 
 **The earliest time.** The value in use only falls when old orders expire. The question is therefore which order has to go before the new one fits. Walking from the front answers it, but costs up to the whole window on each call. Store a running total beside each order instead, meaning everything accepted up to and including that order. These totals always rise, so a binary search finds the first order whose departure frees enough. The answer is that order's time plus the window. The later of the two answers, trader and firm, is the right one, because room that has opened stays open when nothing new is accepted.
 
-A `deque` in Python and an `ArrayDeque` in Java have no fast access to the middle. The reference uses plain arrays with a moving start, and now and then drops the dead part.
+A `deque` in Python and an `ArrayDeque` in Java have no fast access to the middle. Those two references use plain arrays with a moving start, and now and then drop the dead part. A C++ `std::deque` does have fast access to the middle, so it can be searched directly.
 
 **Traps**
 

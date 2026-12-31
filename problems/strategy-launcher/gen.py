@@ -82,6 +82,8 @@ def gen(stage, rng):
         elif action == "release":
             call("release", name)
         elif action == "short hold":
+            if rng.random() < 0.5:
+                call("exited", name, now)
             call("hold", name, now)
             now += rng.choice((0, 1, base))
             call("release", name)

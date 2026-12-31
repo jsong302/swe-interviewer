@@ -6,6 +6,9 @@ from __future__ import annotations
 
 import ast
 import re
+import sys
+from collections.abc import Iterable
+from pathlib import Path
 
 PY_MODULES = set(
     "__future__ abc array bisect collections contextlib copy dataclasses datetime decimal enum fractions functools heapq itertools "
@@ -107,6 +110,11 @@ def cpp_problems(source: str, local: set[str] = frozenset()) -> list[str]:  # ty
         bad.append(f"it uses #{m.group(1)[:60]}")
     code = CPP_LITERALS.sub(' "" ', "\n".join(rest))
     return bad + [f"it uses {m.group(0)}" for m in CPP_BANNED.finditer(code)]
+
+
+def own_modules(names: Iterable[str]) -> set[str]:
+    """What a program of several files may import: its own modules and headers."""
+    return {Path(n).stem if n.endswith(".py") else Path(n).name for n in names} - set(sys.stdlib_module_names)
 
 
 def problems_in(name: str, source: str, local: set[str] = frozenset()) -> list[str]:  # type: ignore[assignment]

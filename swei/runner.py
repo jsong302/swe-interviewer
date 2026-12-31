@@ -24,6 +24,12 @@ HERE = Path(__file__).parent / "runners"
 WINDOWS = os.name == "nt"
 KEEP_ENV = ("PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "TEMP", "TMP", "TMPDIR", "JAVA_HOME", "LANG", "PATHEXT", "COMSPEC")
 MIN_JAVA = 17
+MOST_OUTPUT = 100_000_000  # bytes a program may write before it is stopped
+TOO_MUCH = "It wrote too much output, so it was stopped."
+
+_active: dict[int, Any] = {}  # what is running now, so that nothing outlives this program
+_active_lock = threading.Lock()
+_closing = False
 
 
 @dataclass
@@ -44,13 +50,64 @@ def stop_tree(p: subprocess.Popen[Any]) -> None:
     """Stop a process and what it started. The two systems need different methods."""
     try:
         if WINDOWS:
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, check=False)
+            if p.poll() is None:
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, check=False)
         else:
             os.killpg(p.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError):
         pass
     if p.poll() is None:
         p.kill()
+
+
+def _job(p: subprocess.Popen[Any]) -> Any:
+    """Windows only: a job that ends everything the process started, even after the process itself has gone."""
+    if not WINDOWS:
+        return None
+    import ctypes
+    from ctypes import wintypes as w
+
+    class Basic(ctypes.Structure):
+        _fields_ = [("a", ctypes.c_int64 * 2), ("flags", w.DWORD), ("b", ctypes.c_size_t * 2), ("c", w.DWORD), ("d", ctypes.c_size_t), ("e", w.DWORD * 2)]  # fmt: skip
+
+    class Limits(ctypes.Structure):
+        _fields_ = [("basic", Basic), ("io", ctypes.c_uint64 * 6), ("memory", ctypes.c_size_t * 4)]
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+    k.CreateJobObjectW.restype = w.HANDLE
+    k.CreateJobObjectW.argtypes = [ctypes.c_void_p, w.LPCWSTR]
+    k.SetInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
+    k.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
+    k.CloseHandle.argtypes = [w.HANDLE]
+    job = k.CreateJobObjectW(None, None)
+    limits = Limits()
+    limits.basic.flags = 0x2000  # kill on close
+    k.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits))
+    k.AssignProcessToJobObject(job, int(p._handle))  # type: ignore[attr-defined]
+    return lambda: k.CloseHandle(job)
+
+
+def stop_all() -> None:
+    """For the end of the program: stops what is running and lets nothing new start."""
+    global _closing
+    with _active_lock:
+        _closing = True
+        running = list(_active.values())
+    for p in running:
+        stop_tree(p)
+
+
+def _written(cwd: Path, *files: Any) -> int:
+    total = sum(os.fstat(f.fileno()).st_size for f in files)
+    if cwd == Path(tempfile.gettempdir()):  # shared with every other program
+        return total
+    try:
+        with os.scandir(cwd) as found:
+            for f in found:
+                total += f.stat(follow_symlinks=False).st_size
+    except OSError:  # a file went away while we looked
+        pass
+    return total
 
 
 def run_process(
@@ -68,23 +125,33 @@ def run_process(
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err, tempfile.TemporaryFile() as inp:
         inp.write((stdin or "").encode("utf-8"))
         inp.seek(0)
-        p = subprocess.Popen(argv, cwd=cwd, env=env, stdin=inp, stdout=out, stderr=err, **kw)
-        code: int | None
+        with _active_lock:
+            if _closing:
+                raise OSError("The program is stopping.")
+            p = subprocess.Popen(argv, cwd=cwd, env=env, stdin=inp, stdout=out, stderr=err, **kw)
+            _active[p.pid] = p
+        code: int | None = None
+        flood = False
+        close = _job(p)
         try:
-            if cancel is None:
-                code = p.wait(timeout)
-            else:
-                end = time.monotonic() + timeout
-                while (code := p.poll()) is None and time.monotonic() < end and not cancel.wait(0.05):
-                    pass
-        except subprocess.TimeoutExpired:
-            code = None
+            end = time.monotonic() + timeout
+            while code is None and not flood and not (cancel and cancel.is_set()) and (left := end - time.monotonic()) > 0:
+                try:
+                    code = p.wait(min(0.1, left))
+                except subprocess.TimeoutExpired:
+                    flood = _written(cwd, out, err) > MOST_OUTPUT
         finally:
             stop_tree(p)
+            if close:
+                close()
             p.wait()
+            with _active_lock:
+                _active.pop(p.pid, None)
+        if flood:
+            return None, "", TOO_MUCH
         out.seek(0)
         err.seek(0)
-        return code, out.read().decode("utf-8", "replace"), err.read().decode("utf-8", "replace")
+        return code, out.read(MOST_OUTPUT).decode("utf-8", "replace"), err.read(MOST_OUTPUT).decode("utf-8", "replace")
 
 
 def find_java() -> tuple[str, str] | None:
@@ -227,8 +294,17 @@ def _write_files(files: dict[str, str], folder: Path) -> None:
 OURS = ("Runner.java", "runner.h", "main.cpp")  # our own files beside a solution
 
 
+def usable(name: str) -> bool:
+    """A file name that works on every system and cannot replace a file of ours."""
+    return (
+        re.fullmatch(r"[A-Za-z]\w*\.(py|java|h|cpp)", name, re.A) is not None
+        and name.lower() not in {x.lower() for x in OURS}
+        and not re.match(r"(con|prn|aux|nul|com\d|lpt\d)\.", name, re.I)
+    )
+
+
 def _usable(name: str) -> None:
-    if not re.fullmatch(r"[A-Za-z]\w*\.(py|java|h|cpp)", name) or name in OURS:
+    if not usable(name):
         raise ValueError(f"{name} is not a usable file name.")
 
 
@@ -270,15 +346,18 @@ def run_solution(lang: str, source: str | dict[str, str], entry: dict[str, str],
                 else [str(Path(built.name) / "main.exe"), str(job), str(res)]
             )
         code, _, err = run_process(argv, cwd=d, timeout=timeout + 5, env=clean_env())
-        lines = res.read_text(encoding="utf-8").splitlines() if res.exists() else []
+        # Printed text may hold other line separators, so only a real newline ends a record.
+        lines = [] if err == TOO_MUCH or not res.exists() else res.read_text(encoding="utf-8", errors="replace").split("\n")
         recs = []
-        for line in lines:
+        for line in filter(None, lines):
             try:
                 recs.append(json.loads(line))
             except ValueError:
                 break
         if recs and "fatal" in recs[0]:
             return Outcome(fatal=recs[0]["fatal"])
+        if err == TOO_MUCH:
+            return Outcome([{"error": TOO_MUCH}])
         if code is None:
             return Outcome(recs, timed_out=True)
         if code != 0 and len(recs) < len(cases):

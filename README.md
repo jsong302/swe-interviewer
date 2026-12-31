@@ -52,6 +52,12 @@ Hidden tests and fixed rules decide what they can. Your agent judges the rest, s
 must quote something you wrote. A finding whose quote is not in your own words is removed. The verdict is our own estimate. Firms do not
 publish how they score.
 
+## Without an AI
+
+The built-in problems, hidden tests, hints and model answers work with no agent and no internet. The interviewer then uses questions
+written in advance. The timed test still gives a verdict. In the other rounds you compare your work with the model answer and tick a
+checklist yourself, and you can ask for the AI's review later.
+
 ## What leaves your computer
 
 - The page and its server run on your computer and answer only to it. Sessions, pasted questions and generated problems are kept in

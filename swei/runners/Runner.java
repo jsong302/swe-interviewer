@@ -125,22 +125,24 @@ public class Runner {
             catch (Throwable e) { StringBuilder b = new StringBuilder("{\"fatal\":"); write("Your file must define class " + entry + ".", b); out.write(b + "}\n"); return; }
             for (Object o : (List<?>) job.get("cases")) {
                 Map<String, Object> k = (Map<String, Object>) o;
-                ByteArrayOutputStream buf = new ByteArrayOutputStream(); System.setOut(new PrintStream(buf, true, "UTF-8"));
+                ByteArrayOutputStream buf = new Printed(); System.setOut(new PrintStream(buf, true, "UTF-8"));
                 StringBuilder b = new StringBuilder("{"); long t0 = 0, t1;
                 try {
                     Object got;
                     if (k.containsKey("args")) {
                         List<?> raw = (List<?>) k.get("args"); Method m = method(c, fn, raw.size());
-                        Object self = Modifier.isStatic(m.getModifiers()) ? null : make(c, List.of());
+                        Object self = Modifier.isStatic(m.getModifiers()) ? null : maker(c, 0).newInstance();
                         Object[] av = args(raw, m.getGenericParameterTypes()); t0 = System.nanoTime(); got = m.invoke(self, av); t1 = System.nanoTime();
                     } else {
-                        Object self = make(c, (List<?>) k.get("init")); List<Object> res = new ArrayList<>(); List<?> calls = (List<?>) k.get("calls");
+                        Constructor<?> made = maker(c, ((List<?>) k.get("init")).size()); Object[] with = args((List<?>) k.get("init"), made.getGenericParameterTypes());
+                        t0 = System.nanoTime(); Object self = made.newInstance(with); long spent = System.nanoTime() - t0; List<Object> res = new ArrayList<>(); List<?> calls = (List<?>) k.get("calls");
                         Method[] ms = new Method[calls.size()]; Object[][] as = new Object[calls.size()][]; Map<String, Method> seen = new HashMap<>();
                         for (int q = 0; q < ms.length; q++) { List<?> call = (List<?>) calls.get(q); List<?> raw = (List<?>) call.get(1); String n = (String) call.get(0);
                             Method m = seen.get(n + raw.size()); if (m == null) { m = method(c, n, raw.size()); seen.put(n + raw.size(), m); } ms[q] = m; as[q] = args(raw, m.getGenericParameterTypes()); }
-                        t0 = System.nanoTime();
-                        for (int q = 0; q < ms.length; q++) res.add(copy(ms[q].invoke(self, as[q])));
-                        t1 = System.nanoTime(); got = res;
+                        t0 = System.nanoTime() - spent; long ours = 0;
+                        for (int q = 0; q < ms.length; q++) { Object r = ms[q].invoke(self, as[q]); if (r == null || r instanceof Number || r instanceof Boolean || r instanceof String) { res.add(r); continue; }
+                            long s = System.nanoTime(); res.add(copy(r)); ours += System.nanoTime() - s; }
+                        t1 = System.nanoTime() - ours; got = res;
                     }
                     b.append("\"got\":"); write(got, b); b.append(",\"ms\":").append((t1 - t0) / 1e6);
                 } catch (Throwable e) { b.append("\"error\":"); write(describe(e), b); b.append(",\"ms\":").append(t0 == 0 ? 0 : (System.nanoTime() - t0) / 1e6); }
@@ -150,10 +152,20 @@ public class Runner {
             }
         }
     }
-    /** A returned live list must be recorded as it was at the time of the call. */
-    static Object copy(Object o) { if (o instanceof Map) return new LinkedHashMap<>((Map<?, ?>) o); if (o instanceof Collection) return new ArrayList<>((Collection<?>) o); return o; }
-    static Object make(Class<?> c, List<?> raw) throws Exception {
-        for (Constructor<?> k : c.getDeclaredConstructors()) if (k.getParameterCount() == raw.size()) { k.setAccessible(true); return k.newInstance(args(raw, k.getGenericParameterTypes())); }
-        throw new IllegalArgumentException("Your class needs a constructor with " + raw.size() + " parameters.");
+    /** What a call returns must be recorded as it was then, even if the solution changes it later. */
+    static Object copy(Object o) {
+        if (o instanceof Map) { Map<Object, Object> m = new LinkedHashMap<>(); for (Map.Entry<?, ?> e : ((Map<?, ?>) o).entrySet()) m.put(e.getKey(), copy(e.getValue())); return m; }
+        if (o instanceof Collection) { List<Object> l = new ArrayList<>(); for (Object x : (Collection<?>) o) l.add(copy(x)); return o instanceof Set ? new LinkedHashSet<>(l) : l; }
+        if (o != null && o.getClass().isArray()) { int n = java.lang.reflect.Array.getLength(o); List<Object> l = new ArrayList<>(n); for (int i = 0; i < n; i++) l.add(copy(java.lang.reflect.Array.get(o, i))); return l; }
+        return o;
+    }
+    /** Keeps the start of what a solution prints, however much that is. */
+    static class Printed extends ByteArrayOutputStream {
+        @Override public synchronized void write(int b) { if (count < 8000) super.write(b); }
+        @Override public synchronized void write(byte[] b, int at, int n) { if (count < 8000) super.write(b, at, Math.min(n, 8000)); }
+    }
+    static Constructor<?> maker(Class<?> c, int n) {
+        for (Constructor<?> k : c.getDeclaredConstructors()) if (k.getParameterCount() == n) { k.setAccessible(true); return k; }
+        throw new IllegalArgumentException("Your class needs a constructor with " + n + " parameters.");
     }
 }

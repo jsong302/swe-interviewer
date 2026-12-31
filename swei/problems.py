@@ -89,10 +89,7 @@ class Problem:
 
     def changes(self, lang: str) -> str:
         """What the finished repo changes, as a diff."""
-        old, new = self.files("repo", lang), self.files("fixed", lang)
-        return "\n".join(
-            x for n in sorted(new) for x in difflib.unified_diff(old.get(n, "").splitlines(), new[n].splitlines(), n, n, lineterm="", n=2)
-        )
+        return diff_files(self.files("repo", lang), self.files("fixed", lang))
 
     def reference(self, lang: str) -> str | dict[str, str]:
         return self.files("fixed", lang) if self.round == "assist" else self.source("ref", lang)
@@ -124,6 +121,8 @@ class Problem:
         ex = [dict(c, example=True) for c in self.stages[stage]["examples"]]
         edge = [dict(c) for c in self.stages[stage].get("edge", [])]
         drawn = make_cases(self.path / "gen.py", stage + 1, seed, count, False)
+        if len(drawn) < count:
+            raise ProblemError("The test-case maker did not make a case every time it was asked.")
         big = [dict(c, large=True) for c in make_cases(self.path / "gen.py", stage + 1, seed, 1, True)] if large else []
         todo = edge + drawn + big
         out = runner.run_solution("python", self.reference("python"), self.data["entry"], todo, 60)
@@ -136,6 +135,12 @@ class Problem:
         return ex + todo
 
 
+def diff_files(old: dict[str, str], new: dict[str, str]) -> str:
+    return "\n".join(
+        x for n in sorted(new) for x in difflib.unified_diff(old.get(n, "").splitlines(), new[n].splitlines(), n, n, lineterm="", n=2)
+    )
+
+
 def make_cases(gen: Path, stage: int, seed: int, count: int, large: bool) -> list[dict[str, Any]]:
     with tempfile.TemporaryDirectory(prefix="swei-", ignore_cleanup_errors=True) as tmp:
         out = Path(tmp) / "cases.jsonl"
@@ -143,7 +148,7 @@ def make_cases(gen: Path, stage: int, seed: int, count: int, large: bool) -> lis
             sys.executable,
             "-I",
             str(runner.HERE / "genrun.py"),
-            str(gen),
+            str(gen.resolve()),
             str(stage),
             str(seed),
             str(count),
@@ -152,8 +157,8 @@ def make_cases(gen: Path, stage: int, seed: int, count: int, large: bool) -> lis
         ]
         code, _, err = runner.run_process(argv, cwd=Path(tmp), timeout=60, env=runner.clean_env())
         if code != 0:
-            raise ProblemError(f"The test-case maker failed: {err.strip().splitlines()[-1] if err.strip() else 'it ran out of time'}")
-        return [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
+            raise ProblemError("The test-case maker failed.", err.strip()[-1500:] or "It ran out of time.")
+        return [json.loads(x) for x in out.read_text(encoding="utf-8").split("\n") if x]
 
 
 def load_all(*roots: Path) -> dict[str, Problem]:
@@ -162,7 +167,9 @@ def load_all(*roots: Path) -> dict[str, Problem]:
         for f in sorted(root.glob("*/problem.json")) if root.exists() else []:
             p = Problem(f.parent)
             try:
-                found[p.public()["id"]] = p  # one unreadable problem must not stop the page
+                about = p.public()  # one unreadable problem must not stop the page
+                if all(isinstance(x, str) for x in (about["id"], about["title"], about["label"], *about["topics"])):
+                    found[about["id"]] = p
             except (ValueError, KeyError, TypeError):
                 continue
     return found

@@ -41,7 +41,7 @@ def _env() -> dict[str, str]:
 
 def _lines(out: str) -> list[dict[str, Any]]:
     found = []
-    for line in out.splitlines():
+    for line in out.split("\n"):  # other line separators can occur inside a string
         try:
             d = json.loads(line)
         except ValueError:
@@ -57,6 +57,7 @@ class Agent:
     binary = ""
     checked = True  # tools can be switched off, or their use is reported
     can_search = True
+    long = True  # takes requests that hold a whole small codebase
     search_tools: tuple[str, ...] = ()
 
     def __init__(self, model: str | None = None) -> None:
@@ -163,8 +164,11 @@ class Codex(Agent):
         """Only name features this version has: an unknown one stops the run."""
         if Codex._known is None:
             exe = shutil.which("codex") or "codex"
-            _, out, _ = run_process([exe, "features", "list"], cwd=Path(tempfile.gettempdir()), timeout=20, env=_env())
-            Codex._known = {x.split()[0] for x in out.splitlines() if x.split() and "removed" not in x}
+            code, out, _ = run_process([exe, "features", "list"], cwd=Path(tempfile.gettempdir()), timeout=20, env=_env())
+            known = {x.split()[0] for x in out.splitlines() if x.split() and "removed" not in x}
+            if code != 0 or "shell_tool" not in known:
+                raise AgentError("Codex did not list its tools, so they cannot be switched off. Update Codex and try again.")
+            Codex._known = known
         return [f for f in self.OFF if f in Codex._known]
 
     def command(self, system, prompt, search, effort, aside):
@@ -201,6 +205,7 @@ class Codex(Agent):
 class Antigravity(Agent):
     key, label, binary = "agy", "Antigravity", "agy"
     search_tools = ("search_web",)
+    long = False
     LIMIT = 110_000  # above this it hands the text over as a file, which the rules below then block
     RULES = {
         "toolPermission": "strict",
