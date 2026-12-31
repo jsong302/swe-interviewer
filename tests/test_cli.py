@@ -1,7 +1,7 @@
 """The commands, in a process of their own as a user runs them."""
 
-import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -56,10 +56,14 @@ def test_start_reuses_a_current_server_and_replaces_an_outdated_one(stopped, tmp
 
 
 def test_an_agent_that_is_not_there_is_named(stopped):
+    everyone = "/opt/homebrew/bin:/usr/local/bin"  # folders of the whole computer, which `bare` cannot hide
+    if shutil.which("codex", path=everyone):
+        pytest.skip("It is there.")
     done = swei("start", "--no-open", "--agent", "codex", bare=True)
     out = done.stdout
     assert "`codex` was not found" in out and "http://" in out, done.stderr
-    assert json.dumps(cli._call(store.read(cli._state()), "/api/home")["agent"]) == "null"
+    agent = cli._call(store.read(cli._state()), "/api/home")["agent"]
+    assert agent is None or agent["key"] != "codex" and shutil.which(agents.KNOWN[agent["key"]].binary, path=everyone)
 
 
 def test_a_missing_command_is_an_agent_error(monkeypatch):
