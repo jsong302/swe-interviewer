@@ -89,10 +89,10 @@ class Agent:
             empty, aside = Path(tmp, "empty"), Path(tmp, "aside")
             empty.mkdir()
             aside.mkdir()
-            argv, stdin = self.command(system, prompt, search, effort, aside)
-            exe = shutil.which(argv[0])
+            exe = shutil.which(self.binary)
             if not exe:
                 raise AgentError(f"{self.label} is not installed.")
+            argv, stdin = self.command(system, prompt, search, effort, aside)
             code, out, err = run_process([exe, *argv[1:]], cwd=empty, timeout=timeout, env=_env(), stdin=stdin, cancel=cancel)
         if cancel is not None and cancel.is_set():
             raise AgentError("Cancelled.")

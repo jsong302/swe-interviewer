@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import json
 import os
 import subprocess
@@ -15,12 +16,32 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from . import __version__, agents, runner, store
+from . import __version__, agents, prepare, runner, store
 from .problems import NAMES
 
 
 def _state() -> Path:
     return store.home() / "server.json"
+
+
+def _build() -> str:
+    """Changes with every update and with the folder, so that a running copy that is out of date is replaced."""
+    here = Path(__file__).parent
+    h = hashlib.sha256(f"{__version__} {here}".encode())
+    for f in sorted(here.rglob("*")):
+        if f.is_file() and "__pycache__" not in f.parts:
+            h.update(f.read_bytes())
+    return h.hexdigest()[:16]
+
+
+def _read_question(source: str) -> str:
+    raw = sys.stdin.buffer.read() if source == "-" else Path(source).read_bytes()
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):  # how some Windows tools save text
+        return raw.decode("utf-16", "replace")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", "replace")
 
 
 def _call(info: dict[str, Any], path: str, body: dict[str, Any] | None = None, timeout: float = 3) -> Any:
@@ -74,8 +95,11 @@ def _serve(a: argparse.Namespace) -> int:
     from . import server
 
     app = server.App(agents.pick(a.agent, a.agent_command, a.model))
-    s = server.serve(app, a.port or 0)
-    info = {"port": s.server_address[1], "key": app.key, "pid": os.getpid(), "version": __version__}
+    try:
+        s = server.serve(app, a.port or 0)
+    except (OSError, OverflowError) as e:
+        sys.exit(f"Port {a.port} cannot be used: {e}")
+    info = {"port": s.server_address[1], "key": app.key, "pid": os.getpid(), "build": _build()}
     store.write(_state(), info)
     if os.name != "nt":
         os.chmod(_state(), 0o600)
@@ -98,10 +122,15 @@ def cmd_start(a: argparse.Namespace) -> int:
     question = ""
     if a.question:
         try:
-            question = (sys.stdin.read() if a.question == "-" else Path(a.question).read_text(encoding="utf-8")).strip()
-        except (OSError, UnicodeDecodeError) as e:
+            question = _read_question(a.question).strip()
+        except OSError as e:
             print(f"The question could not be read: {e}", file=sys.stderr)
             return 1
+        if not question:
+            print("The question is empty. Save its text in the file first.", file=sys.stderr)
+            return 1
+        if len(question) > prepare.LONGEST:
+            print(f"The question is very long, so only its first {prepare.LONGEST:,} characters were used.")
     if a.foreground:
         return _serve(a)
     with _starting():
@@ -109,7 +138,8 @@ def cmd_start(a: argparse.Namespace) -> int:
     if not info:
         return 1
     if question:
-        _call(info, "/api/question", {"text": question})
+        if _call(info, "/api/question", {"text": question})["live"]:
+            print("An interview is running, so the question will be waiting when it ends.")
     url = _address(info)
     opened = False
     if not a.no_open:
@@ -126,15 +156,24 @@ def cmd_start(a: argparse.Namespace) -> int:
 def _up(a: argparse.Namespace) -> dict[str, Any] | None:
     """The running server, started if need be. Says why when there is none."""
     info = _running()
-    if info and info.get("version") != __version__:
-        _call(info, "/api/quit", {})
+    if info and info.get("build") != _build():
+        _quit(info)
         info = None
-        time.sleep(1)
+    if a.agent and not agents.KNOWN[a.agent]().available():
+        x = agents.KNOWN[a.agent]
+        other = agents.pick(None)
+        print(
+            f"The command `{x.binary}` was not found, so {x.label} cannot interview you. "
+            + (f"Using {other.label}." if other else "Continuing without an AI.")
+        )
+        a.agent = None
+    if info and (a.agent_command or a.model or a.port):
+        print("The page was already running, so --agent-command, --model and --port were ignored. Run `stop` first to change them.")
     if info and a.agent:
         try:
             _call(info, "/api/agent", {"key": a.agent})
         except OSError:
-            pass  # an interview is running, so keep its agent
+            print("An interview is running, so its agent was kept.")
     if not info:
         argv = [sys.executable, "-m", "swei", "start", "--foreground", "--no-open"]
         for flag, value in (("--agent", a.agent), ("--agent-command", a.agent_command), ("--model", a.model), ("--port", a.port)):
@@ -161,14 +200,18 @@ def _up(a: argparse.Namespace) -> dict[str, Any] | None:
     return info
 
 
+def _quit(info: dict[str, Any]) -> None:
+    _call(info, "/api/quit", {})
+    for _ in range(40):  # so that a start right after this gets a fresh one
+        time.sleep(0.25)
+        if not _running():
+            break
+
+
 def cmd_stop() -> int:
     info = _running()
     if info:
-        _call(info, "/api/quit", {})
-        for _ in range(40):  # so that a start right after this gets a fresh one
-            time.sleep(0.25)
-            if not _running():
-                break
+        _quit(info)
     print("Stopped." if info else "Nothing is running.")
     return 0
 
@@ -183,12 +226,13 @@ def cmd_doctor(quick: bool) -> int:
     ok &= good
     line(good, f"Python {sys.version.split()[0]}" + ("" if good else ": install Python 3.11 or newer"))
     v = runner.java_version()
+    hint = ", such as sudo apt install default-jdk" if sys.platform == "linux" else ""
     if v and v >= runner.MIN_JAVA:
         line(True, f"Java {v}")
     else:
         line(
             None,
-            f"Java {'is too old (' + str(v) + ')' if v else 'was not found'}: install a JDK, version {runner.MIN_JAVA} or newer, to practise in Java",
+            f"Java {'is too old (' + str(v) + ')' if v else 'was not found'}: install a JDK, version {runner.MIN_JAVA} or newer, to practise in Java{hint}",
         )
     cpp = runner.find_cpp()
     how = {"darwin": "run xcode-select --install", "win32": "run winget install BrechtSanders.WinLibs.POSIX.UCRT, then open a new terminal"}
@@ -196,7 +240,7 @@ def cmd_doctor(quick: bool) -> int:
         True if cpp else None,
         f"C++: {cpp[1]}"
         if cpp
-        else f"A C++20 compiler was not found. To practise in C++, {how.get(sys.platform, 'install g++ or clang++')}",
+        else f"A C++20 compiler was not found. To practise in C++, {how.get(sys.platform, 'install g++ or clang++, such as sudo apt install g++')}",
     )
     sample = {"python": "add", "java_class": "Add", "java_method": "add"}
     code = {
@@ -210,11 +254,13 @@ def cmd_doctor(quick: bool) -> int:
         line(j.ok, f"Running {NAMES[lang]} code" + ("" if j.ok else f": {j.fatal or j.cases}"))
     found = agents.installed()
     if not found:
-        ok = False
-        line(False, "No agent found: install and sign in to Claude Code, Codex or Antigravity, or use --agent-command")
+        line(
+            None,
+            "No agent was found: install and sign in to Claude Code, Codex or Antigravity. Without one you can practise, but you review yourself",
+        )
     for x in found:
         if quick:
-            line(True, f"{x.label} is installed")
+            line(True, f"{x.label} is installed. Whether it is signed in was not checked")
             continue
         try:
             line(True, f"{x.label} replied in {agents.timed(x):.0f} seconds")
@@ -256,7 +302,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--agent", choices=sorted(agents.KNOWN), help="who interviews you (default: the first one installed)")
     s.add_argument("--agent-command", help="any other agent: a command that reads a request on stdin and prints a reply")
     s.add_argument("--model", help="passed to the agent; leave out for its default")
-    s.add_argument("--port", type=int)
+    s.add_argument("--port", type=int, choices=range(1024, 65536), metavar="1024-65535")
     s.add_argument("--question", metavar="FILE", help="open the page with this question filled in, or - to read it from stdin")
     s.add_argument("--no-open", action="store_true", help="print the address without opening a browser")
     s.add_argument("--foreground", action="store_true", help=argparse.SUPPRESS)

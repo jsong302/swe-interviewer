@@ -143,7 +143,7 @@
   "Turns both logs into one form before comparing anything",
   "Compares prices exactly, without depending on how they are written",
   "Pairs in time order but reports in log order",
-  "Says what happens to the cost when one symbol and price make up most of the day",
-  "Asks, or states, what should happen to invalid lines in production"
+  "Stays fast when one symbol and price make up most of the day",
+  "Tries awkward inputs of their own, such as one price written in two ways"
  ]
 }

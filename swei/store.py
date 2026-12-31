@@ -81,6 +81,8 @@ def record_misses(sid: str, round_: str, topics: list[str], new: list[str], fixe
         for m in all_:
             if m["id"] in fixed:
                 m["fixed"] = time.time()
+        again = {t.casefold() for t in new}  # the newest entry stands for the older ones
+        all_ = [m for m in all_ if m.get("fixed") or m["round"] != round_ or m["topic"].casefold() not in again]
         all_ += [
             {"id": f"{sid}-{i}", "session": sid, "round": round_, "topics": topics, "topic": t, "at": time.time()}
             for i, t in enumerate(new)

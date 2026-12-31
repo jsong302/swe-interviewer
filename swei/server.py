@@ -206,7 +206,7 @@ class App:
             j = prepare.Job("search")
             work = partial(prepare.search, j, self.agent, company=str(b.get("company") or ""), topic=str(b.get("topic") or ""))
         else:
-            round_, lang, wording, source = b.get("round"), b.get("language"), str(b.get("text") or "").strip()[:20_000], None
+            round_, lang, wording, source = b.get("round"), b.get("language"), str(b.get("text") or "").strip()[: prepare.LONGEST], None
             if kind == "found":
                 src = self.jobs.get(str(b.get("search")))
                 found = src.result.get("_found", []) if src else []
@@ -310,8 +310,8 @@ class App:
                 self.use(agents.pick(b["key"]))
             return self.home()
         if path == "/api/question":  # from the chat with the agent that opened the page
-            self.question = str(b.get("text") or "").strip()[:20_000]
-            return {"ok": True}
+            self.question = str(b.get("text") or "").strip()[: prepare.LONGEST]
+            return {"live": bool(self.session and self.session.d["state"] == "live")}
         raise KeyError(path)
 
 

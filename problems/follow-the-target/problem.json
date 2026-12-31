@@ -181,10 +181,10 @@
   }
  ],
  "checklist": [
-  "Says what must be remembered from one step to the next, and what may be forgotten",
-  "Works out the cost of the direct version from the limits before writing it",
+  "Keeps only what is needed from one step to the next",
+  "Does not try every pair of positions at every step",
   "Charges the ticket once for each trade, whatever its size",
   "Handles the forced return to 0 and targets outside the limit",
-  "Explains why the best position can lie between the current one and the target"
+  "Allows the best position to lie between the current one and the target"
  ]
 }

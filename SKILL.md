@@ -18,6 +18,7 @@ python3 SKILL_DIR/run.py start --agent YOU
 
 `YOU` is `claude`, `codex` or `agy`, whichever you are. If you are another agent, leave `--agent` out.
 
+- If it says that your own command was not found, the page still works with another agent or without one. Tell the user which.
 - **Run it outside your sandbox.** It starts a small local server, opens the browser and starts an agent in the background. If you
   cannot, give the user the command and ask them to run it in a terminal.
 - It prints an address and returns at once. The server stops by itself some time after the page is closed. Running the command again
@@ -26,7 +27,7 @@ python3 SKILL_DIR/run.py start --agent YOU
 
 ## When the user gives you a question
 
-Save their question, word for word, in a temporary text file, and add `--question FILE`. The page opens with it filled in. They choose
+Save their question, word for word, in a temporary UTF-8 text file, and add `--question FILE`. The page opens with it filled in. They choose
 the round and the language, and the question is turned into a full problem and tested before the interview starts. Do not solve it,
 comment on it or improve it first.
 

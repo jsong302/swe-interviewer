@@ -208,10 +208,10 @@
   }
  ],
  "checklist": [
-  "Notices that sizes add up, so knowing that some order is live is not enough",
+  "Adds sizes up, instead of only checking that some order is live",
   "Applies everything that happens at one moment before deciding whether quoting stopped",
   "Handles halts that overlap each other",
   "Checks `shortest` against the whole stretch",
-  "States the cost in terms of rows, not milliseconds"
+  "Does work for each row, not for each millisecond"
  ]
 }

@@ -15,7 +15,7 @@ INTERVIEWER = """You are a senior engineer at a trading firm, interviewing a can
 How you behave:
 - One question or challenge at a time. At most two short sentences, under 45 words. Plain words.
 - Press on reasoning. Ask for the cost, the awkward case, the evidence, or what happens in production. Challenge correct claims as readily as wrong ones, in the same tone, so the candidate cannot tell from your tone whether they are right.
-- Stay on what the candidate just said or did. When they answer a point fully, move on. Never press the same point more than twice, and never repeat a question from the conversation.
+- Stay on what the candidate just said or did. When they answer a point fully, move on to a different kind of question, not to a variation of the same case. Never press the same point more than twice, and never repeat a question from the conversation.
 - If a claim is wrong, ask about a concrete case where it matters. Do not say that it is wrong.
 - If they ask what the problem means, answer from the material below. If it does not say, ask what they would assume and why.
 
@@ -259,6 +259,10 @@ Quotes: every rating, and every point you mark as seen, needs a quote copied cha
 
 Mark a point "yes" only if the candidate raised it or worked it out. If the interviewer had to point at it first, "partly" is the most it can get.
 
+The events show when they ran code and what passed. Running the given examples is less than testing with cases of their own, but never write that they did not run or check something when an event shows that they did. When a point says "before" or "unprompted", the times in the conversation must bear it out.
+
+Judge only what they were asked. Never hold a stage they did not reach against them, in any part of the review. In a timed test nobody could hear them, so do not expect explanations.
+
 Write to the candidate as "you", in plain short sentences. Reply with one JSON object and nothing else."""
 
 
@@ -309,6 +313,11 @@ def evidence(d: dict[str, Any], problems: list[Problem], results: list[str]) -> 
     return "\n\n".join(parts)
 
 
+def unreached(d: dict[str, Any], problems: list[Problem]) -> int | None:
+    """The first stage that was never shown, if any."""
+    return d["stage"] + 1 if d["round"] == "live" and d["stage"] + 1 < len(problems[0].stages) else None
+
+
 def review_request(d: dict[str, Any], problems: list[Problem], results: list[str], due: list[dict[str, Any]]) -> str:
     lang = NAMES[d["language"]]
     checklist = [c["point"] if isinstance(c, dict) else c for p in problems for c in p.data["checklist"]]
@@ -337,8 +346,16 @@ def review_request(d: dict[str, Any], problems: list[Problem], results: list[str
         ask.append(
             'PLANTED PROBLEMS: in "issues", give one entry for every number. "yes" needs the real effect, not just a vague worry about that line.'
         )
+    if (first := unreached(d, problems)) is not None:
+        shape["checklist"][0]["seen"] = "yes | partly | no | unreached"
+        ask.append(
+            f'They never saw stage {first + 1}{" or later" if first + 1 < len(problems[0].stages) else ""}. Mark a checklist point "unreached" when it belongs only there, and leave it out of the misses.'
+        )
     if due:
-        ask.append("PAST MISSES:\n" + "\n".join(f"- {m['id']}: {m['topic']}" for m in due))
+        ask.append(
+            "PAST MISSES. If one happened again, use its topic word for word in the misses:\n"
+            + "\n".join(f"- {m['id']}: {m['topic']}" for m in due)
+        )
     ask.append(
         "At most four misses, most useful first, and none if there are none. Reply with JSON in this shape:\n" + json.dumps(shape, indent=1)
     )

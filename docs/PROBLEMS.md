@@ -88,7 +88,8 @@ answer stops being good enough. Stage 3 adds a requirement that tests the struct
 
 ### Timed online test: one stage
 
-`level` is 1 (about 25 minutes) or 2 (about 40 minutes). Every language, always with a large test and a slow answer that fails it.
+`level` is 1 (about 25 minutes) or 2 (about 40 minutes). Every language, always with a large test and a slow answer that fails it. Nobody talks in this round, so
+each `checklist` point must be something that the code or the candidate's own inputs can show.
 
 ### Debug and code review: one stage, then a change to review
 

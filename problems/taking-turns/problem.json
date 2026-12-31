@@ -176,10 +176,10 @@
   }
  ],
  "checklist": [
-  "Sees that handing out single lots cannot finish, and says what can be skipped",
+  "Skips ahead instead of handing out single lots",
   "Keeps the turn between trades, also when the order that got the last lot has gone",
   "Places a new order behind the newest one, not behind the one served last",
-  "Finds the cost of many small trades against many open orders",
-  "Checks the fast answer against a lot-by-lot version, or says that this is how to test it"
+  "Stays fast with many small trades against many open orders",
+  "Tries awkward inputs of their own, such as an order that is finished in the middle of a round"
  ]
 }

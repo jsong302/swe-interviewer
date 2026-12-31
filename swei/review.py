@@ -95,7 +95,15 @@ def clean(d: dict[str, Any], raw: dict[str, Any], problems: list[Problem]) -> di
         out: list[dict[str, Any]] = [{"seen": "no"} for _ in range(count)]
         for c in items or []:
             n, seen = c.get("n"), str(c.get(key, "no"))
-            if not isinstance(n, int) or not 0 <= n < count or seen not in SEEN:
+            if (
+                not isinstance(n, int)
+                or not 0 <= n < count
+                or seen not in SEEN
+                and not (seen == "unreached" and key == "seen" and prompts.unreached(d, problems) is not None)
+            ):
+                continue
+            if seen == "unreached":
+                out[n] = {"seen": seen}
                 continue
             where = find_quote(d, c.get("quote"))
             if where:

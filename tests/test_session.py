@@ -385,3 +385,32 @@ def test_a_failed_ai_review_keeps_what_the_candidate_left_open(clock, agent):
     s.act({"type": "retry_review"})
     until(lambda: s.d["state"] == "done")
     assert n and len(store.due("live")) == n and s.d["self"]
+
+
+def test_a_stage_that_was_never_shown_is_not_held_against_them(s, agent):
+    n = len(s.problem.data["checklist"])
+    marks = [{"n": i, "seen": "unreached"} for i in range(n)]
+    agent.says = lambda system, _: json.dumps({"summary": "Short.", "checklist": marks}) if system == prompts.REVIEWER else "PASS"
+    s.act({"type": "message", "text": "A map from symbol to time, I think"})
+    s.act({"type": "end"})
+    until(lambda: s.d["state"] == "done")
+    asked = next(p for system, p in agent.asked if system == prompts.REVIEWER)
+    assert "never saw stage 2 or later" in asked and s.d["report"]["checklist"][0]["seen"] == "unreached"
+    s.d["stage"] = 2  # every stage was shown, so nothing can be waved through
+    assert review.clean(s.d, {"checklist": marks}, s.problems)["checklist"][0]["seen"] == "no"
+
+
+def test_results_say_when_the_code_has_changed_since(s):
+    s.act({"type": "code", "problem": "stale-quotes", "text": REF})
+    s.act({"type": "run"})
+    until(lambda: s.d["runs"] and not s.busy)
+    assert not s.view()["problems"][0]["run"]["stale"]
+    s.act({"type": "code", "problem": "stale-quotes", "text": REF + "# x"})
+    assert s.view()["problems"][0]["run"]["stale"]
+
+
+def test_a_topic_missed_twice_is_due_once():
+    store.record_misses("a", "live", [], ["Ordering", "Costs"], [])
+    store.record_misses("b", "live", [], ["ordering"], [])
+    store.record_misses("c", "test", [], ["Ordering"], [])
+    assert sorted((m["session"], m["topic"]) for m in store.due()) == [("a", "Costs"), ("b", "ordering"), ("c", "Ordering")]

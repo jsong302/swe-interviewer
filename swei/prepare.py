@@ -25,6 +25,7 @@ NAMES = re.compile(
 )
 UNCHECKED = {"review": "Not fully checked", "design": "Not fully checked"}
 REPAIRS = 3
+LONGEST = 20_000  # characters of a pasted question
 
 WRITER = (
     """You write interview problems for a mock interviewer. Follow the contract below exactly. Reply with files only, each introduced by a line of the form

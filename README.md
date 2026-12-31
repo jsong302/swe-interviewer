@@ -13,20 +13,25 @@ You need Python 3.11 or newer, and Claude Code, Codex or Antigravity, signed in.
 ```
 git clone https://github.com/jsong302/swe-interviewer
 cd swe-interviewer
-python3 install.py          # Windows: py install.py
+python3 install.py
 ```
 
-Then ask your agent for a mock interview, or start it yourself with `python3 run.py`. `git pull` updates it, and
-`python3 install.py --remove` takes it out of your agents again.
+On Windows, type `py` wherever this page says `python3`.
 
-| Language | What it needs | macOS | Windows |
-|---|---|---|---|
-| Python | nothing more | | |
-| Java | a JDK, 17 or newer | `brew install --cask temurin` | `winget install EclipseAdoptium.Temurin.21.JDK` |
-| C++ | `g++` or `clang++` with C++20 | `xcode-select --install` | `winget install BrechtSanders.WinLibs.POSIX.UCRT` |
+Then ask your agent for a mock interview, or start it yourself with `python3 run.py`. `git pull` updates it.
+If you move the folder, run `install.py` again. `python3 install.py --remove` takes it out of your agents.
 
-`python3 run.py doctor` says what is ready and what is missing. After installing a tool, open a new terminal and run
-`python3 run.py stop` once, so that the page finds it.
+| Language | What it needs | macOS | Windows | Debian, Ubuntu |
+|---|---|---|---|---|
+| Python | 3.11 or newer | `brew install python` | `winget install Python.Python.3.13` | `sudo apt install python3` |
+| Java | a JDK, 17 or newer | `brew install --cask temurin` | `winget install EclipseAdoptium.Temurin.21.JDK` | `sudo apt install default-jdk` |
+| C++ | `g++` or `clang++` with C++20 | `xcode-select --install` | `winget install BrechtSanders.WinLibs.POSIX.UCRT` | `sudo apt install g++` |
+
+Python alone is enough for the built-in problems. New questions, whether written, found or pasted, also need Java or C++, because each is
+tested in two languages.
+
+`python3 run.py doctor` says what is ready and what is missing, and checks that your agent is signed in. After installing a tool, open a
+new terminal, run `python3 run.py stop` and start again, so that the page finds it.
 
 ## The rounds
 
@@ -48,8 +53,8 @@ so those are marked "Not fully checked".
 
 ## How the verdict is made
 
-Hidden tests and fixed rules decide what they can. Your agent judges the rest, such as how you explained yourself, and each of its findings
-must quote something you wrote. A finding whose quote is not in your own words is removed. The verdict is our own estimate. Firms do not
+Hidden tests and fixed rules decide what they can. Your agent judges the rest, such as how you explained yourself. Each
+of its ratings, and each point it credits you with, must quote something you wrote. One whose quote is not in your own words is removed. The verdict is our own estimate. Firms do not
 publish how they score.
 
 ## Without an AI
@@ -61,7 +66,7 @@ checklist yourself, and you can ask for the AI's review later.
 ## What leaves your computer
 
 - The page and its server run on your computer and answer only to it. Sessions, pasted questions and generated problems are kept in
-  `~/.swe-interviewer/`. Delete that folder to forget them.
+  `~/.swe-interviewer/`. To forget them, run `python3 run.py stop` and delete that folder.
 - Your messages, code and pasted questions go to the company behind your agent, as in any session with it. Its usage limits apply.
 - The interviewer runs with your agent's tools switched off, in an empty folder. If a reply still used a tool, it is thrown away.
 - Your code and generated code run as ordinary programs with a time limit. Generated code is filtered first and may not touch files,
@@ -70,7 +75,7 @@ checklist yourself, and you can ask for the AI's review later.
 ## Working on it
 
 ```
-python3 -m pytest                        # the app
+python3 -m pytest                        # the app (needs pytest)
 python3 tests/browser.py live            # one round in a real browser (needs playwright)
 python3 run.py check problems/ID         # prove that a problem is sound
 ```

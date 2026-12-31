@@ -39,15 +39,22 @@ def is_link(spot):
 def main():
     remove = "--remove" in sys.argv[1:]
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(line_buffering=True)
+        sys.stdout.reconfigure(line_buffering=True, errors="replace")
     failed = False
     for label, sign, folder in AGENTS:
         spot = os.path.join(folder, NAME)
+        there = os.path.lexists(spot)
         if not os.path.isdir(sign):
             continue
         if os.path.lexists(spot):
             if not same(spot, HERE) and os.path.exists(spot):
-                print("FIX  %s: %s already exists and is something else. Move it away, then run this again." % (label, spot))
+                if is_link(spot):
+                    print(
+                        "FIX  %s: %s already leads to %s. Run install.py --remove there, or delete that link."
+                        % (label, spot, os.path.realpath(spot))
+                    )
+                else:
+                    print("FIX  %s: %s already exists and is something else. Move it away, then run this again." % (label, spot))
                 failed = True
                 continue
             if not is_link(spot):  # this folder itself was cloned there
@@ -55,7 +62,7 @@ def main():
                 continue
             (os.rmdir if os.name == "nt" and not os.path.islink(spot) else os.unlink)(spot)
         if remove:
-            print("ok   %s: removed" % label)
+            print("ok   %s: %s" % (label, "removed" if there else "was not there"))
             continue
         if not os.path.isdir(folder):
             os.makedirs(folder)
@@ -65,6 +72,8 @@ def main():
         return int(failed)
     print("\nChecking this computer:")
     code = subprocess.call([sys.executable, os.path.join(HERE, "run.py"), "doctor", "--quick"])
+    if code:
+        print("\nPut right what is marked FIX above. After that:")
     print(
         "\nStart a new session with your agent and ask for a mock interview, or run:\n  %s %s"
         % ("py" if os.name == "nt" else "python3", os.path.join(HERE, "run.py"))

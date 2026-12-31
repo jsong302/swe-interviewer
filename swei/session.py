@@ -6,6 +6,7 @@ shown only if it still fits what the candidate is doing."""
 from __future__ import annotations
 
 import difflib
+import hashlib
 import json
 import random
 import re
@@ -36,6 +37,11 @@ def small_diff(old: str, new: str) -> list[list[str]]:
     for x in list(difflib.unified_diff(old.rstrip().splitlines(), new.rstrip().splitlines(), lineterm="", n=3))[2:]:
         out.append(["@", ""] if x.startswith("@@") else [x[:1] or " ", x[1:]])
     return out[1:] if out and out[0][0] == "@" else out
+
+
+def _mark(code: str | dict[str, str]) -> str:
+    """Tells whether a result still belongs to the code on screen."""
+    return hashlib.sha256(json.dumps(code, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def _calls(shown: str) -> list[str]:
@@ -438,7 +444,7 @@ class Session:
             self.busy = ""
             self.d["runs"] = [
                 *self.d["runs"][-40:],
-                {"problem": p.id, "stage": stage, "rows": rows, "fatal": fatal, "at": round(self.elapsed(), 1)},
+                {"problem": p.id, "stage": stage, "code": _mark(code), "rows": rows, "fatal": fatal, "at": round(self.elapsed(), 1)},
             ]
             good, what = sum(r["ok"] for r in rows), "visible tests" if p.round == "assist" else "examples"
             self._say(
@@ -485,6 +491,7 @@ class Session:
                     "problem": p.id,
                     "at": round(self.elapsed(), 1),
                     "text": text,
+                    "code": _mark(code),
                     "typed": typed,
                     "result": shown,
                     "error": error,
@@ -940,6 +947,10 @@ class Session:
                         out["passed"] = [s["ok"] for s in d["submits"][-len(p.stages) :]]
                         out["helping"] = self.helping is not None
                     item["own"] = next((o for o in reversed(d["own"]) if o["problem"] == p.id), None)
+                    now = _mark(d["code"] if p.round == "assist" else d["code"][p.id])
+                    for k in ("run", "own"):
+                        if item[k]:
+                            item[k] = {**item[k], "stale": item[k].get("code") != now}
                 if p.round == "review" and d["part"] == 2:
                     r = p.data["review"]
                     item["review"] = {"title": r["title"], "context": r["context"], "file": r["file"][lang], "diff": r["diff"][lang]}
@@ -948,6 +959,7 @@ class Session:
             out["finished"] = d["round"] in ("live", "review") and self._finished()
             if not live:
                 out["report"], out["tutor"], out["self"] = d["report"], d["tutor"], d.get("self")
+                out["unreached"] = prompts.unreached(d, self.problems)
                 out["canReview"] = self.agent is not None and not (d["report"] or {}).get("judged", True)
                 out["finals"] = (
                     [

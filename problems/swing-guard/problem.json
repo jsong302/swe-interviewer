@@ -193,9 +193,9 @@
   }
  ],
  "checklist": [
-  "Works out the cost of a steady one-way market, not only of a flat one",
+  "Stays fast in a steady one-way market, not only in a flat one",
   "Handles a price that is older than the window but still in force",
   "Starts with no history after a pause, including the prices that were ignored",
-  "Tests each boundary: `t - window`, exactly `limit`, and `t + cooldown`"
+  "Gets each boundary right: `t - window`, exactly `limit`, and `t + cooldown`"
  ]
 }
