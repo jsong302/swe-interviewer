@@ -1,0 +1,271 @@
+{
+ "id": "replay-settings",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "code",
+ "title": "Settings for a replay",
+ "about": "Repair a helper that changes a few settings for a while and then puts them back.",
+ "topics": [
+  "Python",
+  "Debugging"
+ ],
+ "opening": "Walk me through what `changed` does today, from the `with` line to the end of the block.",
+ "hints": [
+  "The block inside `with` raises an exception. At which line of `changed` does that exception appear?",
+  "Compare a setting that was `None` before with one that was not there at all. What does `before` hold for each?",
+  "What must be put back, and what must be left alone, if the block also wrote to other settings?"
+ ],
+ "probes": [
+  "Why not copy the whole dictionary at the start and put the copy back?",
+  "Another thread reads the settings during the block. What does it see?",
+  "What if a setting is a list, and the block appends to it?",
+  "How would you write the same thing as a class?"
+ ],
+ "checklist": [
+  "Puts the settings back on every way out of the block, and can say how the exception reaches the helper",
+  "Lets the exception go on to the caller",
+  "Tells a setting that was missing from one that was `None`",
+  "Restores only the named settings and keeps what the block wrote to others"
+ ],
+ "entry": {
+  "python": "run"
+ },
+ "starter": {
+  "python": "from contextlib import contextmanager\n\n\n@contextmanager\ndef changed(settings, changes):\n    \"\"\"Changes some settings for the length of a `with` block.\"\"\"\n    before = {name: settings.get(name) for name in changes}\n    settings.update(changes)\n    yield\n    settings.update(before)\n\n\n# The code below connects your work to the tests. Leave it as it is.\ndef run(settings, blocks, fails):\n    inside = {}\n\n    def enter(depth):\n        if depth == len(blocks):\n            inside.update(settings)\n            if fails:\n                raise RuntimeError(\"the replay failed\")\n            return\n        changes, written = blocks[depth]\n        with changed(settings, changes):\n            settings.update(written)\n            enter(depth + 1)\n\n    try:\n        enter(0)\n        outcome = \"finished\"\n    except RuntimeError:\n        outcome = \"failed\"\n    return {\"inside\": inside, \"outcome\": outcome, \"after\": settings}\n"
+ },
+ "stages": [
+  {
+   "title": "Settings for a replay",
+   "prompt": "A replay tool runs old market data through a live service with slightly different settings. `with changed(settings, changes):` should set every name in `changes` for the length of the block, and then put things back.\n\nTwo faults are reported. After a replay that failed, the service went on with the replay's settings. And after some replays that went well, settings with the value `None` appeared that nobody had created.\n\nRepair `changed` so that it keeps these rules, however the block ends:\n\nEach name in `changes` gets back the value it had before the block, even if the block wrote to that name too. The old value may be `None`.\n\nA name in `changes` that did not exist before is removed again.\n\nWhat the block wrote to any other name stays.\n\nAn exception from the block reaches the caller. Blocks may be nested, even with the same names.\n\nThe tests call `run(settings, blocks, fails)` in the starter code. Every entry of `blocks` is a pair: the changes for one `with` block, and what that block then writes to the settings itself. The first pair is the outermost block. If `fails` is true, the innermost block raises an exception at its end. `run` returns the settings as seen in the innermost block, the outcome, and the settings afterwards. Values are whole numbers or `None`.",
+   "signatures": {
+    "python": "changed(settings, changes) -> a context manager\nrun(settings, blocks, fails) -> dict"
+   },
+   "examples": [
+    {
+     "args": [
+      {
+       "limit": 100,
+       "speed": 1
+      },
+      [
+       [
+        {
+         "limit": 5
+        },
+        {
+         "seen": 7
+        }
+       ]
+      ],
+      false
+     ],
+     "expected": {
+      "inside": {
+       "limit": 5,
+       "speed": 1,
+       "seen": 7
+      },
+      "outcome": "finished",
+      "after": {
+       "limit": 100,
+       "speed": 1,
+       "seen": 7
+      }
+     }
+    },
+    {
+     "args": [
+      {
+       "limit": 100,
+       "speed": 1
+      },
+      [
+       [
+        {
+         "limit": 5
+        },
+        {}
+       ]
+      ],
+      true
+     ],
+     "expected": {
+      "inside": {
+       "limit": 5,
+       "speed": 1
+      },
+      "outcome": "failed",
+      "after": {
+       "limit": 100,
+       "speed": 1
+      }
+     }
+    },
+    {
+     "args": [
+      {
+       "limit": 100
+      },
+      [
+       [
+        {
+         "speed": 9
+        },
+        {}
+       ]
+      ],
+      false
+     ],
+     "expected": {
+      "inside": {
+       "limit": 100,
+       "speed": 9
+      },
+      "outcome": "finished",
+      "after": {
+       "limit": 100
+      }
+     }
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      {},
+      [],
+      true
+     ],
+     "expected": {
+      "inside": {},
+      "outcome": "failed",
+      "after": {}
+     }
+    },
+    {
+     "args": [
+      {
+       "limit": null
+      },
+      [
+       [
+        {
+         "limit": 5
+        },
+        {}
+       ]
+      ],
+      false
+     ],
+     "expected": {
+      "inside": {
+       "limit": 5
+      },
+      "outcome": "finished",
+      "after": {
+       "limit": null
+      }
+     }
+    },
+    {
+     "args": [
+      {
+       "limit": null
+      },
+      [
+       [
+        {
+         "limit": 5
+        },
+        {
+         "limit": 6,
+         "speed": 2
+        }
+       ]
+      ],
+      true
+     ],
+     "expected": {
+      "inside": {
+       "limit": 6,
+       "speed": 2
+      },
+      "outcome": "failed",
+      "after": {
+       "limit": null,
+       "speed": 2
+      }
+     }
+    },
+    {
+     "args": [
+      {
+       "limit": 1
+      },
+      [
+       [
+        {
+         "limit": 2
+        },
+        {}
+       ],
+       [
+        {
+         "limit": 3,
+         "speed": 4
+        },
+        {
+         "limit": 8
+        }
+       ]
+      ],
+      true
+     ],
+     "expected": {
+      "inside": {
+       "limit": 8,
+       "speed": 4
+      },
+      "outcome": "failed",
+      "after": {
+       "limit": 1
+      }
+     }
+    },
+    {
+     "args": [
+      {
+       "limit": 1
+      },
+      [
+       [
+        {
+         "speed": 2
+        },
+        {}
+       ],
+       [
+        {
+         "speed": null
+        },
+        {}
+       ]
+      ],
+      false
+     ],
+     "expected": {
+      "inside": {
+       "limit": 1,
+       "speed": null
+      },
+      "outcome": "finished",
+      "after": {
+       "limit": 1
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

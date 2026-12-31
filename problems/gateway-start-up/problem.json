@@ -1,0 +1,36 @@
+{
+ "id": "gateway-start-up",
+ "round": "language",
+ "kind": "predict",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Gateway start-up",
+ "about": "Follow a gateway as its parts start and stop, with a good limit and with bad ones.",
+ "topics": [
+  "C++",
+  "Object-oriented design",
+  "Debugging"
+ ],
+ "prompt": "This program starts a gateway to an exchange three times, with a different limit each time. Every part prints a plus sign when it starts and a minus sign when it stops.\n\nWrite exactly what it prints. Then be ready to explain each line.",
+ "output": "+L+F+O+G run -G-O-F-K-L\n+L+F+O+G-O-F-K-L stop\n+L+F-F-K-L stop\n",
+ "opening": "Take the first pass of the loop, with a limit of 5. What is the very first thing that is printed?",
+ "hints": [
+  "Which decides the order of the parts: the constructor, or the class itself?",
+  "At the moment of each `throw`, make a list of the objects that are already complete.",
+  "When does a destructor run for an object whose constructor did not finish?"
+ ],
+ "probes": [
+  "What would the compiler have told you about this constructor, if you had asked for warnings?",
+  "What if `~Gateway` were the place where the session logs out from the exchange?",
+  "When exactly is the word `stop` printed, compared with the clean-up?",
+  "How would you change the class so that a bad limit cannot leave anything half done?"
+ ],
+ "checklist": [
+  "Says that the base comes first, then the members in the order they are declared, whatever the constructor lists",
+  "Says that everything complete is destroyed in the reverse order",
+  "Says that `~Gateway` does not run when the constructor of `Gateway` throws, but its base and finished parts are destroyed",
+  "Sees that with -1 the exception comes before `orders` is built, so only `feed` and the base are cleaned up",
+  "Places the clean-up before the body of the `catch`"
+ ]
+}

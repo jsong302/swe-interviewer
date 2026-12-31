@@ -1,0 +1,35 @@
+{
+ "id": "feed-to-strategy-queue",
+ "round": "language",
+ "kind": "explain",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Feed to strategy queue",
+ "about": "Judge a small queue that carries quotes from the feed thread to the strategy thread.",
+ "topics": [
+  "C++",
+  "Concurrency",
+  "Data structures"
+ ],
+ "prompt": "This queue carries quotes from the thread that reads the market feed to the thread that trades. Exactly one thread calls `push`, and exactly one other thread calls `pop`.\n\nIt ran for a year on x86 servers with no complaint. After a move to ARM servers, the strategy very rarely acts on a quote whose price belongs to a much older message.\n\nExplain how that can happen, and what you would change.",
+ "opening": "Suppose the queue is empty. Talk me through one quote, from the call to `push` until the strategy holds it.",
+ "hints": [
+  "Which of the shared data in this class is atomic, and which is not?",
+  "Suppose the strategy sees the new value of `tail_`. What else has it been promised at that moment, and by which line?",
+  "Each index is written by one thread and read by the other. For each one, say what the reader does next because of the value it read."
+ ],
+ "probes": [
+  "Would marking the indexes `volatile` help?",
+  "What would your change cost in machine code on x86, and on ARM?",
+  "How would you look for this kind of fault before release, if the servers never show it?",
+  "With your change in place, which reads can still be relaxed, and why?"
+ ],
+ "checklist": [
+  "Says that a quote in `slots_` is ordinary memory, so nothing in this code orders it with the indexes: a data race",
+  "Makes the store to `tail_` in `push` a release and the load of `tail_` in `pop` an acquire, and says what the pair guarantees",
+  "Sees that `head_` needs the same pair, so that `push` cannot reuse a slot that is still being read",
+  "Explains why x86 can hide the fault for a year, and that the compiler may still reorder there",
+  "Says that a thread may read its own index relaxed"
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "id": "orders-kept-all-day",
+ "round": "language",
+ "kind": "explain",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Orders kept all day",
+ "about": "Explain a slow moment that a profile shows in a list of orders kept until the close.",
+ "topics": [
+  "C++",
+  "Performance",
+  "Data structures"
+ ],
+ "prompt": "This list holds every order of the day until the close. The author wrote a move constructor for `Order`, so that the list could grow cheaply.\n\nThe profile says otherwise. Now and then one call to `add` takes several milliseconds, and nearly all of that time is in the copy constructor of `Order`.\n\nWhy does this happen, and what would you change? Say also what a caller of `add` must be careful about.",
+ "opening": "What happens inside `orders_` when an order is added and there is no room left?",
+ "hints": [
+  "The list has to carry its orders to a larger block of memory. Which two ways does it have to do that?",
+  "Suppose the 500th order fails while it is being carried over. What state must the list be left in?",
+  "Compare what the class tells the compiler about its two constructors. What does it leave unsaid?"
+ ],
+ "probes": [
+  "How would you make sure that nobody brings the problem back next year?",
+  "`add` returns a reference. For how long may the caller use it?",
+  "What would `reserve` solve here, and what would it leave unsolved?",
+  "What would happen if `Order` could not be copied at all?"
+ ],
+ "checklist": [
+  "Says that a full vector allocates a larger block and carries every order over, so one `add` now and then is slow",
+  "Explains that the vector copies because the move constructor is not `noexcept`, and that this protects its promise to stay unchanged if adding fails",
+  "Fixes it with `noexcept`, or by letting the compiler write the move, and checks it with a `static_assert`",
+  "Warns that a reference returned by `add` is no longer valid after the vector grows",
+  "Says what `reserve` can and cannot do when the number of orders is not known"
+ ]
+}

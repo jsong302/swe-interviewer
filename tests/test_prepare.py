@@ -137,7 +137,7 @@ def test_the_wording_uses_the_names_and_values_of_the_language(tmp_path):
 
 @pytest.mark.parametrize("lang", ["python", "java", "cpp"])
 def test_every_example_can_be_typed_back_as_it_is_shown(lang):
-    for p in load_all(SHIPPED).values():
+    for p in (p for p in load_all(SHIPPED).values() if lang in p.langs):
         for case in (c for s in p.stages for c in s["examples"]):
             shown = prompts.show_case(p.data["entry"], case, lang)
             back = prompts.read_case(p.data["entry"], shown, lang)

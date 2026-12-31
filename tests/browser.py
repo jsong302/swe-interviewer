@@ -212,6 +212,8 @@ with sync_playwright() as pw:
         shot("review-locked")
         type_code(p.source("ref", lang))
         expect(pg.get_by_text("This is from before your last change.").first).to_be_visible()
+        app.session._say("system", "An update before the change is saved.")
+        expect(pg.get_by_text("An update before the change is saved.")).to_be_visible()
         pg.get_by_role("tab", name="Try your own input").click()
         expect(pg.locator(".score")).to_contain_text("before your last change")
         last = app.session.d["runs"][-1]  # as when the first example never ends
@@ -262,7 +264,7 @@ with sync_playwright() as pw:
         expect(pg.locator("section")).to_contain_text(every["price-ripple"].data["about"])
         shot("topics")
         pg.locator("#topic").select_option("Concurrency")
-        expect(pg.locator("section .item")).to_have_count(2)
+        expect(pg.locator("section .item")).to_have_count(sum("Concurrency" in p.data["topics"] for p in every.values()))
         pg.get_by_role("button", name="Start Open order exposure").click()  # of another round than the one chosen
         expect(pg.get_by_text("Part 1 of 2")).to_be_visible()
         assert app.session.problem.id == "open-order-exposure"
@@ -385,6 +387,43 @@ with sync_playwright() as pw:
         expect(pg.get_by_role("heading", name="What the model changes")).to_be_visible()
         shot("assist-debrief")
 
+    elif round_ == "language":
+        pg.get_by_role("radio", name="Language questions", exact=False).click()
+        assert not pg.get_by_role("radio", name="Generate new").count()
+        begin("Start 20-minute")
+        s = app.session
+        expect(pg.get_by_text("Question 1 of 6").first).to_be_visible()
+        for i, p in enumerate(s.problems):
+            expect(pg.get_by_role("heading", name=p.data["title"], exact=True)).to_be_visible()
+            if i < 5:
+                assert s.problems[i + 1].data["title"] not in pg.inner_text("#app")
+            say(f"For question {i + 1} I would first say what the language promises.")
+            expect(pg.locator(".chat .y")).to_have_count(i + 1)
+            if p.kind == "predict":
+                box = pg.get_by_label("What does it print?")
+                box.fill(p.data["output"] if i == 1 else "nothing at all")
+            elif p.kind == "code" and i == 2:
+                type_code(p.source("ref", lang))
+                click("Submit")
+                expect(pg.get_by_text("Submitted. You can submit again")).to_be_visible(timeout=60000)
+            shot(f"language-{i + 1}")
+            if i < 5:
+                click("Next question")
+        expect(pg.get_by_role("button", name="Next question")).to_have_count(0)
+        pg.get_by_role("tab", name="Question 2", exact=True).click()
+        expect(pg.get_by_label("What does it print?")).to_have_value(s.problems[1].data["output"])
+        assert pg.evaluate("closeAll()") is True and not app.stopping.is_set()  # not during an interview
+        finish()
+        assert [f["ok"] for f in s.d["finals"]] == [False, True, True, False, False, False]
+        expect(pg.locator(".sc .ok").first).to_have_text("Right")
+        expect(pg.get_by_role("heading", name="It prints")).to_have_count(1)
+        pg.get_by_text("What a strong candidate does").click()
+        expect(pg.locator("details h3")).to_have_count(6)
+        shot("language-debrief")
+        click("Show model answer")
+        expect(pg.locator(".ans")).to_have_count(6)
+        shot("language-answers")
+
     elif round_ == "offline":
         expect(pg.get_by_text("No AI agent was found")).to_be_visible()
         pg.get_by_role("radio", name="Debug and code review", exact=False).click()
@@ -420,6 +459,7 @@ with sync_playwright() as pw:
             ("System design", "Start 45-minute"),
             ("AI-assisted coding", "Start 60-minute"),
             ("Timed online test", "Start 75-minute"),
+            ("Language questions", "Start 20-minute"),
         ):
             pg.reload()
             pg.get_by_role("radio", name=name, exact=False).click()

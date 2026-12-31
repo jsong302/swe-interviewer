@@ -1,0 +1,35 @@
+{
+ "id": "quote-passed-around",
+ "round": "language",
+ "kind": "predict",
+ "languages": [
+  "cpp"
+ ],
+ "title": "A quote passed around",
+ "about": "Work out how often a small quote object is duplicated on its way through a program.",
+ "topics": [
+  "C++",
+  "Performance"
+ ],
+ "prompt": "This program passes a small quote object through functions and a container. It counts how often the copy constructor and the move constructor run in each step.\n\nWrite exactly what it prints. Then be ready to explain each line.",
+ "output": "A 0 0\nB 1 1\nC 0 1\nD 1 0\nE 6 0\nF 3 6\n",
+ "opening": "Start with the line marked A. Which constructors run there?",
+ "hints": [
+  "For each call, ask separately how the parameter is made and how the result is made.",
+  "What is the type of `std::move(fixed)`, and which constructor can accept it?",
+  "Where do the values between the braces live before the vector has them?"
+ ],
+ "probes": [
+  "Which of these steps would change if the move constructor did not exist?",
+  "How would you fill the vector with fewer constructor calls?",
+  "What would you write in the loop if the function only needed to read the quote?",
+  "Where would you expect a compiler to have a choice, and does this program contain such a place?"
+ ],
+ "checklist": [
+  "Gets A right: returning an unnamed temporary builds the object in place, so nothing runs that is counted",
+  "Says that a parameter passed by value is moved when it is returned, and that this move cannot be left out",
+  "Explains that moving from a `const` object copies it",
+  "Counts two copies per element for the vector: one into the list in braces, and one out of it",
+  "Adds up the loop: one copy and two moves for each quote"
+ ]
+}

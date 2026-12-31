@@ -51,6 +51,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}p code,li code,.m code{backgroun
 .point{display:flex;gap:12px;align-items:baseline;justify-content:space-between}.point.more{padding:5px 0}.item details{margin-top:6px}
 .own p{margin:0 0 8px}.own textarea{height:104px;font-size:13px}.own .below{margin-top:8px}
 .ok{color:#0a6b3d;font-weight:600}.bad{color:#b3261e;font-weight:600}
+.predict{border-top:1px solid #c9cbd0;background:#fff;flex:none}.predict textarea{display:block;border:0;border-radius:0;height:170px;resize:none;padding:12px 18px;font-size:14px}
 .act{display:flex;flex-wrap:wrap;gap:10px;padding:12px 18px;border-top:1px solid #dcdde1;flex:none;align-items:center;background:#fff}.act .mut{margin-left:auto}
 .talk{overflow:hidden!important}.chat{flex:1;display:flex;flex-direction:column;gap:13px;overflow:auto;min-height:120px;padding-right:4px}.chat>:first-child{margin-top:auto}
 .m{padding:10px 13px;border-radius:9px;max-width:92%;overflow-wrap:anywhere}.m p:last-child{margin:0}.i{background:#e9eaec;align-self:flex-start}.y{background:#141517;color:#f7f7f8;align-self:flex-end;white-space:pre-wrap}.hint{background:#fff;border:1px solid #ff4f00}

@@ -21,8 +21,11 @@ ROUNDS = {
     "review": "Debug and code review",
     "design": "System design",
     "assist": "AI-assisted coding",
+    "language": "Language questions",
 }
-MINUTES = {"live": 45, "test": 75, "review": 30, "design": 45, "assist": 60}
+KINDS = ("explain", "predict", "code")  # of language questions
+NEW = tuple(r for r in ROUNDS if r != "language")  # rounds that an agent may write a question for
+MINUTES = {"live": 45, "test": 75, "review": 30, "design": 45, "assist": 60, "language": 20}
 LANGS = ("python", "java", "cpp")
 NAMES = {"python": "Python", "java": "Java", "cpp": "C++"}
 FILES = {"python": ("py",), "java": ("java",), "cpp": ("h", "cpp")}
@@ -36,10 +39,17 @@ def lang_of(name: str) -> str:
 RANDOM_CASES = 200
 # What a candidate can filter by. Broad on purpose: a topic must not say how to solve a problem.
 TOPICS = (
+    "Java", "Python", "C++",
     "Data structures", "Algorithms", "Object-oriented design", "Performance", "Concurrency", "Networking", "Databases and storage",
     "Distributed systems", "System design", "Debugging", "Code review", "Large codebases", "Parsing text", "Numbers and rounding",
 )  # fmt: skip
-USUAL = {"live": "Data structures", "test": "Algorithms", "review": "Debugging", "design": "System design", "assist": "Large codebases"}
+USUAL = {
+    "live": "Data structures",
+    "test": "Algorithms",
+    "review": "Debugging",
+    "design": "System design",
+    "assist": "Large codebases",
+}  # a language question is about its language
 OPEN = 5  # tests of each stage that the candidate can read
 OPEN_SEED = 10**9 + 7  # no session draws its hidden cases with this one
 
@@ -72,13 +82,23 @@ class Problem:
         return self.data["round"]
 
     @property
+    def kind(self) -> str:
+        """Of a language question: explain, predict (what a program prints) or code. Empty in the other rounds."""
+        return self.data["kind"] if self.round == "language" else ""
+
+    @property
+    def spoken(self) -> bool:
+        """Whether the opening question, hints and follow-ups belong to the whole problem and not to a stage."""
+        return self.round in ("design", "assist", "language")
+
+    @property
     def stages(self) -> list[dict[str, Any]]:
         return self.data.get("stages", [])
 
     @property
     def topics(self) -> list[str]:
         """Programming concepts. A question from before there was a fixed list gets the usual one of its round."""
-        return [t for t in TOPICS if t in (self.data.get("topics") or [])] or [USUAL[self.round]]
+        return [t for t in TOPICS if t in (self.data.get("topics") or [])] or [USUAL.get(self.round) or NAMES[self.langs[0]]]
 
     @property
     def tol(self) -> float:
@@ -99,7 +119,7 @@ class Problem:
         text = re.sub(r"\bnull \(`None` in Python\)", null, text)
         text = re.sub(r"(`\w+`(?: and `\w+`)*) \((`\w+`(?: and `\w+`)*) in Python\)", r"\2" if lang == "python" else r"\1", text)
         text = re.sub(r"(`[a-z]+(?:_[a-z]+)+`) / (`[a-z]+[A-Z]\w*`)", r"\1" if lang == "python" else r"\2", text)
-        if lang == "java" or self.round == "design":
+        if lang == "java" or self.round in ("design", "language"):
             return text
         names = {"true": "True", "false": "False", "null": "None", **self._renamed} if lang == "python" else {"null": "std::nullopt"}
         own = lambda m: re.sub(r"\b[a-z]\w*", lambda w: names.get(w[0], w[0]), m[0]) if m[0][0] == "`" else null  # noqa: E731
@@ -109,6 +129,9 @@ class Problem:
     def answering(self) -> set[str]:
         """The methods that return something. For the others an example shows no result."""
         given = {m for s in self.stages for m in re.findall(r"(\w+)\([^)]*\) -> (?!None)", s.get("signatures", {}).get("python", ""))}
+        if self.round == "language" and self.langs != ["python"]:
+            text = "\n".join(x for s in self.stages for x in s.get("signatures", {}).values())
+            return {name for kind, name in re.findall(r"([\w>\]]+)[&*]? (\w+)\(", text) if kind != "void"}
         code = self.files("repo", "python").get(self.entry_file("python"), "") if self.round == "assist" else ""
         return given | set(re.findall(r"def (\w+)\([^)]*\) -> (?!None)", code))
 
@@ -144,6 +167,15 @@ class Problem:
         """What the finished repo changes, as a diff."""
         return diff_files(self.files("repo", lang), self.files("fixed", lang))
 
+    @property
+    def judge_lang(self) -> str:
+        """The language whose reference gives the expected answers."""
+        return "python" if self.round != "language" else self.langs[0]
+
+    def shown(self, lang: str) -> str:
+        """The code on screen of a question to explain or to predict."""
+        return self.source({"predict": "program", "explain": "snippet"}.get(self.kind, ""), lang) if self.kind != "code" else ""
+
     def reference(self, lang: str) -> str | dict[str, str]:
         return self.files("fixed", lang) if self.round == "assist" else self.source("ref", lang)
 
@@ -157,7 +189,7 @@ class Problem:
             "id": d["id"],
             "round": d["round"],
             "title": d["title"],
-            "about": d.get("about") or first_sentence(d["prompt"] if d["round"] == "design" else d["stages"][0]["prompt"]),
+            "about": d.get("about") or first_sentence(d.get("prompt") or d["stages"][0]["prompt"]),
             "topics": self.topics,
             "languages": self.langs,
             "origin": d.get("origin", "shipped"),
@@ -205,7 +237,7 @@ class Problem:
             raise ProblemError("The test-case maker did not make a case every time it was asked.")
         big = [dict(c, large=True) for c in make_cases(self.path / "gen.py", stage + 1, seed, 1, True)] if large else []
         todo = edge + drawn + big
-        out = runner.run_solution("python", self.reference("python"), self.data["entry"], todo, 60)
+        out = runner.run_solution(self.judge_lang, self.reference(self.judge_lang), self.data["entry"], todo, 60)
         if out.fatal or len(out.results) != len(todo) or any("error" in r for r in out.results):
             raise ProblemError("The reference solution did not finish every test case.")
         for c, r in zip(todo, out.results):

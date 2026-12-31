@@ -1,0 +1,325 @@
+{
+ "id": "borrowed-order-objects",
+ "round": "language",
+ "kind": "code",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Borrowed order objects",
+ "about": "Write the small class that looks after an order object borrowed from a pool.",
+ "topics": [
+  "C++",
+  "Object-oriented design",
+  "Data structures"
+ ],
+ "entry": {
+  "java_class": "OwnerTest"
+ },
+ "starter": {
+  "cpp": "#include <array>\n#include <deque>\n#include <optional>\n#include <type_traits>\n#include <utility>\n#include <vector>\n\n// Given: the pool. Leave this part as it is.\nclass OrderPool;\n\nstruct Order {\n    int id;\n    OrderPool& pool;\n    bool out = true;\n};\n\nclass OrderPool {\npublic:\n    Order* borrow(int id) {\n        ++out_;\n        return &orders_.emplace_back(Order{id, *this});\n    }\n    // The order must be out. Giving it back a second time counts as a fault.\n    void giveBack(Order* order) {\n        if (order->out) --out_;\n        else ++faults_;\n        order->out = false;\n    }\n    int out() const { return out_; }  // orders that are not back yet\n    int faults() const { return faults_; }\n\nprivate:\n    std::deque<Order> orders_;\n    int out_ = 0;\n    int faults_ = 0;\n};\n\n// Yours to write.\nclass OrderOwner {\npublic:\n    OrderOwner() = default;               // owns nothing\n    explicit OrderOwner(Order* order) {}  // owns `order` from now on\n    Order* get() const { return nullptr; }\n};\n\n// Given: the tests call this class. It keeps three boxes, and each box is one OrderOwner.\nclass OwnerTest {\npublic:\n    int borrow(int box, int id) { boxes_.at(box) = OrderOwner(pool_.borrow(id)); return pool_.out(); }\n    int hand(int from, int to) { boxes_.at(to) = std::move(boxes_.at(from)); return pool_.out(); }\n    int finish(int from) {\n        { const OrderOwner last(std::move(boxes_.at(from))); }\n        return pool_.out();\n    }\n    std::vector<std::optional<int>> ids() const {\n        std::vector<std::optional<int>> all;\n        for (const OrderOwner& box : boxes_) all.push_back(box.get() ? std::optional(box.get()->id) : std::nullopt);\n        return all;\n    }\n    int faults() const { return pool_.faults(); }\n    bool copies() const { return std::is_copy_constructible_v<OrderOwner> || std::is_copy_assignable_v<OrderOwner>; }\n\nprivate:\n    OrderPool pool_;\n    std::array<OrderOwner, 3> boxes_;\n};\n"
+ },
+ "stages": [
+  {
+   "title": "Borrowed order objects",
+   "prompt": "To avoid allocating memory while trading, order objects are borrowed from a pool and must be given back to it. Write `OrderOwner`, a class that looks after one borrowed order. Write it yourself: do not use the smart pointers of the standard library.\n\nRules:\n\nA new `OrderOwner` owns nothing, or the order that it is given. That order is never a null pointer. `get()` returns the order that it owns, or a null pointer if it owns nothing.\n\nAn owner gives its order back with `order->pool.giveBack(order)` when the owner is destroyed, and when another owner is handed over to it, even an empty one. Every borrowed order goes back exactly once.\n\nAn owner can hand its order over to another owner with `std::move`, both to a new owner and to one that exists already. Afterwards the first one owns nothing. If it owned nothing before, then the other one now owns nothing either. Handing an order over from an owner to itself changes nothing.\n\nTwo owners never own the same order, so it must not be possible to copy an owner: such code must not compile.\n\nThe pool, and the class `OwnerTest` that the tests call, are given in the code. `borrow` puts a new owner in a box, `hand` hands one box over to another, and `finish` hands a box over to an owner that is then destroyed. All three return the number of orders that are not back yet. `ids` lists the order id in each of the three boxes, with null for an empty one. `faults` counts the orders that were given back twice, and `copies` says whether an owner can be copied.",
+   "signatures": {
+    "cpp": "class OrderOwner {\n    OrderOwner();\n    explicit OrderOwner(Order* order);\n    Order* get() const;\n    // and whatever else the rules need\n};\n\n// Given in OwnerTest:\nint borrow(int box, int id)\nint hand(int from, int to)\nint finish(int from)\nstd::vector<std::optional<int>> ids() const\nint faults() const\nbool copies() const"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "borrow",
+       [
+        0,
+        7
+       ]
+      ],
+      [
+       "borrow",
+       [
+        0,
+        8
+       ]
+      ],
+      [
+       "ids",
+       []
+      ],
+      [
+       "faults",
+       []
+      ]
+     ],
+     "expected": [
+      1,
+      1,
+      [
+       8,
+       null,
+       null
+      ],
+      0
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "borrow",
+       [
+        0,
+        7
+       ]
+      ],
+      [
+       "hand",
+       [
+        0,
+        1
+       ]
+      ],
+      [
+       "ids",
+       []
+      ],
+      [
+       "finish",
+       [
+        1
+       ]
+      ],
+      [
+       "ids",
+       []
+      ],
+      [
+       "faults",
+       []
+      ]
+     ],
+     "expected": [
+      1,
+      1,
+      [
+       null,
+       7,
+       null
+      ],
+      0,
+      [
+       null,
+       null,
+       null
+      ],
+      0
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "copies",
+       []
+      ],
+      [
+       "borrow",
+       [
+        2,
+        5
+       ]
+      ],
+      [
+       "ids",
+       []
+      ]
+     ],
+     "expected": [
+      false,
+      1,
+      [
+       null,
+       null,
+       5
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "borrow",
+       [
+        0,
+        3
+       ]
+      ],
+      [
+       "hand",
+       [
+        0,
+        0
+       ]
+      ],
+      [
+       "ids",
+       []
+      ],
+      [
+       "finish",
+       [
+        0
+       ]
+      ],
+      [
+       "faults",
+       []
+      ]
+     ],
+     "expected": [
+      1,
+      1,
+      [
+       3,
+       null,
+       null
+      ],
+      0,
+      0
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "borrow",
+       [
+        0,
+        3
+       ]
+      ],
+      [
+       "borrow",
+       [
+        1,
+        4
+       ]
+      ],
+      [
+       "hand",
+       [
+        0,
+        1
+       ]
+      ],
+      [
+       "ids",
+       []
+      ],
+      [
+       "faults",
+       []
+      ]
+     ],
+     "expected": [
+      1,
+      2,
+      1,
+      [
+       null,
+       3,
+       null
+      ],
+      0
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "borrow",
+       [
+        0,
+        3
+       ]
+      ],
+      [
+       "hand",
+       [
+        1,
+        0
+       ]
+      ],
+      [
+       "ids",
+       []
+      ],
+      [
+       "faults",
+       []
+      ]
+     ],
+     "expected": [
+      1,
+      0,
+      [
+       null,
+       null,
+       null
+      ],
+      0
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "finish",
+       [
+        0
+       ]
+      ],
+      [
+       "hand",
+       [
+        1,
+        1
+       ]
+      ],
+      [
+       "faults",
+       []
+      ]
+     ],
+     "expected": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ ],
+ "opening": "Before you write any code: at which moments can an order have to go back to the pool?",
+ "hints": [
+  "List the moments when an owner stops owning its order. Is there one place in the code for each?",
+  "After an order has been handed over, what will the destructor of the first owner see?",
+  "Try your code with an owner that is handed its own order. What is left in it, step by step?"
+ ],
+ "probes": [
+  "What could go wrong if handing over an order were allowed to throw?",
+  "How large is your class, and what does it cost compared with a plain pointer?",
+  "Which class of the standard library could do this job, and what would you give it?",
+  "What must be true about the lifetime of the pool?"
+ ],
+ "checklist": [
+  "Gives the order back in the destructor, and only if there is one",
+  "Leaves the first owner empty when an order is handed over",
+  "Gives back the old order when an owner that already has one receives another",
+  "Makes copying an owner a compile error",
+  "Handles an owner that is handed its own order, and marks the move operations `noexcept`"
+ ]
+}

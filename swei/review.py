@@ -112,7 +112,9 @@ def clean(d: dict[str, Any], raw: dict[str, Any], problems: list[Problem]) -> di
                 dropped += 1
         return out
 
-    points = [c for p in problems for c in p.points(d["language"])]
+    points = [
+        c | ({"of": p.id, "area": p.data["title"]} if p.round == "language" else {}) for p in problems for c in p.points(d["language"])
+    ]
     out = {
         "summary": str(raw.get("summary", "")),
         "ratings": ratings,
@@ -129,6 +131,16 @@ def clean(d: dict[str, Any], raw: dict[str, Any], problems: list[Problem]) -> di
             {"title": x["title"], "why": x["why"], "severity": x["severity"], "lines": x["lines"][d["language"]], **m}
             for x, m in zip(issues, marks(raw.get("issues"), len(issues), "found"))
         ]
+    return out
+
+
+def _shares(d: dict[str, Any], rep: dict[str, Any]) -> list[float]:
+    """How much of each language question they had, from 0 to 1. What ran decides about code; elsewhere the points count too."""
+    out = []
+    for f in d["finals"]:
+        marks = [SEEN.get(c["seen"], 0.0) for c in rep["checklist"] if c.get("of") == f["problem"]]
+        talked = sum(marks) / len(marks) if marks else 0.0
+        out.append(talked if f["kind"] == "explain" else (0.7 if f["ok"] else 0.0) + 0.3 * talked)
     return out
 
 
@@ -159,6 +171,10 @@ def verdict(d: dict[str, Any], rep: dict[str, Any]) -> int | None:
         share = sum(every) / len(every)
         fixed = bool(solved)
         v = 3 if fixed and sum(must) == len(must) and share >= 0.7 else 2 if fixed and share >= 0.5 else 1 if fixed or share >= 0.5 else 0
+        v += min(0, adjust)
+    elif d["round"] == "language":
+        share = sum(had := _shares(d, rep)) / len(had)
+        v = 3 if share >= 0.75 else 2 if share >= 0.6 else 1 if share >= 0.35 else 0
         v += min(0, adjust)
     else:
         got = [SEEN.get(c["seen"], 0) for c in rep["checklist"]]
@@ -191,6 +207,15 @@ def how_they_worked(d: dict[str, Any]) -> str:
 def result_lines(d: dict[str, Any]) -> list[str]:
     out = []
     for f in d["finals"]:
+        if d["round"] == "language" and f.get("reached") is False:
+            continue
+        if f.get("kind") == "explain":
+            continue
+        if f.get("kind") == "predict":
+            out.append(
+                f"{f['label']}: their answer about what it prints is {'right' if f['ok'] else 'wrong' if f['said'].strip() else 'missing'}."
+            )
+            continue
         what = (
             "passed every hidden test"
             if f["ok"]
@@ -212,13 +237,16 @@ NOTHING: dict[str, Any] = {
 
 def build(d: dict[str, Any], problems: list[Problem], agent: Agent | None, due: list[dict[str, Any]]) -> dict[str, Any]:
     judged = agent is not None
+    if d["round"] == "language":  # what they never opened stays closed
+        problems = [p for i, p in enumerate(problems) if i in d["opened"]]
     if (
         judged
-        and d["round"] in ("live", "design", "review")
+        and d["round"] in ("live", "design", "review", "language")
         and not any(m["who"] == "you" for m in d["chat"])
         and not d["comments"]
         and not any(d["notes"].values())
         and not d["snapshots"]
+        and all(d["code"][k] == d["given"][k] for k in d["code"])
     ):
         raw: dict[str, Any] = {"summary": "You ended before saying or running anything, so there is nothing to review."}
     elif agent is None:

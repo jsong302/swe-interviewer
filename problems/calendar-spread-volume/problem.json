@@ -1,0 +1,255 @@
+{
+ "id": "calendar-spread-volume",
+ "round": "language",
+ "kind": "code",
+ "languages": [
+  "java"
+ ],
+ "title": "Volume in each spread",
+ "about": "Repair a class that counts how many lots were traded in each spread.",
+ "topics": [
+  "Java",
+  "Data structures",
+  "Debugging"
+ ],
+ "opening": "Follow two trades in different spreads through the code. What is in the map after each one?",
+ "hints": [
+  "Compare the report with the trades that you put in. Which part of a line is wrong, and when did it become wrong?",
+  "What do two `Spread` objects need so that the map treats them as the same one?",
+  "Who else holds the months of a spread that is already in the map?"
+ ],
+ "probes": [
+  "What must stay true about an object for as long as it is in this map?",
+  "How would you write `Spread` if you started again today?",
+  "The author wanted to create fewer objects. How many does your version create for each trade, and how would you find out whether that matters?",
+  "Spreads with three or four months are coming. What would you change?"
+ ],
+ "checklist": [
+  "Finds that every key shares the one array that is filled again for each call",
+  "Says that `equals` and `hashCode` of an array look at which array it is, and not at its contents",
+  "Repairs `equals` and `hashCode` together, so that equal spreads always have equal hash codes",
+  "Makes the key immutable, with a copy or with plain fields, for example in a record",
+  "Tests the same spread twice, two spreads at one exchange, and a spread that never traded"
+ ],
+ "entry": {
+  "java_class": "SpreadVolume"
+ },
+ "starter": {
+  "java": "import java.util.*;\n\n/** Counts the lots traded in each spread. */\nclass SpreadVolume {\n    /** One spread at one exchange. */\n    private static final class Spread {\n        private final String venue;\n        private final int[] months;\n\n        Spread(String venue, int[] months) {\n            this.venue = venue;\n            this.months = months;\n        }\n\n        @Override public boolean equals(Object other) {\n            return other instanceof Spread s && venue.equals(s.venue) && months.equals(s.months);\n        }\n\n        @Override public int hashCode() {\n            return Objects.hash(venue, months);\n        }\n\n        @Override public String toString() {\n            return venue + \" \" + months[0] + \"-\" + months[1];\n        }\n    }\n\n    private final Map<Spread, Long> volumes = new LinkedHashMap<>(); // in the order of the first trade\n    private final int[] months = new int[2]; // saves creating an array for every call\n\n    void trade(String venue, int near, int far, int lots) {\n        volumes.merge(spread(venue, near, far), (long) lots, Long::sum);\n    }\n\n    long volume(String venue, int near, int far) {\n        return volumes.getOrDefault(spread(venue, near, far), 0L);\n    }\n\n    List<String> report() {\n        List<String> lines = new ArrayList<>();\n        volumes.forEach((spread, lots) -> lines.add(spread + \" \" + lots));\n        return lines;\n    }\n\n    private Spread spread(String venue, int near, int far) {\n        months[0] = near;\n        months[1] = far;\n        return new Spread(venue, months);\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Volume in each spread",
+   "prompt": "A calendar spread is one trade in two months of the same product: you buy one month and sell the other. This class counts the lots (units of trading) for each spread. A spread is given by the exchange, the near month and the far month.\n\n`trade(venue, near, far, lots)` records one trade. `volume(venue, near, far)` returns all lots traded in that spread so far, or 0 if there were none. `report()` returns one line for each spread that has traded, in the order of their first trades, such as `\"X 3-6 40\"`: the exchange, the two months and the lots.\n\nMonths are whole numbers from 1 to 12, and `near` is always smaller than `far`. `lots` is positive. Exchange names are never `null`.\n\nThe numbers in the report are wrong: lots from different spreads end up on one line. Find out why, and repair the class. You may change everything inside it, but keep the three methods and the format of the lines.",
+   "signatures": {
+    "java": "void trade(String venue, int near, int far, int lots); long volume(String venue, int near, int far); List<String> report()"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "X",
+        3,
+        6,
+        40
+       ]
+      ],
+      [
+       "trade",
+       [
+        "X",
+        6,
+        9,
+        5
+       ]
+      ],
+      [
+       "trade",
+       [
+        "X",
+        3,
+        6,
+        10
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       "X 3-6 50",
+       "X 6-9 5"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "X",
+        3,
+        6,
+        7
+       ]
+      ],
+      [
+       "volume",
+       [
+        "X",
+        3,
+        6
+       ]
+      ],
+      [
+       "volume",
+       [
+        "X",
+        3,
+        9
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      7,
+      0,
+      [
+       "X 3-6 7"
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "report",
+       []
+      ],
+      [
+       "volume",
+       [
+        "X",
+        1,
+        2
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      [],
+      0,
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "X",
+        1,
+        12,
+        2
+       ]
+      ],
+      [
+       "trade",
+       [
+        "Y",
+        1,
+        12,
+        3
+       ]
+      ],
+      [
+       "volume",
+       [
+        "X",
+        1,
+        12
+       ]
+      ],
+      [
+       "volume",
+       [
+        "Y",
+        1,
+        12
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      2,
+      3,
+      [
+       "X 1-12 2",
+       "Y 1-12 3"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "trade",
+       [
+        "X",
+        3,
+        6,
+        2000000000
+       ]
+      ],
+      [
+       "trade",
+       [
+        "X",
+        3,
+        6,
+        2000000000
+       ]
+      ],
+      [
+       "volume",
+       [
+        "X",
+        3,
+        6
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      4000000000
+     ]
+    }
+   ]
+  }
+ ]
+}

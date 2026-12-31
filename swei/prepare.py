@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 from . import codefilter, prompts, runner, store
 from .agents import Agent, AgentError, ask_json
 from .check import check, check_shape
-from .problems import LANGS, ROUNDS, SHIPPED, TOPICS, USUAL, Problem, ProblemError, lang_of, load_all, slug
+from .problems import LANGS, NEW, ROUNDS, SHIPPED, TOPICS, USUAL, Problem, ProblemError, lang_of, load_all, slug
 from .problems import NAMES as LANGUAGES
 
 ROOT = Path(__file__).parent.parent
@@ -397,7 +397,7 @@ def search(job: Job, agent: Agent, *, company: str, topic: str) -> None:
         found = []
         for q in raw.get("questions") or []:
             src = _sources([q.get("source")]) if isinstance(q, dict) else []
-            if src and q.get("round") in ROUNDS and len(str(q.get("wording", ""))) > 40 and q.get("title"):
+            if src and q.get("round") in NEW and len(str(q.get("wording", ""))) > 40 and q.get("title"):
                 found.append({"title": str(q["title"])[:80], "round": q["round"], "source": src[0], "_wording": str(q["wording"])[:20_000]})
         info = [
             {"label": str(b["label"])[:40], "text": str(b["text"])[:500], "sources": s}
@@ -407,7 +407,7 @@ def search(job: Job, agent: Agent, *, company: str, topic: str) -> None:
         m = raw.get("match") or {}
         minutes = m.get("minutes")
         match = {
-            "round": m.get("round") if info and m.get("round") in ROUNDS else None,
+            "round": m.get("round") if info and m.get("round") in NEW else None,
             "language": m.get("language") if info and m.get("language") in LANGS else None,
             "minutes": int(minutes) if info and isinstance(minutes, (int, float)) and 15 <= minutes <= 180 else None,
         }

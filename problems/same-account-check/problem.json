@@ -1,0 +1,34 @@
+{
+ "id": "same-account-check",
+ "round": "language",
+ "kind": "predict",
+ "languages": [
+  "java"
+ ],
+ "title": "The same account",
+ "about": "Work out what a small program prints when it looks up accounts and desk names.",
+ "topics": [
+  "Java",
+  "Debugging"
+ ],
+ "prompt": "The program compares account numbers and desk names that reach it in different ways. It is started without arguments. What does it print?",
+ "opening": "Take the first line it prints. What exactly is being compared on each side?",
+ "hints": [
+  "For each comparison, write down the type of both sides. Is it two numbers, or two objects?",
+  "`equals` and the map both receive an object. Which class does it have?",
+  "Which of the strings does the compiler already know, and which one is put together while the program runs?"
+ ],
+ "probes": [
+  "Which lines would you still be sure of if every number were ten times larger? Where does the language stop promising?",
+  "In a large program, how would you make sure that nobody looks up an owner with the wrong kind of key?",
+  "How could such a comparison pass every test and fail only for some clients?",
+  "What does it cost to use boxed numbers as keys in a map that is read for every message?"
+ ],
+ "checklist": [
+  "Says that two boxed numbers with `==` compare references, and that 100 lies in the range from -128 to 127 where they are shared",
+  "Says that a boxed number and an `int` with `==` are compared as numbers",
+  "Explains that `Long.equals` and the map lookup say no to an `Integer`, whatever its value",
+  "Tells the string joined by the compiler from the one joined at run time"
+ ],
+ "output": "true true\ntrue false\nana null\ntrue true\ntrue false true"
+}

@@ -1,0 +1,35 @@
+{
+ "id": "one-stock-three-threads",
+ "round": "language",
+ "kind": "explain",
+ "languages": [
+  "java"
+ ],
+ "title": "One stock, three threads",
+ "about": "Judge a small class that three threads of a trading program use at the same time.",
+ "topics": [
+  "Java",
+  "Concurrency",
+  "Code review"
+ ],
+ "prompt": "This class holds the best prices of one stock. The bid is the highest price somebody will pay, and the ask is the lowest price somebody will sell at. The exchange never sends a quote in which the bid is above the ask.\n\nThe price thread calls `onQuote`. The trade thread calls `onTrade`. The screen thread runs `watch` until any other thread calls `stop`. At the end of the day the program compares `messages` with the count from the exchange.\n\nWhat can go wrong here, and why? How would you change the class?",
+ "opening": "Before you judge anything, tell me which thread reads or writes each field.",
+ "hints": [
+  "Take the fields one at a time. For each one, ask who writes it, who reads it, and what makes the second thread see what the first one did.",
+  "How many separate steps does the processor take for `messages++`? What can the other thread do between them?",
+  "Suppose every single read returns the newest value. Can `watch` still show a gap that the exchange never sent?"
+ ],
+ "probes": [
+  "A colleague suggests marking every field `volatile`. Which of the faults that you found does that cure, and which stay?",
+  "This passed every test on a laptop. Why might it still fail on the production server?",
+  "The screen may skip quotes, but it must never show a wrong one. How does that shape your design, and what does it cost for each quote?",
+  "How would you notice each of these faults in a running system?"
+ ],
+ "checklist": [
+  "Says that `messages++` is a read, an addition and a write, so two threads can lose counts although the field is `volatile`",
+  "Says that nothing guarantees when the screen thread sees the plain fields: it may show old prices, or never stop",
+  "Shows how `watch` can combine the bid of one quote with the ask of another, and that `volatile` on both does not prevent it",
+  "Publishes both prices together, for example in one immutable object behind a `volatile` reference, or guards both with one lock",
+  "Chooses a fitting counter, such as `AtomicLong` or `LongAdder`, or one counter for each thread"
+ ]
+}

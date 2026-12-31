@@ -1,0 +1,457 @@
+{
+ "id": "waiting-price-updates",
+ "round": "language",
+ "kind": "code",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Waiting price updates",
+ "about": "Write a queue of waiting prices that never holds more than a fixed number of them.",
+ "topics": [
+  "C++",
+  "Data structures",
+  "Performance"
+ ],
+ "entry": {
+  "java_class": "PriceQueue"
+ },
+ "starter": {
+  "cpp": "#include <cstddef>\n#include <optional>\n#include <vector>\n\nclass PriceQueue {\npublic:\n    explicit PriceQueue(int capacity) {}\n\n    bool push(long long price) {\n        return false;\n    }\n\n    std::optional<long long> pop() {\n        return std::nullopt;\n    }\n\n    std::optional<long long> ago(int n) const {\n        return std::nullopt;\n    }\n\n    int size() const {\n        return 0;\n    }\n};\n"
+ },
+ "stages": [
+  {
+   "title": "Waiting price updates",
+   "prompt": "Price updates wait here until the strategy has time for them. Write `PriceQueue`, a queue that holds at most `capacity` prices.\n\nAllocate memory only in the constructor. Each method must take the same short time, however many prices are waiting. Do not use a ready-made queue such as `std::deque`.\n\n`push(price)` adds a price as the newest and returns true. If the queue is full, it changes nothing and returns false.\n\n`pop()` removes the oldest price and returns it, or returns `std::nullopt` if the queue is empty.\n\n`ago(n)` returns the price that has exactly `n` newer prices waiting behind it, without removing it. So `ago(0)` is the newest. If there are not that many prices in the queue, it returns `std::nullopt`.\n\n`size()` returns how many prices are waiting.\n\n`capacity` is from 1 to 100, and `n` is never negative.",
+   "signatures": {
+    "cpp": "explicit PriceQueue(int capacity)\nbool push(long long price)\nstd::optional<long long> pop()\nstd::optional<long long> ago(int n) const\nint size() const"
+   },
+   "examples": [
+    {
+     "init": [
+      2
+     ],
+     "calls": [
+      [
+       "push",
+       [
+        101
+       ]
+      ],
+      [
+       "push",
+       [
+        102
+       ]
+      ],
+      [
+       "push",
+       [
+        103
+       ]
+      ],
+      [
+       "pop",
+       []
+      ],
+      [
+       "push",
+       [
+        104
+       ]
+      ],
+      [
+       "ago",
+       [
+        0
+       ]
+      ],
+      [
+       "ago",
+       [
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      false,
+      101,
+      true,
+      104,
+      102
+     ]
+    },
+    {
+     "init": [
+      3
+     ],
+     "calls": [
+      [
+       "pop",
+       []
+      ],
+      [
+       "push",
+       [
+        99
+       ]
+      ],
+      [
+       "ago",
+       [
+        0
+       ]
+      ],
+      [
+       "ago",
+       [
+        1
+       ]
+      ],
+      [
+       "size",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      true,
+      99,
+      null,
+      1
+     ]
+    },
+    {
+     "init": [
+      1
+     ],
+     "calls": [
+      [
+       "push",
+       [
+        50
+       ]
+      ],
+      [
+       "push",
+       [
+        51
+       ]
+      ],
+      [
+       "pop",
+       []
+      ],
+      [
+       "size",
+       []
+      ]
+     ],
+     "expected": [
+      true,
+      false,
+      50,
+      0
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [
+      3
+     ],
+     "calls": [
+      [
+       "push",
+       [
+        1
+       ]
+      ],
+      [
+       "push",
+       [
+        2
+       ]
+      ],
+      [
+       "push",
+       [
+        3
+       ]
+      ],
+      [
+       "ago",
+       [
+        0
+       ]
+      ],
+      [
+       "ago",
+       [
+        2
+       ]
+      ],
+      [
+       "ago",
+       [
+        3
+       ]
+      ],
+      [
+       "size",
+       []
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      3,
+      1,
+      null,
+      3
+     ]
+    },
+    {
+     "init": [
+      3
+     ],
+     "calls": [
+      [
+       "push",
+       [
+        1
+       ]
+      ],
+      [
+       "push",
+       [
+        2
+       ]
+      ],
+      [
+       "push",
+       [
+        3
+       ]
+      ],
+      [
+       "pop",
+       []
+      ],
+      [
+       "push",
+       [
+        4
+       ]
+      ],
+      [
+       "ago",
+       [
+        0
+       ]
+      ],
+      [
+       "ago",
+       [
+        1
+       ]
+      ],
+      [
+       "ago",
+       [
+        2
+       ]
+      ],
+      [
+       "pop",
+       []
+      ],
+      [
+       "pop",
+       []
+      ],
+      [
+       "pop",
+       []
+      ],
+      [
+       "pop",
+       []
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      1,
+      true,
+      4,
+      3,
+      2,
+      2,
+      3,
+      4,
+      null
+     ]
+    },
+    {
+     "init": [
+      7
+     ],
+     "calls": [
+      [
+       "push",
+       [
+        1
+       ]
+      ],
+      [
+       "push",
+       [
+        2
+       ]
+      ],
+      [
+       "push",
+       [
+        3
+       ]
+      ],
+      [
+       "push",
+       [
+        4
+       ]
+      ],
+      [
+       "push",
+       [
+        5
+       ]
+      ],
+      [
+       "push",
+       [
+        6
+       ]
+      ],
+      [
+       "push",
+       [
+        7
+       ]
+      ],
+      [
+       "pop",
+       []
+      ],
+      [
+       "push",
+       [
+        8
+       ]
+      ],
+      [
+       "ago",
+       [
+        1
+       ]
+      ],
+      [
+       "ago",
+       [
+        6
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      1,
+      true,
+      7,
+      2
+     ]
+    },
+    {
+     "init": [
+      1
+     ],
+     "calls": [
+      [
+       "push",
+       [
+        5
+       ]
+      ],
+      [
+       "pop",
+       []
+      ],
+      [
+       "push",
+       [
+        6
+       ]
+      ],
+      [
+       "ago",
+       [
+        0
+       ]
+      ],
+      [
+       "ago",
+       [
+        1
+       ]
+      ],
+      [
+       "pop",
+       []
+      ],
+      [
+       "pop",
+       []
+      ]
+     ],
+     "expected": [
+      true,
+      5,
+      true,
+      6,
+      null,
+      6,
+      null
+     ]
+    }
+   ]
+  }
+ ],
+ "opening": "Where in memory does each price go, and what do you need to remember besides the prices?",
+ "hints": [
+  "Draw four slots. Push five times with two pops in between, and mark the oldest price after each step.",
+  "How does your class tell a full queue from an empty one?",
+  "What does your sum for the slot give when the newest price is in slot 0 and you want the one before it?"
+ ],
+ "probes": [
+  "What would change if the size were always a power of two?",
+  "Which type do you use for the positions, and what happens when one goes below zero?",
+  "What would you do when the queue is full in a live price feed: refuse, or drop something?",
+  "What would it take to let one thread push and another thread pop?"
+ ],
+ "checklist": [
+  "Allocates once, in the constructor, and never moves the prices",
+  "Tells full from empty without wasting a slot or confusing the two",
+  "Finds the slot of an earlier price correctly when the count goes back past the first slot",
+  "Is careful with unsigned positions: never takes the remainder of a number that has gone below zero",
+  "Checks a queue of size 1 and a queue that has gone round more than once"
+ ]
+}

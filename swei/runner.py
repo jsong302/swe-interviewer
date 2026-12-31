@@ -296,6 +296,39 @@ def _build(lang: str, files: tuple[tuple[str, str], ...]) -> tuple[tempfile.Temp
     return tmp, None
 
 
+def run_program(lang: str, source: str, *, start: bool = True, timeout: float = 10) -> tuple[str, str | None]:
+    """(what a whole program prints, why it did not finish). With `start` off it is only compiled."""
+    with tempfile.TemporaryDirectory(prefix="swei-", ignore_cleanup_errors=True) as tmp:
+        d = Path(tmp)
+        if lang == "python":
+            (d / "program.py").write_text(source, encoding="utf-8")
+            try:
+                compile(source, "program.py", "exec")
+            except SyntaxError as e:
+                return "", str(e)
+            argv = [sys.executable, "-I", "program.py"]
+        else:
+            tools = find_java() if lang == "java" else find_cpp()
+            if not tools:
+                return "", f"{'Java' if lang == 'java' else 'A C++ compiler'} is not installed. Run the setup check."
+            name = "program.cpp"
+            if lang == "java":
+                found = re.search(r"^public (?:\w+ )*?(?:class|record|interface|enum) (\w+)", source, re.M)
+                name = f"{found.group(1) if found else 'Program'}.java"
+            elif not re.search(r"\bint main\s*\(", source):
+                source += "\nint main() {}\n"
+            built, wrong = _build(lang, ((name, source),))
+            if wrong:
+                return "", wrong
+            argv = [tools[1], "-cp", built.name, "Program"] if lang == "java" else [str(Path(built.name) / "main.exe")]
+        if not start:
+            return "", None
+        code, out, err = run_process(argv, cwd=d, timeout=timeout, env=clean_env())
+        return out.replace("\r\n", "\n"), None if code == 0 else "It ran out of time." if code is None else err[
+            -1500:
+        ].strip() or f"Exit code {code}."
+
+
 def _write_files(files: dict[str, str], folder: Path) -> None:
     folder.mkdir(exist_ok=True)
     for name, text in files.items():

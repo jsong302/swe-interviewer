@@ -1,0 +1,35 @@
+{
+ "id": "sizes-and-sides",
+ "round": "language",
+ "kind": "predict",
+ "languages": [
+  "java"
+ ],
+ "title": "Sizes and sides",
+ "about": "Work out what a program prints after some arithmetic on prices, sizes and sides.",
+ "topics": [
+  "Java",
+  "Numbers and rounding"
+ ],
+ "prompt": "The program does some small sums on an order, and removes two entries from a list of sizes. The character `B` has the code 66. What does it print?",
+ "opening": "Take the first two values. What are the types at each step, and when does the result get its final type?",
+ "hints": [
+  "The type of a result comes from what is calculated, not from where it is stored.",
+  "What is 65,536 as a power of two? How many bits does an `int` have?",
+  "`List` has two methods called `remove`. What does each one take?"
+ ],
+ "probes": [
+  "How would you calculate an order value so that you can always trust it?",
+  "Which of these lines worries you most in a trading system, and on what kind of day would it hurt?",
+  "Would the line with `+=` still compile if you wrote it out as an addition and an assignment? Why?",
+  "Which of these lines would a reviewer or a tool find, and which would slip through?"
+ ],
+ "checklist": [
+  "Says that the product of two `int` values is an `int` and overflows before it is stored in a `long`",
+  "Says that a `char` plus an `int` is a number, and that the additions go from left to right",
+  "Says that `+=` converts the result back to the type on the left, and cuts off the fraction",
+  "Knows that division rounds towards zero, and that the remainder takes the sign of the left side",
+  "Tells `remove` by position from `remove` by value, from the type of the argument"
+ ],
+ "output": "65536 4295032832\n67 C\n12\n-3 -1 1\n[1, 4]"
+}

@@ -105,5 +105,6 @@ def seen() -> dict[str, float]:
     """Problem id to when it was last started."""
     out: dict[str, float] = {}
     for s in reversed(sessions()):
-        out.update({p: s["started"] for p in s["problems"]})
+        opened = s.get("opened", []) if s["round"] == "language" else range(len(s["problems"]))  # the others never came up
+        out.update({p: s["started"] for i, p in enumerate(s["problems"]) if i in opened})
     return out

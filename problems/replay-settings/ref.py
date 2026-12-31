@@ -1,0 +1,41 @@
+from contextlib import contextmanager
+
+MISSING = object()
+
+
+@contextmanager
+def changed(settings, changes):
+    """Changes some settings for the length of a `with` block."""
+    before = {name: settings.get(name, MISSING) for name in changes}
+    settings.update(changes)
+    try:
+        yield
+    finally:
+        for name, value in before.items():
+            if value is MISSING:
+                settings.pop(name, None)
+            else:
+                settings[name] = value
+
+
+# The code below connects your work to the tests. Leave it as it is.
+def run(settings, blocks, fails):
+    inside = {}
+
+    def enter(depth):
+        if depth == len(blocks):
+            inside.update(settings)
+            if fails:
+                raise RuntimeError("the replay failed")
+            return
+        changes, written = blocks[depth]
+        with changed(settings, changes):
+            settings.update(written)
+            enter(depth + 1)
+
+    try:
+        enter(0)
+        outcome = "finished"
+    except RuntimeError:
+        outcome = "failed"
+    return {"inside": inside, "outcome": outcome, "after": settings}

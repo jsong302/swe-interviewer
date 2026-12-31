@@ -67,6 +67,8 @@ assert log.endswith("done") and "FAIL" not in log
 code = "".join(t for s in store.sessions() for t in s["code"].values())
 assert "# the last words" in code and code.count("x" * 70_000) == 1, f"Lost on closing: {code[:300]!r}"
 print("ok   the last words are saved on closing")
+assert cli._running(), "Closing the app stopped an interview."
+print("ok   an interview goes on when the app is closed")
 cli.main(["stop"])
 
 # The real one, as a user gets it.
@@ -83,7 +85,8 @@ sh("screencapture", "-x", shots / "app-screen.png")
 until("the app is running", lambda: subprocess.run(["pgrep", "-f", str(app)], capture_output=True).returncode == 0)
 assert "Opened" in sh(*RUN, "start", "--question", tmp / "q.txt").stdout
 until("an open app takes the next question", lambda: cli._call(info, "/api/home")["question"] == "")
-sh("pkill", "-f", app)
-cli.main(["stop"])
+sh("osascript", "-e", f'tell application "{app}" to quit', timeout=60)
+until("quitting the app stops the program behind it", lambda: cli._running() is None)
+until("the app is gone", lambda: subprocess.run(["pgrep", "-f", str(app)], capture_output=True).returncode != 0)
 assert "Mac app: removed" in sh(sys.executable, HERE.parent / "install.py", "--remove").stdout and not app.exists()
 print("ok   the app is removed")

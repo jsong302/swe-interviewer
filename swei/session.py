@@ -50,6 +50,11 @@ LOCKED = 5  # tests that the candidate sees as passed or not, and can read only 
 STATES = ("crashed", "failed", "slow", "not run", "passed")  # the worst first
 
 
+def _printed(text: str) -> list[str]:
+    """What a program printed, without the spaces and empty lines that nobody can see."""
+    return [x.rstrip() for x in text.strip("\n").split("\n")] if text.strip() else []
+
+
 def _worst(states: list[str]) -> str:
     return min(states, key=STATES.index, default="not run")
 
@@ -115,14 +120,17 @@ class Session:
             if round_ == "design"
             else problems[0].files("repo", lang)
             if round_ == "assist"
-            else {p.id: p.source(stem, lang) if stem else p.data["starter"][lang] for p in problems}
+            else {
+                p.id: p.source(stem, lang) if stem else "" if p.kind in ("explain", "predict") else p.data["starter"][lang]
+                for p in problems
+            }
         )
         d: dict[str, Any] = {
             "id": store.new_id(), "round": round_, "language": lang, "minutes": minutes or MINUTES[round_], "agent": agent.label if agent else "None",
             "problems": [p.id for p in problems], "tested": not any(p.data.get("untested") for p in problems),
             "state": "live", "started": time.time(), "elapsed": 0.0, "seed": random.randrange(1, 10**6),
             "current": 0, "stage": 0, "part": 1, "chat": [], "given": given, "code": dict(given), "snapshots": [], "own": [], "runs": [], "submits": [],
-            "hints": [], "skipped": [], "notes": {k: "" for k in prompts.SECTIONS} if round_ == "design" else {}, "comments": [], "review_sent": False,
+            "hints": [], "skipped": [], "opened": [0], "notes": {k: "" for k in prompts.SECTIONS} if round_ == "design" else {}, "comments": [], "review_sent": False,
             "finals": [], "report": None, "asks": [], "changes": [], "tutor": [], "over": False,
         }  # fmt: skip
         s = cls(d, problems, agent, **kw)
@@ -267,7 +275,9 @@ class Session:
                 "opening",
             )
             return
-        said = p.data["opening"] if p.round in ("design", "assist") else p.stages[self.d["stage"]]["opening"]
+        if p.round == "language":
+            self._say("system", f"Question {self.d['current'] + 1} of {len(self.problems)}: {p.data['title']}")
+        said = p.data["opening"] if p.spoken else p.stages[self.d["stage"]]["opening"]
         if p.round == "assist" and self.agent is None:
             said = re.sub(r"^Before you ask the assistant for anything[:,] (.)", lambda m: m[1].upper(), said)
         self._say("interviewer", said, "opening")
@@ -353,7 +363,7 @@ class Session:
             [x["ask"] for x in p.data["probes"]]
             if p.round == "design"
             else list(p.data["probes"])
-            if p.round == "assist"
+            if p.spoken
             else p.stages[self.d["stage"]].get("probes", [])
             if self.d["part"] == 1
             else []
@@ -420,13 +430,13 @@ class Session:
             p, stage = self.problem, self.d["stage"]
             if p.round == "test" or self.d["part"] == 2:
                 raise Refused("There are no hints here.")
-            hints = p.data["hints"] if p.round in ("design", "assist") else p.stages[stage]["hints"]
-            used = sum(h["stage"] == stage for h in self.d["hints"])
+            hints = p.data["hints"] if p.spoken else p.stages[stage]["hints"]
+            used = sum(h["stage"] == stage and h.get("problem", p.id) == p.id for h in self.d["hints"])
             if used >= len(hints):
                 raise Refused("There are no more hints for this part.")
             self._progress()
             self._drop_unasked()
-            self.d["hints"].append({"stage": stage, "at": round(self.elapsed(), 1), "text": hints[used]})
+            self.d["hints"].append({"stage": stage, "problem": p.id, "at": round(self.elapsed(), 1), "text": hints[used]})
             self._say("system", f"You asked for a hint ({used + 1} of {len(hints)})")
             self._say("interviewer", hints[used], "hint")
 
@@ -434,16 +444,26 @@ class Session:
         with self.lock:  # also after the time is up, to look
             if self.d["state"] != "live":
                 raise Refused("This interview has ended.")
-            if self.d["round"] != "test" or a.get("index") not in range(len(self.problems)):
+            if self.d["round"] not in ("test", "language") or a.get("index") not in range(len(self.problems)):
                 raise Refused("That problem does not exist.")
+            if self.d["over"] and self.d["round"] == "language" and a["index"] not in self.d["opened"]:
+                raise Refused("The time is up, so this question stays closed.")
+            if self.d["round"] == "language" and a["index"] != self.d["current"]:
+                if self.busy:
+                    raise Refused("Your last run has not finished yet.")
+                self._progress()
+                self._cancel()
             self.d["current"] = a["index"]
+            if self.d["round"] == "language" and a["index"] not in self.d["opened"]:
+                self.d["opened"].append(a["index"])
+                self._opening()
             self._touch()
 
     def _begin(self, what: str) -> tuple[Problem, int, str | dict[str, str]]:
         self._live()
         if self.busy:
             raise Refused("Your last run has not finished yet.")
-        if self.d["round"] == "design" or self.d["part"] == 2:
+        if self.d["round"] == "design" or self.d["part"] == 2 or self.problem.kind in ("explain", "predict"):
             raise Refused("There is no code to run here.")
         self.busy = what
         self._progress()
@@ -763,7 +783,11 @@ class Session:
             elif r["ok"]:
                 self._say(
                     "system",
-                    f"Stage {stage + 1} passed the hidden tests" if self.d["round"] == "live" else "Fixed: every hidden test passes",
+                    f"Stage {stage + 1} passed the hidden tests"
+                    if self.d["round"] == "live"
+                    else "Every hidden test passes"
+                    if self.d["round"] == "language"
+                    else "Fixed: every hidden test passes",
                 )
                 self._advance()
             else:
@@ -952,7 +976,7 @@ class Session:
                 self.helping.set()
             self._pause()
             self.d["state"], self.busy = "reviewing", "review"
-            if self.d["round"] != "design" and self.d["part"] == 1:
+            if self.d["round"] != "design" and self.d["part"] == 1 and self.problem.kind not in ("explain", "predict"):
                 self._snapshot("end")
             self._touch()
         threading.Thread(target=self.debrief, daemon=True).start()
@@ -995,10 +1019,19 @@ class Session:
         otherwise the last version of the code is judged now, and the better of that and their best submission counts."""
         out = []
         for i, p in enumerate(self.problems):
+            if self.d["round"] == "language":
+                reached = {} if i in self.d["opened"] else {"reached": False}
+                if p.kind != "code" or reached:
+                    said = self.d["code"][p.id]
+                    ok = p.kind == "predict" and _printed(said) == _printed(p.data["output"])
+                    kept = {"said": said, "output": p.data["output"]} if p.kind == "predict" and not reached else {}
+                    none = {"passed": 0, "total": 0, "slow": False, "fatal": None}
+                    out.append({"label": p.data["title"], "problem": p.id, "stage": 0, "kind": p.kind, "ok": ok, **none, **kept, **reached})
+                    continue
             for stage in range(len(p.stages)):
                 label = (
                     p.data["title"]
-                    if self.d["round"] == "test"
+                    if self.d["round"] in ("test", "language")
                     else f"Stage {stage + 1}"
                     if self.d["round"] == "live"
                     else f"Task {stage + 1}"
@@ -1024,6 +1057,7 @@ class Session:
                         "label": label,
                         "problem": p.id,
                         "stage": stage,
+                        "kind": p.kind,
                         **(hit or {"ok": False, "passed": 0, "total": 0, "slow": False, "fatal": None, "reached": False}),
                     }
                 )
@@ -1078,7 +1112,7 @@ class Session:
         cancel = threading.Event()
         with self.lock:
             self.pending, self.pending_kind = cancel, "tutor"
-            text = prompts.tutor_turn(self.d, self.problems, review.result_lines(self.d))
+            text = prompts.tutor_turn(self.d, self._reached(), review.result_lines(self.d))
             self._touch()
         said, trouble = "", ""
         try:
@@ -1108,11 +1142,16 @@ class Session:
                 "tab": self.tab, "skipped": d["skipped"], "notes": d["notes"], "comments": d["comments"], "reviewSent": d["review_sent"], "problems": [],
             }  # fmt: skip
             for i, p in enumerate(self.problems):
+                if p not in self._reached():
+                    out["problems"].append({"id": p.id})  # it can still come up another day
+                    continue
                 item: dict[str, Any] = {"id": p.id, "title": p.data["title"], "label": p.data.get("label", "")}
                 if p.round == "design":
                     item["prompt"] = p.data["prompt"]
                     if self.agent is None:  # nobody can answer, so the candidate looks an answer up
                         item["facts"] = [{"ask": f["ask"], "answer": f["answer"]} for f in p.data["facts"]]
+                elif p.kind in ("explain", "predict"):
+                    item |= {"kind": p.kind, "prompt": p.data["prompt"], "shown": p.shown(lang), "answer": d["code"][p.id]}
                 else:
                     upto = len(p.stages) - 1 if p.round == "assist" else d["stage"] if d["round"] != "test" else 0
                     item["stages"] = [
@@ -1133,6 +1172,7 @@ class Session:
                         names = [f"Task {k + 1}" for k in range(len(p.stages))] if p.round == "assist" else range(LOCKED)
                         names = [n if p.round == "assist" else f"Test {len(shown) + n + 1}" for n in names]
                         item["locked"] = [] if p.data.get("untested") else names
+                    item["kind"] = p.kind
                     item["code"] = d["code"].get(p.id, "")
                     item["file"] = f"{p.data['entry']['java_class']}.java" if lang == "java" else f"solution.{FILES[lang][-1]}"
                     item["submitted"] = any(s["problem"] == p.id for s in d["submits"])
@@ -1167,7 +1207,7 @@ class Session:
                         "diff": r["diff"][lang],
                     }
                 out["problems"].append(item)
-            out["stages"] = len(self.problem.stages)
+            out["stages"], out["opened"] = len(self.problem.stages), d.get("opened", [0])
             out["finished"] = d["round"] in ("live", "review") and self._finished()
             if not live:
                 out["report"], out["tutor"], out["self"] = d["report"], d["tutor"], d.get("self")
@@ -1175,10 +1215,7 @@ class Session:
                 out["canReview"] = self.agent is not None and not (d["report"] or {}).get("judged", True)
                 out["finals"] = (
                     [
-                        {
-                            k: f.get(k)
-                            for k in ("label", "ok", "passed", "total", "slow", "fatal", "untested", "trouble", "reached", "earlier")
-                        }
+                        {k: f.get(k) for k in "label ok passed total slow fatal untested trouble reached earlier kind said output".split()}
                         | (
                             {
                                 "fail": prompts.show_case(
@@ -1200,6 +1237,10 @@ class Session:
     def _problem(self, pid: str) -> Problem:
         return next(p for p in self.problems if p.id == pid)
 
+    def _reached(self) -> list[Problem]:
+        """Without the language questions that were never opened: they can still come up another day."""
+        return [p for i, p in enumerate(self.problems) if self.d["round"] != "language" or i in self.d["opened"]]
+
     def _counted(self, p: Problem) -> str:
         """The code behind the result: the last version, or the earlier submission that did better."""
         best = next((f.get("code") for f in self.d["finals"] if f["problem"] == p.id and f.get("earlier")), None)
@@ -1210,11 +1251,14 @@ class Session:
         if self.d["state"] != "done":
             raise Refused("The model answer opens after the interview.")
         lang, out = self.d["language"], []
-        for p in self.problems:
+        for p in self._reached():
             a = {
                 "title": p.data["title"],
                 "text": p.local(p.text("model.md"), lang),
                 "code": p.changes(lang) if p.round == "assist" else p.source("ref", lang) if p.round != "design" else "",
+                "kind": p.kind,
+                "shown": p.shown(lang),
+                "output": p.data.get("output", ""),
                 "verified": not p.data.get("untested"),
                 "mine": prompts.notes_text(self.d)
                 if p.round == "design"

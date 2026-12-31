@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from . import codefilter, runner
-from .problems import LANGS, ROUNDS, Problem, ProblemError, lang_of
+from .problems import KINDS, LANGS, ROUNDS, Problem, ProblemError, lang_of
 from .session import Session
 
 AGREE_CASES = 2000
@@ -58,7 +58,7 @@ def _parts(p: Problem) -> None:
     for c in d["checklist"]:
         _words(c.get("point") if isinstance(c, dict) else c, c.get("area", "any") if isinstance(c, dict) else "any")
         _need(not isinstance(c, dict) or set(c.get("languages") or LANGS) <= set(LANGS), "A checklist point names an unknown language.")
-    if p.round in ("design", "assist"):
+    if p.spoken:
         _words(d.get("opening"))
         _texts(d.get("hints"), 1, "A hint is not a text.")
     if p.round == "design":
@@ -66,6 +66,16 @@ def _parts(p: Problem) -> None:
         for k, n in (("opening", 1), ("prompt", 1), ("facts", 8), ("probes", 6), ("hints", 4), ("numbers", 3), ("checklist", 10)):
             _need(len(d.get(k, [])) >= n, f"The design question needs more in '{k}'.")
         return
+    if p.round == "language":
+        _need(d.get("kind") in KINDS, "The kind of question is not one we know.")
+        _need(len(p.langs) == 1 and p.langs[0] in LANGS, "A language question is about one language.")
+        _need(len(d["hints"]) >= 2 and len(d.get("probes") or []) >= 3, "It needs two hints and three follow-ups.")
+        _texts(d["probes"], 3, "A follow-up is not a text.")
+        if p.kind != "code":
+            _words(d.get("prompt"), d.get("output", ""))
+            _need(p.kind == "explain" or p.shown(p.langs[0]) and d.get("output"), "The program or what it prints is missing.")
+            return
+        _need(len(p.stages) == 1, "It needs exactly one stage.")
     _need(p.stages, "It has no stages.")
     for entry in (d["entry"], (d.get("review") or {}).get("entry", {})):
         _need(
@@ -81,7 +91,7 @@ def _parts(p: Problem) -> None:
             _need(p.source("broken", lang), f"The {lang} program to debug is missing.")
             _words(r.get("file", {}).get(lang), *(x for line in r.get("diff", {}).get(lang, []) for x in line))
             _need(r.get("diff", {}).get(lang) and r.get("file", {}).get(lang), f"The {lang} change is missing.")
-    _need("python" in p.langs and len(p.langs) > 1, "It needs Python and at least one other language.")
+    _need(p.round == "language" or "python" in p.langs and len(p.langs) > 1, "It needs Python and at least one other language.")
     if p.round == "assist":
         _need(
             d.get("opening") and len(d.get("hints", [])) >= 4 and len(d.get("probes", [])) >= 4,
@@ -94,7 +104,7 @@ def _parts(p: Problem) -> None:
         _need(len(s.get("examples", [])) >= 2, "A stage needs at least two examples.")
         _texts(s.get("hints", []), 0, "A hint is not a text.")
         _need(
-            p.round in ("test", "assist") or (s.get("opening") and len(s.get("hints", [])) >= 3 and s.get("probes")),
+            p.round in ("test", "assist", "language") or (s.get("opening") and len(s.get("hints", [])) >= 3 and s.get("probes")),
             "A stage needs an opening question, three hints and follow-ups.",
         )
 
@@ -114,7 +124,7 @@ def _refs_agree(p: Problem, count: int) -> None:
             _need(j.fatal is None, f"Stage {i + 1}: the {lang} reference does not run.", str(j.fatal))
             _need(not j.slow, f"Stage {i + 1}: the {lang} reference is too close to the time limit.")
             _need(j.ok, f"Stage {i + 1}: the {lang} reference disagrees on {j.total - j.passed} of {j.total} cases.", _first(j))
-        j = runner.judge("python", p.source("simple", "python"), p.data["entry"], small, tol=p.tol)
+        j = runner.judge(p.judge_lang, p.source("simple", p.judge_lang), p.data["entry"], small, tol=p.tol)
         _need(j.ok, f"Stage {i + 1}: the simple solution does not agree with the references.", j.fatal or _first(j))
 
 
@@ -201,6 +211,22 @@ def _assist(p: Problem) -> None:
     _together([j for name, lang, i, files in wrong for j in _must_fail(p, name, lang, i, files)])
     for name, lang, i, files in slow:
         _is_slow(p, name, lang, files, p.cases(i))
+
+
+def _language(p: Problem) -> None:
+    lang = p.langs[0]
+    if p.kind == "explain":
+        if p.shown(lang):
+            wrong = runner.run_program(lang, p.shown(lang), start=False)[1]
+            _need(not wrong, "The code on screen does not compile.", str(wrong))
+    elif p.kind == "predict":
+        for _ in range(3):  # the same every time
+            out, wrong = runner.run_program(lang, p.shown(lang))
+            _need(not wrong, "The program does not finish.", str(wrong))
+            _need(out.rstrip("\n") == p.data["output"].rstrip("\n"), "The program does not print what the answer says.", out[:1000])
+    else:
+        j = runner.judge(lang, p.data["starter"][lang], p.data["entry"], p.cases(0), tol=p.tol, limit_ms=p.limit_ms(lang))
+        _need(j.fatal is None and not j.ok, "The code to start from does not run, or already passes.", str(j.fatal))
 
 
 def _slow_fails(p: Problem) -> None:
@@ -300,6 +326,8 @@ def check(p: Problem, report: Report = lambda step, state: None, *, count: int |
     steps: list[tuple[str, Callable[[], None]]] = [("Check it is complete", lambda: check_shape(p))]
     if p.round == "design":
         steps.append(("Check the arithmetic", lambda: _design(p)))
+    elif p.round == "language" and p.kind != "code":
+        steps.append(("Run the code on screen", lambda: _language(p)))
     else:
         steps.append(("Check that all solutions agree", lambda: _refs_agree(p, count or AGREE_CASES)))
         if p.round == "assist":
@@ -308,6 +336,8 @@ def check(p: Problem, report: Report = lambda step, state: None, *, count: int |
             steps.append(("Check that wrong answers fail", lambda: _wrong_fail(p)))
         if p.round in ("live", "test"):
             steps.append(("Check that slow answers fail", lambda: _slow_fails(p)))
+        elif p.round == "language":
+            steps.append(("Check the code to start from", lambda: _language(p)))
         elif p.round == "review":
             steps += [("Check the bug shows up", lambda: _debug(p)), ("Check each planted problem", lambda: _review(p))]
     for name, fn in steps:

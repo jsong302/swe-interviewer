@@ -1,0 +1,34 @@
+{
+ "id": "day-of-prices",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "explain",
+ "title": "A day of prices",
+ "about": "Explain what three short functions do to the large arrays of prices they are given.",
+ "topics": [
+  "Python",
+  "Performance",
+  "Numbers and rounding"
+ ],
+ "prompt": "A research tool loads one day of trades into two numpy arrays, `prices` and `quantities`. Both have one dimension, 50 million entries and the type `int32`. Prices are in ticks (a tick is the smallest price step) and go up to 2,000,000. Quantities go up to 50,000. `level` is a whole number.\n\nUsers complain that results change when they run the same study twice in one session, and that some daily totals are negative.\n\nFor each function, say whether it changes the caller's array, whether its result shares memory with that array, and whether the result is right. What would you change?\n\nThen explain why a Python loop over the two arrays would be so much slower than `traded_value`.",
+ "opening": "Begin with `tidy`. After it returns, what does the caller's array contain?",
+ "hints": [
+  "For each pair of square brackets, ask whether the chosen entries lie at regular distances in the original memory.",
+  "Brackets on the left of `=` and brackets on the right do different things. Which is which here?",
+  "Take the largest price and the largest quantity. Where is their product stored?"
+ ],
+ "probes": [
+  "Somebody keeps the result of `tidy` for ten entries of each day, for a year of days. What happens to memory?",
+  "Would it help to convert the result of the multiplication to a larger type?",
+  "How much extra memory does `traded_value` need while it runs, and how would you reduce it?",
+  "When does array code lose its advantage over a plain loop?"
+ ],
+ "checklist": [
+  "Says that a slice shares memory with the original, so the assignment in `tidy` changes the caller's prices",
+  "Says that choosing with a condition makes a copy, so `above` leaves the caller's array alone",
+  "Finds that `int32` times `int32` stays `int32` and wraps around without an error, and widens an input before multiplying",
+  "Explains the speed: one loop in compiled code over values packed side by side, against a new object and a type check for each value in Python"
+ ]
+}

@@ -187,11 +187,11 @@ final class Main: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
             app.reply(toApplicationShouldTerminate: quit)
             if !quit { check() }
         }
-        web.callAsyncJavaScript("return globalThis.saveAll ? await saveAll() : true", arguments: [:], in: nil, in: .page) { result in
+        web.callAsyncJavaScript("return globalThis.closeAll ? await closeAll() : true", arguments: [:], in: nil, in: .page) { result in
             if case .success = result { finish(true) } else { finish(false) }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { finish(false) }
-        return .terminateLater
+        return .terminateLater  // closeAll also stops the program behind the page, unless an interview or a review is running
     }
 
     // The page ----------------------------------------------------------------------------------

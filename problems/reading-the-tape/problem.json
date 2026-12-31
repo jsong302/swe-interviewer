@@ -1,0 +1,33 @@
+{
+ "id": "reading-the-tape",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "predict",
+ "title": "Reading the tape",
+ "about": "Work out what a program prints when it reads prices one by one and keeps some of them.",
+ "topics": [
+  "Python",
+  "Data structures"
+ ],
+ "prompt": "This program reads a list of prices and picks the large ones. What does it print, line by line?",
+ "opening": "What is the first line it prints, and which line of the program causes it?",
+ "hints": [
+  "Calling `read` gives you an object. Has any line inside `read` run at that point?",
+  "`rows` and `picked` are two names. How many readers of the prices are there?"
+ ],
+ "probes": [
+  "What would change if `picked` were a list comprehension?",
+  "Suppose `read` opened a file. When would the file be closed if nobody read to the end?",
+  "How would you let two parts of a program read the same stream?",
+  "Where would an exception inside `read` appear?"
+ ],
+ "checklist": [
+  "Says that calling `read` runs none of its body, and that the body starts with the first `next`",
+  "Says that the condition is checked when each price is read, so it uses the new value of `least`",
+  "Says that `picked` takes its prices from `rows`, so what one has read is gone for the other",
+  "Says that a finished generator stays finished and gives nothing, without an error"
+ ],
+ "output": "start\nopen 4\n9\nclose\n[7, 3]\n[] 0"
+}

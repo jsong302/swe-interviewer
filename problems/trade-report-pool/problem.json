@@ -1,0 +1,35 @@
+{
+ "id": "trade-report-pool",
+ "round": "language",
+ "kind": "explain",
+ "languages": [
+  "java"
+ ],
+ "title": "Trade reports in the background",
+ "about": "Explain why a reporting service lost some reports and later stopped completely.",
+ "topics": [
+  "Java",
+  "Concurrency",
+  "Debugging"
+ ],
+ "prompt": "This class sends a report to the client after each trade. `address` and `send` call other services over the network. Each call usually takes a few milliseconds, and either can fail.\n\nIt ran for months. Then, on a busy morning, reports stopped going out completely, and memory grew until the service died. There was no error in the log. When people looked back, they found that a few reports had been missing every week, also without an error.\n\nExplain what happened. How would you change the class?",
+ "opening": "One trade comes in on a quiet day. Take me through what runs where.",
+ "hints": [
+  "What does `submit` give back, and who looks at it here?",
+  "The four threads are busy when the next trade arrives. Where does it go, and how many can go there?",
+  "Imagine four trades in the same instant. Each thread has started `report`. What does each one need next, and who can do it?"
+ ],
+ "probes": [
+  "How would you confirm your explanation on a process that is stuck right now?",
+  "When too much work arrives, what should happen to the next trade? Who should decide that?",
+  "Somebody suggests a pool that starts a new thread whenever all are busy. What happens on the same morning?",
+  "How would your answer change on Java 21 or later?"
+ ],
+ "checklist": [
+  "Says that an exception in a submitted task is kept in the returned `Future`, and that nobody looks at it here",
+  "Sees that the pool has a queue without a limit, so waiting trades pile up in memory",
+  "Finds that `report` waits for another task of the same pool, so four reports at once can block all four threads for ever",
+  "Removes the wait inside the pool, by calling `address` directly, chaining the steps, or using a second pool",
+  "Bounds the queue and the network calls, and says what happens to a report that does not fit or fails"
+ ]
+}

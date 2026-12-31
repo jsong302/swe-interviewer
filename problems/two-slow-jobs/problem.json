@@ -1,0 +1,35 @@
+{
+ "id": "two-slow-jobs",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "explain",
+ "title": "Two slow jobs",
+ "about": "Decide how to run two slow Python jobs on one machine, and say how much time each choice saves.",
+ "topics": [
+  "Python",
+  "Concurrency",
+  "Performance"
+ ],
+ "prompt": "A risk service runs two slow jobs every morning on a machine with 8 cores.\n\nJob A downloads 400 reports from another team's server, one after the other. Each takes 200 ms, and almost all of that is waiting for the answer.\n\nJob B works out the risk of 2 million positions in a plain Python loop. It uses no libraries, keeps one core busy and takes 40 seconds.\n\nA colleague puts each job on a `ThreadPoolExecutor` with 8 threads, splits job B into 8 equal parts, and runs the jobs one after the other on a normal Python 3.13. Roughly how long does each job take now, and why? How would you run each of them?\n\nAnother colleague suggests moving to the free-threaded build of Python 3.14 and leaving the code as it is. What would change for each job, and what would not?",
+ "opening": "Take the downloads first. How long do they take before the change, and how long after it?",
+ "hints": [
+  "For each job, ask what a thread is doing most of the time. Is it running Python code, or is it waiting?",
+  "What must a thread hold in the normal build before it can run Python code? When does it let go?",
+  "If the work is split over several processes, what has to travel between them, and how often?"
+ ],
+ "probes": [
+  "Two threads each add 1 to the same counter a million times. What can go wrong, and does the answer depend on the build?",
+  "Suppose job B spent its time inside a compiled library instead of a Python loop. What would you want to know about that library?",
+  "Your version with 8 worker processes takes 12 seconds, not 5. Where would you look?",
+  "How would you find out on a running machine whether its threads really run at the same time?"
+ ],
+ "checklist": [
+  "Says that in the normal build only one thread at a time runs Python code, and that a thread lets others run while it waits for the network",
+  "Puts numbers on it: the downloads fall from about 80 to about 10 seconds with 8 threads, and the calculation stays at about 40",
+  "Chooses threads or `asyncio` for the downloads and processes for the calculation, and names the cost of sending data between processes",
+  "Says that in the free-threaded build threads can run Python code at the same time, so the calculation can gain and the downloads hardly change",
+  "Names a limit of the free-threaded build: shared data still needs locks, one thread runs a little slower, or an unprepared extension module turns the lock back on"
+ ]
+}

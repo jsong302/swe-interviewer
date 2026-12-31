@@ -5,15 +5,17 @@ from collections import Counter
 
 from swei import codefilter
 from swei.check import check_shape
-from swei.problems import LANGS, OPEN, ROUNDS, SHIPPED, TOPICS, load_all
+from swei.problems import KINDS, LANGS, NEW, OPEN, SHIPPED, TOPICS, load_all
 
 
-def test_every_round_has_six_problems_in_every_language():
+def test_every_round_has_enough_problems_in_every_language():
     found = load_all(SHIPPED)
     assert len(found) == len([p for p in SHIPPED.iterdir() if p.is_dir()])
-    assert Counter(p.round for p in found.values()) == dict.fromkeys(ROUNDS, 6)
+    assert Counter(p.round for p in found.values()) == dict.fromkeys(NEW, 6) | {"language": 36}
+    short = [(p.kind, *p.langs) for p in found.values() if p.round == "language"]
+    assert Counter(short) == {(k, lang): 4 for k in KINDS for lang in LANGS}
     for p in found.values():
-        assert p.round == "design" or set(p.langs) == set(LANGS), p.id
+        assert p.round in ("design", "language") or set(p.langs) == set(LANGS), p.id
         assert not p.data.get("untested"), p.id
 
 
@@ -43,15 +45,15 @@ def test_the_time_limits_in_the_wording_are_the_real_ones():
 
 def test_every_stage_has_enough_different_tests_to_read():
     for p in load_all(SHIPPED).values():
-        for i in range(len(p.stages)) if p.round not in ("design", "assist") else ():
-            shown = p.open_cases(i, "python")
+        for i in range(len(p.stages)) if p.round not in ("design", "assist") and p.kind in ("", "code") else ():
+            shown = p.open_cases(i, p.langs[0])
             assert len(shown) == OPEN == len({str({k: c.get(k) for k in ("init", "calls", "args")}) for c in shown}), (p.id, i)
 
 
 def test_every_problem_has_known_topics_and_a_short_description():
     found = load_all(SHIPPED).values()
     for p in found:
-        assert 2 <= len(p.data["topics"]) <= 5 and set(p.data["topics"]) <= set(TOPICS), p.id
+        assert (p.round != "language") + 1 <= len(p.data["topics"]) <= 5 and set(p.data["topics"]) <= set(TOPICS), p.id
         assert 30 < len(p.data["about"]) <= 110 and p.data["about"].endswith("."), p.id
     assert len({p.data["about"] for p in found}) == len(found)
     assert {t for p in found for t in p.data["topics"]} == set(TOPICS)

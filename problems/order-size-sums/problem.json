@@ -1,0 +1,36 @@
+{
+ "id": "order-size-sums",
+ "round": "language",
+ "kind": "predict",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Order size sums",
+ "about": "Work out what simple sums on order sizes give for three whole-number types.",
+ "topics": [
+  "C++",
+  "Numbers and rounding",
+  "Debugging"
+ ],
+ "prompt": "This program compares a wanted size with a filled size, using three types for the sizes. It then does two more small sums. A true comparison prints as 1 and a false one as 0. All results are well defined in C++20.\n\nWrite exactly what it prints. Then be ready to explain each line.",
+ "output": "1 1 1\n0 0 0\n1 0 1\n400 144\n-2 -3\n",
+ "opening": "Take `wanted - filled` on its own. In which type is it calculated, in each of the three calls?",
+ "hints": [
+  "Before an operator works on two whole numbers, it brings them to one type. Which one, for each type here?",
+  "Keep two things apart: the value of the sum, and the value after it is stored in a variable.",
+  "What does `-20` become when it has to be turned into a 32-bit type without a sign?"
+ ],
+ "probes": [
+  "Which of these lines could let an order through that a limit check should stop?",
+  "Which type would you use for sizes and positions in a new system, and why?",
+  "How would you make the comparison with the position safe, whatever the type of the size?",
+  "Which compiler warnings would you turn on, and which line would each one report?"
+ ],
+ "checklist": [
+  "Says that an 8-bit value becomes an `int` before the sum, so the subtraction itself gives -20",
+  "Says that a 32-bit unsigned value stays unsigned, so the subtraction wraps round and can never be below zero",
+  "Sees that storing in the 8-bit type keeps only the last 8 bits: 236 for `left`, and 144 for `both`",
+  "Explains why -20 is not less than 30 in the 32-bit unsigned call: the position is converted to a huge number",
+  "Says that whole-number division drops the fraction towards zero, so the remainder has the sign of the number divided"
+ ]
+}

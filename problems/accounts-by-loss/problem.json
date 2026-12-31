@@ -1,0 +1,225 @@
+{
+ "id": "accounts-by-loss",
+ "round": "language",
+ "kind": "code",
+ "languages": [
+  "java"
+ ],
+ "title": "Accounts by loss",
+ "about": "Repair a method that puts accounts in the order in which a risk desk should call them.",
+ "topics": [
+  "Java",
+  "Debugging",
+  "Numbers and rounding"
+ ],
+ "opening": "Which rule decides first here, and how does the code turn that rule into a number?",
+ "hints": [
+  "Invent two accounts with extreme profits, one very large and one very negative. Work out by hand what the first step returns.",
+  "How long is 2,147,483,647 nanoseconds? What happens to a longer wait?",
+  "The sort only needs to know which of two values is smaller. Does it need the distance between them?"
+ ],
+ "probes": [
+  "Is any of the steps in the original code safe as it stands? What makes it safe?",
+  "What may a sort do when the order it is given contradicts itself?",
+  "How would you test such an order without thinking of the extreme values yourself?",
+  "Profits may become decimals, or be missing for some accounts. What would you change?"
+ ],
+ "checklist": [
+  "Shows with two numbers how the difference of two `int` profits can get the wrong sign",
+  "Finds that the cast to `int` spoils waits that differ by more than about two seconds",
+  "Compares values without subtracting, with `compare` methods or a comparator built from the fields",
+  "Keeps all three rules in their order, and checks each one with a tie in the rule before it"
+ ],
+ "entry": {
+  "java_class": "AccountsByLoss",
+  "java_method": "order"
+ },
+ "starter": {
+  "java": "import java.util.*;\n\n/** Puts accounts in the order in which the risk desk should call them. */\nclass AccountsByLoss {\n    private record Account(int number, int profit, long since) {}\n\n    static int[] order(int[] numbers, int[] profits, long[] since) {\n        List<Account> accounts = new ArrayList<>();\n        for (int i = 0; i < numbers.length; i++) {\n            accounts.add(new Account(numbers[i], profits[i], since[i]));\n        }\n        accounts.sort((a, b) -> {\n            int byProfit = a.profit() - b.profit();\n            if (byProfit != 0) return byProfit;\n            int bySince = (int) (a.since() - b.since());\n            if (bySince != 0) return bySince;\n            return a.number() - b.number();\n        });\n        return accounts.stream().mapToInt(Account::number).toArray();\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Accounts by loss",
+   "prompt": "When clients lose money, the risk desk calls them one after another. `order` returns the account numbers in the order of the calls.\n\nEntry `i` of the three arrays describes one account. `numbers[i]` is its number, which is positive and appears only once. `profits[i]` is its profit today in cents, and a loss is negative. It can be any `int`. `since[i]` is the time at which the account last changed, in nanoseconds since midnight.\n\nThe rules are, in this order:\n\nThe account with the lowest profit comes first, so the largest loss leads. If profits are equal, the account with the earlier time comes first. If the times are equal too, the lower account number comes first.\n\nThe arrays have the same length and may be empty. Do not change them.\n\nOn quiet days the list is right. On a wild day, an account with a huge profit was at the top. On other days, accounts with the same profit were in the wrong order. Repair the method.",
+   "signatures": {
+    "java": "static int[] order(int[] numbers, int[] profits, long[] since)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       1,
+       2,
+       3
+      ],
+      [
+       500,
+       -200,
+       0
+      ],
+      [
+       10,
+       20,
+       30
+      ]
+     ],
+     "expected": [
+      2,
+      3,
+      1
+     ]
+    },
+    {
+     "args": [
+      [
+       1,
+       2
+      ],
+      [
+       2000000000,
+       -2000000000
+      ],
+      [
+       10,
+       20
+      ]
+     ],
+     "expected": [
+      2,
+      1
+     ]
+    },
+    {
+     "args": [
+      [
+       7,
+       8
+      ],
+      [
+       -50,
+       -50
+      ],
+      [
+       4000000000,
+       1000000000
+      ]
+     ],
+     "expected": [
+      8,
+      7
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      [],
+      [],
+      []
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       5
+      ],
+      [
+       -2147483648
+      ],
+      [
+       0
+      ]
+     ],
+     "expected": [
+      5
+     ]
+    },
+    {
+     "args": [
+      [
+       1,
+       2,
+       3
+      ],
+      [
+       2147483647,
+       0,
+       -2147483648
+      ],
+      [
+       5,
+       5,
+       5
+      ]
+     ],
+     "expected": [
+      3,
+      2,
+      1
+     ]
+    },
+    {
+     "args": [
+      [
+       9,
+       4
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       4294967296,
+       0
+      ]
+     ],
+     "expected": [
+      4,
+      9
+     ]
+    },
+    {
+     "args": [
+      [
+       9,
+       4
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       77,
+       77
+      ]
+     ],
+     "expected": [
+      4,
+      9
+     ]
+    },
+    {
+     "args": [
+      [
+       4,
+       9
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1000000001,
+       1000000000
+      ]
+     ],
+     "expected": [
+      9,
+      4
+     ]
+    }
+   ]
+  }
+ ]
+}

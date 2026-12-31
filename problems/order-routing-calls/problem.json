@@ -1,0 +1,34 @@
+{
+ "id": "order-routing-calls",
+ "round": "language",
+ "kind": "predict",
+ "languages": [
+  "java"
+ ],
+ "title": "Who handles the order",
+ "about": "Work out which method of a small order router handles each call.",
+ "topics": [
+  "Java",
+  "Object-oriented design"
+ ],
+ "prompt": "A router sends orders to an exchange, and a backup router takes its place when a line is down. The program hands the backup several orders and then counts some lots. What does it print?",
+ "opening": "Take the first call to `send`. How do you decide which method runs?",
+ "hints": [
+  "There are two decisions: one by the compiler and one while the program runs. What does each of them look at?",
+  "The variable `router` has the type `Router`. Which methods can the compiler choose from?",
+  "For `count`, the compiler first looks for a method that fits without boxing. Is there one?"
+ ],
+ "probes": [
+  "What changes if the variable is declared as `Backup router`?",
+  "Somebody adds a method `send(Market)` to `Router` as well, and compiles only that file again. What do the old callers do?",
+  "How would you design this so that a new kind of order cannot reach the wrong method?",
+  "Which mistakes of this kind does `@Override` find, and which not?"
+ ],
+ "checklist": [
+  "Says that the compiler chooses the signature from the declared types, and the object decides at run time whose version of it runs",
+  "Explains that `send(Market)` in `Backup` is never considered for a variable of type `Router`",
+  "Explains that `null` fits both methods, and the more specific parameter type wins",
+  "Knows the order for `count`: widening a number comes before boxing it"
+ ],
+ "output": "C limit\nB limit\nC market\nB nothing\nlong Integer long Object"
+}

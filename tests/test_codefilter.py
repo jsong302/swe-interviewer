@@ -49,7 +49,7 @@ def test_shipped_problems_would_pass_the_same_filter():
     from swei.codefilter import problems_in
 
     for f in SHIPPED.rglob("*"):
-        if f.suffix in (".py", ".java"):
+        if f.suffix in (".py", ".java") and f.stem.lower() not in ("snippet", "program"):  # these are only shown
             local = {x.stem for x in f.parent.glob("*.py")} if f.parent.name == "python" else set()
             for base in ("repo", "fixed"):
                 local |= {x.stem for x in (f.parents[1].parent / base / "python").glob("*.py")} if f.parent.name == "python" else set()

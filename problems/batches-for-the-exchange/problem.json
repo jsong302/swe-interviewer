@@ -1,0 +1,341 @@
+{
+ "id": "batches-for-the-exchange",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "code",
+ "title": "Batches for the exchange",
+ "about": "Write a function that groups arriving orders into batches and sends each one without delay.",
+ "topics": [
+  "Python",
+  "Data structures",
+  "Performance"
+ ],
+ "opening": "How do you know that a batch is complete? Is there more than one way to find out?",
+ "hints": [
+  "`orders` may never end. What does that rule out for the result of `batches`?",
+  "In one case you know that a batch is complete before you see the next order. In the other you do not. Treat them separately.",
+  "After you hand out a batch, the caller may keep it. What must you not do with that list?"
+ ],
+ "probes": [
+  "The market goes quiet with half a batch waiting. What would you do?",
+  "The caller stops after two batches. What happens to your function, and to the orders it has read?",
+  "How much memory does your version need for a stream that runs all day?",
+  "What would happen if the source raised an exception in the middle of a batch?"
+ ],
+ "checklist": [
+  "Reads nothing until the first batch is asked for, and never collects the whole stream",
+  "Hands out a full batch at once, without reading another order first",
+  "Keeps the order that ended a batch by its symbol and puts it into the next one",
+  "Hands out the last, partly filled batch, and never an empty one",
+  "Starts a new list for each batch instead of clearing the old one"
+ ],
+ "entry": {
+  "python": "run"
+ },
+ "starter": {
+  "python": "from itertools import islice\n\n\ndef batches(orders, limit):\n    # Write this.\n    return []\n\n\n# The code below connects your work to the tests. Leave it as it is.\ndef run(orders, limit, wanted):\n    read = 0\n\n    def arriving():\n        nonlocal read\n        for order in orders:\n            read += 1\n            yield order\n\n    made = batches(arriving(), limit)\n    report = [[\"at the start\", read]]\n    for batch in islice(made, wanted):\n        report.append([batch, read])\n    return report\n"
+ },
+ "stages": [
+  {
+   "title": "Batches for the exchange",
+   "prompt": "Orders arrive one by one, and we send them to an exchange in batches. Write `batches(orders, limit)`. It takes any iterable of orders and gives back an iterable of batches, each a list of orders. An order is a list `[symbol, size]`. Every order goes into exactly one batch, and the original order is kept.\n\nA batch is complete as soon as one of these is true:\n\nIts sizes add up to `limit` or more.\n\nThe next order has a different symbol. That order then starts the next batch.\n\nThere are no more orders.\n\nThere are no empty batches. `limit` and all sizes are at least 1.\n\nOrders come from a live connection, and reading one may wait for a long time. So never read an order before you need it. Read nothing before the caller asks for the first batch, and hand out each batch as soon as you can know that it is complete. A batch that you have handed out must not change afterwards.\n\nThe tests call `run(orders, limit, wanted)` in the starter code. It asks for at most `wanted` batches and returns a report. The first entry says how many orders had been read before the first batch was asked for. Every other entry is a batch, and how many orders had been read when it was handed out.",
+   "signatures": {
+    "python": "batches(orders, limit) -> an iterable of lists\nrun(orders, limit, wanted) -> list"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       [
+        "AB",
+        3
+       ],
+       [
+        "AB",
+        4
+       ],
+       [
+        "AB",
+        2
+       ],
+       [
+        "CD",
+        5
+       ],
+       [
+        "CD",
+        1
+       ]
+      ],
+      6,
+      9
+     ],
+     "expected": [
+      [
+       "at the start",
+       0
+      ],
+      [
+       [
+        [
+         "AB",
+         3
+        ],
+        [
+         "AB",
+         4
+        ]
+       ],
+       2
+      ],
+      [
+       [
+        [
+         "AB",
+         2
+        ]
+       ],
+       4
+      ],
+      [
+       [
+        [
+         "CD",
+         5
+        ],
+        [
+         "CD",
+         1
+        ]
+       ],
+       5
+      ]
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "AB",
+        9
+       ],
+       [
+        "CD",
+        9
+       ],
+       [
+        "EF",
+        9
+       ]
+      ],
+      5,
+      1
+     ],
+     "expected": [
+      [
+       "at the start",
+       0
+      ],
+      [
+       [
+        [
+         "AB",
+         9
+        ]
+       ],
+       1
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      [],
+      5,
+      3
+     ],
+     "expected": [
+      [
+       "at the start",
+       0
+      ]
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "AB",
+        5
+       ]
+      ],
+      5,
+      0
+     ],
+     "expected": [
+      [
+       "at the start",
+       0
+      ]
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "AB",
+        1
+       ],
+       [
+        "CD",
+        5
+       ],
+       [
+        "CD",
+        1
+       ]
+      ],
+      5,
+      9
+     ],
+     "expected": [
+      [
+       "at the start",
+       0
+      ],
+      [
+       [
+        [
+         "AB",
+         1
+        ]
+       ],
+       2
+      ],
+      [
+       [
+        [
+         "CD",
+         5
+        ]
+       ],
+       2
+      ],
+      [
+       [
+        [
+         "CD",
+         1
+        ]
+       ],
+       3
+      ]
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "AB",
+        2
+       ],
+       [
+        "AB",
+        2
+       ],
+       [
+        "AB",
+        2
+       ],
+       [
+        "AB",
+        2
+       ]
+      ],
+      4,
+      9
+     ],
+     "expected": [
+      [
+       "at the start",
+       0
+      ],
+      [
+       [
+        [
+         "AB",
+         2
+        ],
+        [
+         "AB",
+         2
+        ]
+       ],
+       2
+      ],
+      [
+       [
+        [
+         "AB",
+         2
+        ],
+        [
+         "AB",
+         2
+        ]
+       ],
+       4
+      ]
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "AB",
+        1
+       ],
+       [
+        "CD",
+        1
+       ],
+       [
+        "AB",
+        1
+       ]
+      ],
+      5,
+      2
+     ],
+     "expected": [
+      [
+       "at the start",
+       0
+      ],
+      [
+       [
+        [
+         "AB",
+         1
+        ]
+       ],
+       2
+      ],
+      [
+       [
+        [
+         "CD",
+         1
+        ]
+       ],
+       3
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

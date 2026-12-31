@@ -1,0 +1,33 @@
+{
+ "id": "desk-order-counts",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "predict",
+ "title": "Desk order counts",
+ "about": "Work out what a program prints when several trading desks send orders and some are refused.",
+ "topics": [
+  "Python",
+  "Object-oriented design"
+ ],
+ "prompt": "This program sends orders from four trading desks. A desk refuses an order that is larger than its limit. What does it print?",
+ "opening": "Before any order is sent, what does the object `a` itself hold, and what does it find in its class?",
+ "hints": [
+  "Reading `self.x` and assigning to `self.x` do not look in the same places. Write down what each object holds after each call.",
+  "`self.x += y` reads, then adds, then assigns. What does the adding do to a number, and what does it do to a list?"
+ ],
+ "probes": [
+  "What would change with `self.orders = self.orders + [size]`?",
+  "And with `self.orders.append(size)`?",
+  "When is a value on the class the right choice?",
+  "How would you find this fault if two desks reported each other's orders?"
+ ],
+ "checklist": [
+  "Says that reading looks in the object first and then in its class and parent classes, while assigning writes to the object",
+  "Explains why `b` and `c` keep their own count of refused orders and `a` shows the later value of the class",
+  "Says that `+=` changes a list in place and then also stores it on the object",
+  "Explains why `c`, which never had an order accepted, sees the new list on the class while `a` and `b` keep the old one"
+ ],
+ "output": "5 1 2\n[80, 120, 10]\n[80, 120, 10]\n[7]\n[7]"
+}

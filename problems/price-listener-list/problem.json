@@ -1,0 +1,298 @@
+{
+ "id": "price-listener-list",
+ "round": "language",
+ "kind": "code",
+ "languages": [
+  "java"
+ ],
+ "title": "Listeners of a price feed",
+ "about": "Repair a small class that sends every price to a changing group of listeners.",
+ "topics": [
+  "Java",
+  "Object-oriented design",
+  "Debugging"
+ ],
+ "opening": "One listener has had enough and leaves. When exactly does that happen, seen from the feed?",
+ "hints": [
+  "Take three listeners, and let the first one leave when it gets a price. Follow the loop in `publish` step by step.",
+  "In the same way, let the second of three listeners leave. Is the result the same kind of failure?",
+  "Who can change the list inside the feed, and through which methods?"
+ ],
+ "probes": [
+  "Prices arrive a thousand times a second and listeners change once a day. Which design fits that, and what would change your mind?",
+  "Another thread now joins and leaves while prices go out. Is your version still right?",
+  "One listener throws an exception. What happens to the others, and what should happen?",
+  "What does a caller of `listeners()` see if the group changes later? Which behaviour would you promise?"
+ ],
+ "checklist": [
+  "Explains that a listener changes the list while the loop in `publish` is still going through it",
+  "Notices that this does not always fail loudly: the last listener can be skipped without any error",
+  "Goes through a copy or a list that does not change under the loop, so that everyone present gets the price in order",
+  "Stops handing out the internal list, with a copy or a view that cannot be changed",
+  "Weighs the cost of copying for each price against copying for each change"
+ ],
+ "entry": {
+  "java_class": "PriceDesk"
+ },
+ "starter": {
+  "java": "import java.util.*;\nimport java.util.function.IntConsumer;\n\n/** Sends each price to everyone who listens. */\nclass PriceFeed {\n    private final List<IntConsumer> listeners = new ArrayList<>();\n\n    void join(IntConsumer listener) { listeners.add(listener); }\n\n    void leave(IntConsumer listener) { listeners.remove(listener); }\n\n    List<IntConsumer> listeners() { return listeners; }\n\n    void publish(int price) {\n        for (IntConsumer listener : listeners) listener.accept(price);\n    }\n}\n\n/** Connects the feed to the tests. Leave it as it is. */\nclass PriceDesk {\n    private final PriceFeed feed = new PriceFeed();\n    private final List<String> reached = new ArrayList<>();\n\n    /** This listener leaves by itself as soon as it has received `most` prices. */\n    void join(String name, int most) {\n        feed.join(new IntConsumer() {\n            private int received;\n\n            @Override public void accept(int price) {\n                reached.add(name);\n                if (++received == most) feed.leave(this);\n            }\n        });\n    }\n\n    /** Returns the names that the price reached, in order. */\n    List<String> publish(int price) {\n        reached.clear();\n        feed.publish(price);\n        return reached;\n    }\n\n    int count() { return feed.listeners().size(); }\n\n    /** A screen that asks for the listeners and then empties its list. */\n    void emptyScreen() {\n        try {\n            feed.listeners().clear();\n        } catch (UnsupportedOperationException e) {\n            // The feed may refuse this.\n        }\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Listeners of a price feed",
+   "prompt": "`PriceFeed` sends each price to everyone who listens. It must keep these rules:\n\n`publish(price)` calls every listener that was in the feed when `publish` was called, once each, in the order in which they joined. A listener may leave the feed while it handles a price. It then gets no later prices, and the others are not affected.\n\n`listeners()` returns the current listeners, in the order in which they joined. Nothing that a caller does with the returned list may change the feed. It is fine if the list refuses changes with an `UnsupportedOperationException`.\n\nIn production, a price sometimes ends in an exception, some listeners miss prices without any error, and once all listeners disappeared after somebody opened a screen. Repair `PriceFeed`.\n\nEverything runs on one thread. The class `PriceDesk` connects the feed to the tests, so leave it as it is. There, `join(name, most)` adds a listener that leaves after `most` prices (at least 1), `publish` returns the names that the price reached, `count()` returns how many are listening, and `emptyScreen()` asks for the listeners and tries to empty that list.",
+   "signatures": {
+    "java": "void join(String name, int most); List<String> publish(int price); int count(); void emptyScreen()"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "join",
+       [
+        "A",
+        1
+       ]
+      ],
+      [
+       "join",
+       [
+        "B",
+        9
+       ]
+      ],
+      [
+       "join",
+       [
+        "C",
+        9
+       ]
+      ],
+      [
+       "publish",
+       [
+        101
+       ]
+      ],
+      [
+       "publish",
+       [
+        102
+       ]
+      ],
+      [
+       "count",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       "A",
+       "B",
+       "C"
+      ],
+      [
+       "B",
+       "C"
+      ],
+      2
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "join",
+       [
+        "A",
+        9
+       ]
+      ],
+      [
+       "publish",
+       [
+        101
+       ]
+      ],
+      [
+       "count",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      [
+       "A"
+      ],
+      1
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "join",
+       [
+        "A",
+        9
+       ]
+      ],
+      [
+       "emptyScreen",
+       []
+      ],
+      [
+       "publish",
+       [
+        101
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       "A"
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "publish",
+       [
+        101
+       ]
+      ],
+      [
+       "count",
+       []
+      ],
+      [
+       "emptyScreen",
+       []
+      ]
+     ],
+     "expected": [
+      [],
+      0,
+      null
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "join",
+       [
+        "A",
+        9
+       ]
+      ],
+      [
+       "join",
+       [
+        "B",
+        1
+       ]
+      ],
+      [
+       "join",
+       [
+        "C",
+        9
+       ]
+      ],
+      [
+       "publish",
+       [
+        101
+       ]
+      ],
+      [
+       "publish",
+       [
+        102
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       "A",
+       "B",
+       "C"
+      ],
+      [
+       "A",
+       "C"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "join",
+       [
+        "A",
+        1
+       ]
+      ],
+      [
+       "join",
+       [
+        "B",
+        1
+       ]
+      ],
+      [
+       "join",
+       [
+        "C",
+        1
+       ]
+      ],
+      [
+       "publish",
+       [
+        101
+       ]
+      ],
+      [
+       "count",
+       []
+      ],
+      [
+       "publish",
+       [
+        102
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       "A",
+       "B",
+       "C"
+      ],
+      0,
+      []
+     ]
+    }
+   ]
+  }
+ ]
+}

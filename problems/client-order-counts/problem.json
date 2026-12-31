@@ -1,0 +1,35 @@
+{
+ "id": "client-order-counts",
+ "round": "language",
+ "kind": "explain",
+ "languages": [
+  "java"
+ ],
+ "title": "Open orders per client",
+ "about": "Review a class that keeps every client below a fixed number of open orders.",
+ "topics": [
+  "Java",
+  "Concurrency",
+  "Code review"
+ ],
+ "prompt": "Each client may have at most 100 open orders. Eight threads take in orders and call `tryOpen` before sending an order on. When an order is finished, one of the threads calls `close`. Orders of one client can arrive on any thread, and every order has its own id.\n\nThe author says that the class is safe because it only uses concurrent maps. After a week in production, one client had 103 open orders, and another was refused although nothing was open.\n\nReview the class. What do you tell the author, and what would you write instead?",
+ "opening": "What does a concurrent map promise to its callers, in your own words?",
+ "hints": [
+  "Let two threads run `tryOpen` for the same client at the same moment, when 99 orders are open. Follow them line by line.",
+  "Each call on the map is safe. Look at what can happen between two calls.",
+  "The map has methods that take a function and apply it to one entry. What do they promise while that function runs?"
+ ],
+ "probes": [
+  "How would you tell the caller whether the order was accepted, if the decision happens inside the map?",
+  "What must the code that runs inside the map never do, and what happens to other clients while it runs?",
+  "One client sends half of all orders. What does your version do to that client and to the others?",
+  "Would you rather send all orders of one client to the same thread? What gets simpler, and what gets worse?"
+ ],
+ "checklist": [
+  "Separates the promise for one map call from a sequence of calls, and shows two threads that both read 99 and both go on",
+  "Points out that `close` has the same fault, which explains counts that stay too high",
+  "Notices that the sets inside the second map are ordinary ones, changed by several threads",
+  "Makes the check and the change one step for each client, for example with `compute`, a lock for each client, or a retry with `replace`",
+  "Says what the chosen fix costs, such as short functions only, or waiting on one busy client"
+ ]
+}

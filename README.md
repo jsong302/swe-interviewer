@@ -30,7 +30,8 @@ python3 install.py --app
 This builds a small app on your Mac and puts it in Applications. It shows the same page in a window of its own, with the same saved
 sessions, and your agent opens it in place of the browser. It needs Apple's free command line tools (`xcode-select --install`). For one
 time in the browser, use `python3 run.py start --browser`. If the window's title says that the app is out of date, run
-`python3 install.py` again, then quit the app and open it again.
+`python3 install.py` again, then quit the app and open it again. Quitting the app also stops the program behind it, unless an interview
+or a review is still running.
 
 | Language | What it needs | macOS | Windows | Debian, Ubuntu |
 |---|---|---|---|---|
@@ -54,14 +55,15 @@ new terminal, run `python3 run.py stop` and start again, so that the page finds 
 | Debug and code review | 30 | Fix a bug, then review a colleague's change that has problems planted in it |
 | System design | 45 | A conversation and a page of notes |
 | AI-assisted coding | 60 | Three tasks in a small codebase, with an assistant that sees only what you share |
+| Language questions | 20 | Six short questions about Java, Python or C++: explain, predict what a program prints, write a function |
 
-There are six problems for each round. In the coding rounds you choose Java, Python or C++. The editor has colours and indentation and,
-on purpose, nothing else. Hints come only when you ask, and they count.
+There are six problems for each round, and twelve language questions for each language. In the coding rounds you choose Java, Python or C++.
+The editor has colours and indentation and, on purpose, nothing else. Hints come only when you ask, and they count.
 
-You can also have your agent **write a new problem**, **search** public pages for questions by company or topic, or **paste your own**.
-All of these are turned into a full problem and tested first: solutions in two languages must agree, wrong and slow answers must fail,
-and a separate attempt must solve it from the wording alone. For system design and code review, much of that cannot be tested by code,
-so those are marked "Not fully checked".
+Except for the language questions, you can also have your agent **write a new problem**, **search** public pages for questions by company or
+topic, or **paste your own**. All of these are turned into a full problem and tested first: solutions in two languages must agree, wrong and
+slow answers must fail, and a separate attempt must solve it from the wording alone. For system design and code review, much of that cannot
+be tested by code, so those are marked "Not fully checked".
 
 ## How the verdict is made
 

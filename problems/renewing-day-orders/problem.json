@@ -1,0 +1,386 @@
+{
+ "id": "renewing-day-orders",
+ "round": "language",
+ "kind": "code",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Orders that renew",
+ "about": "Correct the pass that ends old orders and puts renewed ones at the back of the list.",
+ "topics": [
+  "C++",
+  "Debugging",
+  "Data structures"
+ ],
+ "entry": {
+  "java_class": "RestingOrders"
+ },
+ "starter": {
+  "cpp": "#include <cstddef>\n#include <utility>\n#include <vector>\n\nclass RestingOrders {\npublic:\n    void add(int id, int endsAt, int renewFor) { orders_.push_back({id, endsAt, renewFor}); }\n\n    // Returns how many orders ended.\n    int expire(int now) {\n        int ended = 0;\n        for (std::size_t i = 0; i < orders_.size(); ++i) {\n            if (orders_[i].endsAt > now) continue;\n            const Order order = orders_[i];\n            if (order.renewFor > 0) orders_.push_back({order.id, order.endsAt + order.renewFor, order.renewFor});\n            orders_.erase(orders_.begin() + static_cast<std::ptrdiff_t>(i));\n            ++ended;\n        }\n        return ended;\n    }\n\n    // One pair for each order in the list, from first to last: its id and when it ends.\n    std::vector<std::pair<int, int>> list() const {\n        std::vector<std::pair<int, int>> all;\n        for (const Order& order : orders_) all.emplace_back(order.id, order.endsAt);\n        return all;\n    }\n\nprivate:\n    struct Order {\n        int id;\n        int endsAt;\n        int renewFor;\n    };\n    std::vector<Order> orders_;\n};\n"
+ },
+ "stages": [
+  {
+   "title": "Orders that renew",
+   "prompt": "Orders rest in this list until they end. `expire(now)` runs from time to time. It should take every order in the list whose `endsAt` is `now` or earlier and end it, which means to remove it from the list.\n\nIf the `renewFor` of an ended order is above 0, a new order takes its place at the back of the list. It has the same id and the same `renewFor`, and it ends at the old `endsAt` plus `renewFor`. This call leaves the new order alone, even if its end has passed already. The next call looks at it again.\n\nThe orders that stay keep their order. The new ones follow behind them, in the order in which the ended ones stood in the list.\n\n`expire` returns how many orders it ended, including those that were renewed.\n\nTraders report that some orders stay in the list after their end, and that others were renewed twice at once. Correct `expire`. The rest of the class is right.\n\nIds are positive and all different. Times are whole seconds.",
+   "signatures": {
+    "cpp": "void add(int id, int endsAt, int renewFor)\nint expire(int now)\nstd::vector<std::pair<int, int>> list() const"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        10,
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        20,
+        0
+       ]
+      ],
+      [
+       "expire",
+       [
+        10
+       ]
+      ],
+      [
+       "list",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      1,
+      [
+       [
+        2,
+        20
+       ]
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        10,
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        10,
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        3,
+        30,
+        0
+       ]
+      ],
+      [
+       "expire",
+       [
+        15
+       ]
+      ],
+      [
+       "list",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      2,
+      [
+       [
+        3,
+        30
+       ]
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        10,
+        5
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        40,
+        0
+       ]
+      ],
+      [
+       "expire",
+       [
+        20
+       ]
+      ],
+      [
+       "list",
+       []
+      ],
+      [
+       "expire",
+       [
+        20
+       ]
+      ],
+      [
+       "list",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      1,
+      [
+       [
+        2,
+        40
+       ],
+       [
+        1,
+        15
+       ]
+      ],
+      1,
+      [
+       [
+        2,
+        40
+       ],
+       [
+        1,
+        20
+       ]
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "expire",
+       [
+        5
+       ]
+      ],
+      [
+       "list",
+       []
+      ]
+     ],
+     "expected": [
+      0,
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        5,
+        10
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        6,
+        10
+       ]
+      ],
+      [
+       "add",
+       [
+        3,
+        7,
+        10
+       ]
+      ],
+      [
+       "expire",
+       [
+        7
+       ]
+      ],
+      [
+       "list",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      3,
+      [
+       [
+        1,
+        15
+       ],
+       [
+        2,
+        16
+       ],
+       [
+        3,
+        17
+       ]
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        5,
+        1
+       ]
+      ],
+      [
+       "expire",
+       [
+        9
+       ]
+      ],
+      [
+       "list",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      1,
+      [
+       [
+        1,
+        6
+       ]
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        5,
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        5,
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        3,
+        5,
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        4,
+        5,
+        0
+       ]
+      ],
+      [
+       "expire",
+       [
+        4
+       ]
+      ],
+      [
+       "expire",
+       [
+        5
+       ]
+      ],
+      [
+       "list",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      0,
+      4,
+      []
+     ]
+    }
+   ]
+  }
+ ],
+ "opening": "Take three orders that have all ended, with no renewal. What does the loop do, step by step?",
+ "hints": [
+  "Write down `i` and the whole list after each pass of the loop, for two ended orders in a row.",
+  "Which orders should this call look at, and does the loop know where they stop?",
+  "Could you decide everything first, and change the list only afterwards?"
+ ],
+ "probes": [
+  "What does your version cost when 10,000 orders end in one call?",
+  "Suppose the loop held a reference to the current order instead of a copy. What could go wrong?",
+  "If the list were a `std::list` or a `std::map`, which of these problems would remain?",
+  "Which test would you have written to catch this before release?"
+ ],
+ "checklist": [
+  "Traces the loop and shows that the order after a removed one is never looked at",
+  "Sees that the loop also walks into the orders that it has just added",
+  "Separates deciding from changing, or keeps a correct position and a fixed end",
+  "Keeps the order of the list, both for the orders that stay and for the renewed ones",
+  "Says that adding or removing can make references and iterators into a vector invalid"
+ ]
+}

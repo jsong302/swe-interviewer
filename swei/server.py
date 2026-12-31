@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from . import __version__, agents, prepare, runner, store
-from .problems import LANGS, MINUTES, ROUNDS, SHIPPED, TOPICS, Problem, load_all
+from .problems import KINDS, LANGS, MINUTES, NEW, ROUNDS, SHIPPED, TOPICS, Problem, load_all
 from .session import Refused, Session
 
 STATIC = Path(__file__).parent / "static"
@@ -80,6 +80,15 @@ class App:
             pool = sorted(first + other[:1], key=lambda p: p.data.get("level", 1))
         return pool[:count]
 
+    def mixed(self, lang: str, got: list[Problem]) -> list[Problem]:
+        pool = self.choose("language", lang, 10**6, exclude=tuple(p.id for p in got))
+        turns = [k for _ in range(2) for k in KINDS]
+        for p in got:
+            turns.remove(p.kind)
+        for k in turns:
+            got += [p for p in pool if p.kind == k and p not in got][:1]
+        return got
+
     def has(self, lang: str) -> None:
         if lang == "java" and not self.java:
             raise Refused(f"Java {runner.MIN_JAVA} or newer is not installed. Install a JDK, or choose another language.")
@@ -94,11 +103,14 @@ class App:
             self.has(lang)
         if self.session and self.session.d["state"] == "live":
             raise Refused("An interview is already running.")
-        need = 2 if round_ == "test" else 1
+        need = {"test": 2, "language": 2 * len(KINDS)}.get(round_, 1)
         mine = [self.problems()[x] for x in b.get("problems", []) if x in self.problems()]
         if any(p.round != round_ for p in mine):
             raise Refused("That question belongs to another round.")
-        got = mine[:need]
+        if round_ == "language":  # two of each kind, taking turns
+            got = self.mixed(lang, mine[:1])
+        else:
+            got = mine[:need]
         if len(got) < need:
             got += self.choose(round_, lang, need - len(got), "" if mine else str(b.get("topic") or ""), tuple(p.id for p in got))
         if len(got) < need and b.get("topic"):
@@ -234,6 +246,11 @@ class App:
             "folder": str(store.home()),
         }
 
+    def busy(self) -> bool:
+        """Whether stopping now would cut something off."""
+        states = {s.d["state"] for s in [self.session, *self.reviewing.values()] if s}
+        return bool(states & {"live", "reviewing"}) or self._running() is not None
+
     def _running(self) -> prepare.Job | None:
         return next((j for j in self.jobs.values() if j.state == "running" and not j.cancel.is_set()), None)
 
@@ -265,7 +282,7 @@ class App:
                 raise Refused(
                     f"{self.agent.label} cannot take in enough text to write a small codebase. Use another agent for this, or a built-in problem."
                 )
-            if round_ not in ROUNDS or lang not in LANGS or kind not in ("generate", "paste", "found"):
+            if round_ not in NEW or lang not in LANGS or kind not in ("generate", "paste", "found"):
                 raise Refused("Choose a round and a language.")
             if round_ != "design":
                 self.has(lang)
@@ -358,6 +375,9 @@ class App:
             self.once.add(token)
             return {"once": token}
         if path == "/api/quit":
+            with self.lock:
+                if b.get("idle") and self.busy():
+                    return {"ok": False}
             threading.Timer(0.5, self.stopping.set).start()  # after this answer has been sent
             return {"ok": True}
         if path == "/api/agent":

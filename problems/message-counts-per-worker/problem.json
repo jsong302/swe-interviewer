@@ -1,0 +1,35 @@
+{
+ "id": "message-counts-per-worker",
+ "round": "language",
+ "kind": "explain",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Message counts per worker",
+ "about": "Explain why counting messages gets slower as more worker threads are added, and prove it.",
+ "topics": [
+  "C++",
+  "Performance",
+  "Concurrency"
+ ],
+ "prompt": "Each worker thread handles its own share of the market feed and counts its messages here. A worker always passes its own number, so no two workers update the same counter.\n\nIn a benchmark, one worker counts 60 million messages a second. Eight workers, each on its own core, count 20 million a second between them.\n\nExplain what is going on, how you would prove it, and what you would change.",
+ "opening": "No two workers touch the same counter. So what could they still be sharing?",
+ "hints": [
+  "How large is one `WorkerCounts`, and where is the next one in memory?",
+  "When a core writes 8 bytes, how much memory does it have to own first?",
+  "Which single change to the layout would tell you whether you are right?"
+ ],
+ "probes": [
+  "Which tool would show you this on the running program, without changing the code?",
+  "The updates are already relaxed. Why does that not help here?",
+  "What does your fix cost, and when would you not bother?",
+  "Only one thread ever writes each counter. Does it need `fetch_add` at all?"
+ ],
+ "checklist": [
+  "Says that the counters of several workers share one cache line, and that a line belongs to one writing core at a time",
+  "Explains that the line then travels between the cores on almost every update, although no value is shared",
+  "Proposes a proof: spread the counters out and time it again, or measure contested lines with a tool such as `perf c2c`",
+  "Gives each worker its own line, with `alignas` or a counter local to the thread, and names the cost in memory",
+  "Separates this from the cost of an atomic update itself, which is there with one worker too"
+ ]
+}

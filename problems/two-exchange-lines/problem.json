@@ -1,0 +1,34 @@
+{
+ "id": "two-exchange-lines",
+ "round": "language",
+ "kind": "predict",
+ "languages": [
+  "java"
+ ],
+ "title": "Lines to two exchanges",
+ "about": "Work out what a program prints while its lines to two exchanges fail.",
+ "topics": [
+  "Java",
+  "Debugging"
+ ],
+ "prompt": "The program opens lines to two exchanges and tries to send an order, but things go wrong on the way. What does it print?",
+ "opening": "Before the details, in what order do the main events happen?",
+ "hints": [
+  "What must happen to the two lines before the `catch` block starts?",
+  "Three exceptions are thrown, and only one arrives. Where are the others?",
+  "In `lots`, at which moment is the value to return decided?"
+ ],
+ "probes": [
+  "What would the caller see if the order went out well and only the closing failed?",
+  "Before this form existed, people closed lines in a `finally` block. What did they lose when both parts failed?",
+  "How would these failures look in your log, and would you see all of them?",
+  "What happens if the second line cannot be opened at all?"
+ ],
+ "checklist": [
+  "Closes the lines in the reverse order of opening, and before the `catch` block runs",
+  "Says that a failure while closing one line does not stop the other from being closed",
+  "Keeps the first exception as the main one, with the two from closing attached to it, that of `B` first",
+  "Says that `return` works out its value before the `finally` block runs, so the later change has no effect"
+ ],
+ "output": "open A\nopen B\nclose B\nclose A\nsend [B, A]\ndone\n2"
+}

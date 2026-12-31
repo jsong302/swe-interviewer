@@ -1,0 +1,35 @@
+{
+ "id": "two-risk-rules",
+ "round": "language",
+ "kind": "predict",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Two risk rules",
+ "about": "Work out which of two risk rules answers each call, and with which limit.",
+ "topics": [
+  "C++",
+  "Object-oriented design"
+ ],
+ "prompt": "This program has a general risk rule and a stricter one for the night session. Each prints its name and a limit.\n\nWrite exactly what it prints. Then be ready to explain each line.",
+ "output": "Rule 100\nNightRule 10\nNightRule 10\nNightRule 100\nRule 100\nNightRule 5\n",
+ "opening": "The first line of `main` creates one object. How much has been printed when that line is done?",
+ "hints": [
+  "While the constructor of `Rule` runs, what type does the object have?",
+  "Two things are chosen at each call: the function, and the value of a missing argument. When is each one chosen?",
+  "What exactly is stored in the vector?"
+ ],
+ "probes": [
+  "How would you declare these functions so that a reader cannot be surprised by the limit?",
+  "What should the vector hold, if it must keep rules of different kinds?",
+  "Would a review or a compiler warning have caught any of this?",
+  "What would happen if `print` had no body in `Rule`, and its constructor still called it?"
+ ],
+ "checklist": [
+  "Says that a virtual call inside the constructor of `Rule` reaches the version in `Rule`, because the derived part does not exist yet",
+  "Says that the default argument comes from the type seen by the compiler at the call, while the function comes from the real type",
+  "Gets the mixed line right: the function of `NightRule` with the limit of `Rule`",
+  "Says that the vector holds plain `Rule` objects, copied from the base part only, and that the copy prints nothing",
+  "Sees that an argument given at the call removes the difference"
+ ]
+}

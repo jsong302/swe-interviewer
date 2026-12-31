@@ -1,0 +1,35 @@
+{
+ "id": "memory-all-week",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "explain",
+ "title": "Memory all week",
+ "about": "Explain why a service that runs from Monday to Friday uses more memory every day.",
+ "topics": [
+  "Python",
+  "Performance",
+  "Debugging"
+ ],
+ "prompt": "An order service starts on Monday and runs until Friday. Its memory grows from 300 MB to 6 GB, although the number of open orders stays about the same. `on_fill` removes an order from `book` when it is completely filled. `value_at` is called often, on many orders, from a screen that shows live prices.\n\nExplain what happens in memory to an order after the `del` in `on_fill`. What keeps it, and when could Python free it? Then say how you would prove this in the running service, and what you would change.\n\nNext year the service must hold 2 million open orders at once. How would you make each order smaller, and what would you give up?",
+ "opening": "Right after the `del`, what still refers to that order?",
+ "hints": [
+  "Draw the order, its fills and `book`, with an arrow for every reference. Which arrows does the `del` remove?",
+  "`value_at` must recognise a call that it has seen before. What does it have to store to do that?",
+  "Python has two ways to find out that an object is no longer needed. Which one works when two objects refer to each other?"
+ ],
+ "probes": [
+  "Some trading programs switch the cyclic garbage collector off. Why would they, and what would that mean for this code?",
+  "You remove the cause, but the operating system still reports the same memory use for the process. How can that be?",
+  "You may not restart the service today. What can you still find out about it?",
+  "Is `value_at` worth speeding up at all?"
+ ],
+ "checklist": [
+  "Finds that the cache on `value_at` is shared by all orders, has no size limit and keeps a reference to every `self` it was called with",
+  "Finds the cycle between an order and its fills, and says that reference counts alone never free it",
+  "Says that the cyclic garbage collector frees such a cycle later, but only once nothing else refers to it, so the cache must go first",
+  "Describes how to prove it: count live objects by type, compare `tracemalloc` snapshots, or ask what refers to one finished order",
+  "Suggests `__slots__` for smaller orders and names a cost, such as no new attributes on an instance"
+ ]
+}

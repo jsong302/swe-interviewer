@@ -1,0 +1,34 @@
+{
+ "id": "session-closing-steps",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "predict",
+ "title": "Session closing steps",
+ "about": "Work out what a program prints when it closes orders in steps and some of them fail.",
+ "topics": [
+  "Python",
+  "Debugging"
+ ],
+ "prompt": "This program closes two groups of orders and notes each step in a log. What does it print for each group?",
+ "opening": "Follow the first order of the first group. What is in the log when it is finished?",
+ "hints": [
+  "When a `with` line names two steps, which is left first? Who sees an exception first?",
+  "What does it mean when `__exit__` returns a true value? Where does the program go on?",
+  "At `return done`, when is the value to return fixed: before or after the remaining steps run?"
+ ],
+ "probes": [
+  "What would the caller get if the `finally` block had its own `return`?",
+  "What happens if `__enter__` of the second step raises an exception?",
+  "What happens to the first exception if `__exit__` raises another one?",
+  "When is it right for a context manager to hide an exception?"
+ ],
+ "checklist": [
+  "Leaves the steps in the opposite order to entering them, on every way out",
+  "Says that a true value from `__exit__` ends the exception, so the program goes on after the `with` block",
+  "Says that `finally` runs on a `return` too, but the value to return was already fixed",
+  "Follows the other exception through both steps to the `except`, then to `finally`, and gets the larger value from the last `return`"
+ ],
+ "output": "3\n+a +b -b -a 3 +a +b -b -a 3 +a +b -b -a end\n104\n+a +b -b -a 4 +a +b -b -a stop end"
+}

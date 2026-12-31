@@ -1,0 +1,35 @@
+{
+ "id": "one-book-many-strategies",
+ "round": "language",
+ "kind": "explain",
+ "languages": [
+  "cpp"
+ ],
+ "title": "One book, many strategies",
+ "about": "Decide how an order book should call its strategies, and say what each way really costs.",
+ "topics": [
+  "C++",
+  "Performance",
+  "Object-oriented design"
+ ],
+ "prompt": "An order book calls `onUpdate` on each interested strategy, for every change in price. Today `Strategy` is a base class and `onUpdate` is virtual.\n\nOne colleague says that virtual calls are too slow for this path, and wants to make the book a template on the strategy type. Another wants to keep the strategies in a `std::variant` and use `std::visit`.\n\nWhat does each of the three really cost, when would you choose it, and how would you measure whether it matters here?",
+ "opening": "Start with the code as it is. What does the processor have to do to make one of these calls?",
+ "hints": [
+  "Split the cost in two: what the call itself does, and what the compiler can no longer do around it.",
+  "Does it matter whether every update goes to the same type of strategy, or to a different type each time?",
+  "When is the type of the strategy known: when you compile, when the program starts, or only at each update?"
+ ],
+ "probes": [
+  "Your benchmark calls one strategy in a loop. What does it fail to show?",
+  "When could the compiler call the function directly, even though it is virtual?",
+  "With 40 strategy types, what happens to build time and code size in each design?",
+  "Suppose each strategy does 2 microseconds of work. Does your answer change?"
+ ],
+ "checklist": [
+  "Says that a well-predicted virtual call costs only a few cycles, mostly loads and an indirect jump",
+  "Names the larger costs: no inlining across the call, wrong predictions when the types are mixed, and cache misses on scattered objects",
+  "Compares all three on when the type is chosen: at each call, when compiling, or from a closed list of types",
+  "Names a cost of the other two, such as build time, code size, or every element being as large as the largest type",
+  "Would measure with a realistic mix of types on the whole path, using slow percentiles and counts of mispredicted branches"
+ ]
+}

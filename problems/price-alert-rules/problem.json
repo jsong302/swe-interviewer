@@ -1,0 +1,33 @@
+{
+ "id": "price-alert-rules",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "predict",
+ "title": "Price alert rules",
+ "about": "Work out what a program prints when it builds small price rules and tries them.",
+ "topics": [
+  "Python",
+  "Debugging"
+ ],
+ "prompt": "This program builds small rules that count how often a price reaches a level. What does it print?",
+ "opening": "Take the first printed line. Which level does each of the three rules compare with, and how do you know?",
+ "hints": [
+  "When is the name `level` looked up: when a rule is created, or when it is called?",
+  "A default value is created when its `def` statement runs. How often does each of the two `def` statements run?"
+ ],
+ "probes": [
+  "How would you make each rule keep its own level?",
+  "When is a default value that remembers things acceptable, if ever?",
+  "Would a list comprehension of `lambda` functions behave differently from this loop?",
+  "How would a fault like this show up in a service that has run for a month?"
+ ],
+ "checklist": [
+  "Says that a rule looks up `level` when it is called, so all rules of one call use the last level",
+  "Says that `checked` is created once, so calls that do not pass a list share it",
+  "Says that each run of the inner `def` creates a new `hits`, so every rule has its own",
+  "Gives a safe form, such as `None` as the default with a new list inside, and binding the level when the rule is created"
+ ],
+ "output": "[0, 0, 0]\n[1, 1, 1]\n[3, 2, 2]\n10 10 1"
+}

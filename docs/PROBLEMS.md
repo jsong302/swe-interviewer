@@ -27,10 +27,10 @@ python -m swei check problems/<id>          # one to two minutes
 | Field | Meaning |
 |---|---|
 | `id` | Same as the folder name, lowercase with hyphens |
-| `round` | `live`, `test`, `review`, `design` or `assist` |
+| `round` | `live`, `test`, `review`, `design`, `assist` or `language` |
 | `title` | Two to five words, sentence case |
 | `about` | One sentence of at most 110 characters for the list of questions: what is built or found out, never how |
-| `topics` | Two to five from: Data structures, Algorithms, Object-oriented design, Performance, Concurrency, Networking, Databases and storage, Distributed systems, System design, Debugging, Code review, Large codebases, Parsing text, Numbers and rounding. The most important first |
+| `topics` | Two to five from: Java, Python, C++ (these three only for `language`), Data structures, Algorithms, Object-oriented design, Performance, Concurrency, Networking, Databases and storage, Distributed systems, System design, Debugging, Code review, Large codebases, Parsing text, Numbers and rounding. The most important first |
 | `checklist` | At least three things a strong candidate does. Shown only at the debrief. Each is one observable behaviour. A point that only makes sense in some languages is `{"point": ..., "languages": ["java", "cpp"]}`. For `design`, see below. |
 
 `model.md` is the model answer, shown at the debrief: the idea, why it works, its cost, the traps, and what
@@ -76,7 +76,7 @@ Files:
 |---|---|
 | `gen.py` | `gen(stage, rng)` returns one small random case every time it is called (stage counts from 1). `large(stage, rng)` returns one big case, or `None` when that stage is not about speed. Use only `rng` for randomness and import only the standard library. Random cases must reach every rule. |
 | `ref.py`, `Ref.java`, `ref.cpp` | The reference solutions. **One solution covers all stages**: later stages add methods or input size, and never change what an earlier call returns. |
-| `simple.py` | Slow, obviously correct, and written with a different idea from the reference, so that both are unlikely to share a mistake |
+| `simple.py` | (For `language`, `simple` in the question's own language.) Slow, obviously correct, and written with a different idea from the reference, so that both are unlikely to share a mistake |
 | `slow.py`, `Slow.java`, `slow.cpp` | Correct but too slow, one in every language when there is a time limit. First line `# stage: N` or `// stage: N`, the stage whose large test it must fail. Several are allowed: `slow2.py`. Not used for `review`. |
 | `wrong/*.py`, `wrong/*.java`, `wrong/*.cpp` | At least three plausible mistakes a good candidate makes. First line `# stage: N` or `// stage: N`, the stage whose tests must catch it, without the large case. |
 
@@ -171,6 +171,36 @@ short `name` such as "Cancel frees the limit".
   types), `std::map` or `std::unordered_map`, and `std::optional` (for `null`). Do not overload a method the tests call.
 - Write what a strong C++ developer would write today: values and containers rather than `new`, `const` where it is true, no Java in disguise.
 - When the point of a problem depends on the language (reference copies, object lifetime, map iteration order), use the C++ form of the same trap.
+
+## Language questions
+
+A short question about one language, answered in two to six minutes. An interview draws six, two of each kind, from those of the
+candidate's language. It tests whether somebody who uses the language every day knows what it does and why, not trivia: choose behaviour that
+causes real faults or real cost in trading systems, and that a senior interviewer would ask about.
+
+| Field | Meaning |
+|---|---|
+| `languages` | Exactly one: `["java"]`, `["python"]` or `["cpp"]` |
+| `kind` | `explain`, `predict` or `code` |
+| `topics` | The language first (`Java`, `Python` or `C++`), then one to three others |
+| `opening` | The interviewer's first words. It starts the candidate explaining, and does not repeat the prompt. |
+| `hints` | Two or three, from a nudge to nearly the idea |
+| `probes` | Three or four follow-ups that go deeper: why, what it costs, what changes under load, how they would find it in production. They must not reveal the answer. |
+| `checklist` | Three to five points. Each is one thing a strong candidate says or does. |
+| `prompt` | For `explain` and `predict`: the question. For `predict` it says in one sentence what the program is about, never where the surprise is. |
+
+`model.md` is 120 to 350 words: the answer, the reason in terms of the language's rules, how it shows up in production, and how to avoid it.
+Every claim must be true for all versions we support: Java 17 and later, Python 3.11 and later, C++20. Say so where versions differ.
+
+- **`explain`**: a question to talk through. With `snippet.py`, `Snippet.java` or `snippet.cpp` when it is about given code, at most 45 lines, which must
+  compile. Use this kind for faults that tests cannot show reliably, such as races.
+- **`predict`**: `program.py`, `Program.java` (main class `Program`) or `program.cpp`, at most 40 lines, and `output`: exactly what it prints, two to eight
+  short lines. The output must be the same on every run, system, compiler and supported version: no addresses, hash order, timing,
+  unspecified or undefined behaviour. Two or more things to work out, not one trick. No comment gives the answer away.
+- **`code`**: write a small piece, or fix a faulty one. One stage with `title`, `prompt`, `signatures`, `examples` and `edge` as above,
+  and `entry`, `starter`, `gen.py`, `ref`, `simple` and at least three `wrong/` files, all in the question's own language. The starter
+  compiles and fails the tests. For a fix, it holds the faulty code. The tests must fail for the language mistake the question is about. There is no slow
+  answer. Solvable in five or six minutes. When a feature is driven by numbers and lists alone (a decorator, a smart pointer), the starter holds the few lines that connect it to the tests, and says so in a comment.
 
 ## System design
 

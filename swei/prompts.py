@@ -144,7 +144,7 @@ def read_case(entry: dict[str, str], text: str, lang: str = "java") -> dict[str,
     fn = called(entry, lang)
     if not calls:
         raise ValueError("Type an input first.")
-    if entry.get("java_method"):
+    if entry.get("java_method") or "java_class" not in entry and fn[0].islower():  # a function, also where there is only Python
         if len(calls) != 1 or calls[0][0] != fn:
             raise ValueError(f"Write one call to {fn}.")
         return {"args": calls[0][1]}
@@ -157,6 +157,9 @@ def wording(p: Problem, stage: int, lang: str) -> str:
     """What the candidate can read, up to this stage."""
     if p.round == "design":
         return p.data["prompt"]
+    if p.kind in ("explain", "predict"):
+        code = p.shown(lang)
+        return f"{p.data['prompt']}" + (f"\n\nTHE CODE ON SCREEN\n{numbered(code)}" if code else "")
     out = []
     for i, s in enumerate(p.stages[: stage + 1]):
         out.append(f"Stage {i + 1}: {s['title']}\n{p.local(s['prompt'], lang)}\nSignatures: {s.get('signatures', {}).get(lang, '')}")
@@ -188,6 +191,10 @@ def transcript(d: dict[str, Any]) -> str:
 ABOUT_ASSISTANT = re.compile(r"assistant|propos(al|ed)|accepted change")
 
 ASSIST_NOTE = """In this round the candidate steers an AI assistant through a small repo. The assistant sees only the files they share and only proposes changes. You are not the assistant, and you do not judge it. Press the candidate on whether they understand the code, ask for something precise, and check what comes back against the README's rules. Copying a request or a proposal back to you is not an explanation."""
+
+
+LANGUAGE_NOTE = """In this round the candidate answers six short questions about the language itself, two to six minutes each. Only the question below is open now: talk about nothing else, not even an earlier question in the conversation. Press on why the language behaves so, what it costs, and how it would show up in production. If they ask you to settle a fact about the language, ask what they expect and how they would check it. If they say they are done with a question, tell them that they can open the next one."""
+ANSWERED = {"predict": "WHAT THE CANDIDATE SAYS IT PRINTS, so far", "code": "CANDIDATE'S CODE NOW"}
 
 
 def repo_text(p: Problem, files: dict[str, str]) -> str:
@@ -230,6 +237,10 @@ def turn(d: dict[str, Any], p: Problem, event: str, due: list[str]) -> str:
         )
         parts.append("PUSHBACK you can use when it fits:\n" + "\n".join(f"- If: {x['when']}. Ask: {x['ask']}" for x in p.data["probes"]))
         parts.append(f"CANDIDATE'S NOTES\n{notes_text(d)}")
+    elif p.round == "language":
+        parts.insert(1, LANGUAGE_NOTE)
+        parts.append("FOLLOW-UPS you can use when they fit:\n" + "\n".join(f"- {x}" for x in p.data["probes"]))
+        parts.append(f"{ANSWERED[p.kind]}\n{numbered(d['code'].get(p.id, '')) or '(empty)'}" if p.kind != "explain" else "")
     elif d.get("part") == 2:
         r = p.data["review"]
         parts.append(
@@ -294,6 +305,12 @@ AREAS = {
     "test": {"fluency": "{lang} fluency"},
     "review": {"explaining": "Explaining", "testing": "Testing your own work", "priorities": "Judging what matters most"},
     "design": {"explaining": "Explaining", "pushback": "Response to pushback"},
+    "language": {
+        "knowledge": "Knowing how {lang} works",
+        "explaining": "Explaining",
+        "production": "Seeing what it means in production",
+        "pushback": "Response to pushback",
+    },
     "assist": {
         "understanding": "Understanding the code",
         "leading": "Leading the assistant",
@@ -306,6 +323,8 @@ AREA_HELP = {
     "testing": "Did they check their own work: try inputs of their own, name awkward cases before being asked, trace the code, and find their own bugs? Strong: awkward cases found and handled unprompted. Weak: said it was done with an obvious case unchecked. Evidence is their own inputs and what they said about cases.",
     "fluency": "Is the final code idiomatic and does it use the standard library well? Judge the language only, not the algorithm.",
     "pushback": "When challenged, did they reason, check, and change their mind only for a reason? Folding on a correct claim is as weak as defending a wrong one.",
+    "knowledge": "Are their statements about the language true and precise? Strong: gives the rule behind the behaviour and where it stops holding. Good: right, with a gap in the reason. Weak: guesses, or states something false with confidence. Name the false statement in the finding.",
+    "production": "Did they connect the behaviour to its cost, to load, to failure, or to how they would find it in a running system? Weak: textbook definitions only.",
     "understanding": "Did they work out how the files and the README's rules fit together before changing them? Strong: predicted where a failure came from. Weak: asked for fixes before reading.",
     "leading": "Did they decide, and use the assistant to carry it out? Strong: precise requests, sharing the files and rules that matter, with the approach already chosen. Weak: vague requests such as 'fix it', or being carried along. Using it little is fine if they made progress.",
     "checking": "Did they check proposals before and after accepting: read them, test them against the README's rules, run tests, reject or correct mistakes? Weak: accepted without a word or a run.",
@@ -332,6 +351,8 @@ def _solution(p: Problem, lang: str) -> str:
         return p.text("model.md")
     if p.round == "assist":
         return f"{p.text('model.md')}\n\nWHAT THE FINISHED REPO CHANGES\n{p.changes(lang)}"
+    if p.kind in ("explain", "predict"):
+        return p.text("model.md") + (f"\n\nIT PRINTS\n{p.data['output']}" if p.kind == "predict" else "")
     out = f"{p.text('model.md')}\n\nREFERENCE CODE\n{p.source('ref', lang)}"
     if p.round == "review":
         issues = "\n".join(
@@ -358,7 +379,9 @@ def evidence(d: dict[str, Any], problems: list[Problem], results: list[str]) -> 
             )
         elif p.round == "design":
             parts.append(f"CANDIDATE'S FINAL NOTES\n{notes_text(d)}")
-        else:
+        elif p.kind == "predict":
+            parts.append(f"{ANSWERED['predict'].removesuffix(', so far')}\n{numbered(d['code'].get(p.id, '')) or '(nothing)'}")
+        elif p.kind != "explain":
             parts.append(f"CANDIDATE'S FINAL CODE\n{numbered(d['code'].get(p.id, ''))}")
         if p.round == "review":
             r = p.data["review"]
@@ -373,9 +396,15 @@ def evidence(d: dict[str, Any], problems: list[Problem], results: list[str]) -> 
         )
     if results:
         parts.append("TEST RESULTS, already decided. Do not contradict them:\n" + "\n".join(results))
+    if left := unopened(d, problems):
+        parts.append(f"The candidate never opened {left} more questions. Do not mention what they were about.")
     if d["round"] != "test":
         parts.append(f"CONVERSATION\n{transcript(d)}")
     return "\n\n".join(parts)
+
+
+def unopened(d: dict[str, Any], problems: list[Problem]) -> int:
+    return len(d["problems"]) - len(problems) if d["round"] == "language" else 0
 
 
 def unreached(d: dict[str, Any], problems: list[Problem]) -> int | None:
