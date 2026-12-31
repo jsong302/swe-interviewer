@@ -9,6 +9,7 @@ import contextlib
 import difflib
 import hashlib
 import json
+import math
 import random
 import re
 import sys
@@ -592,6 +593,39 @@ class Session:
                 self.unlocked[n] = self._unlock(self.d["finals"][n])
             return self.unlocked[n]
 
+    def _code_of(self, p: Problem, f: dict[str, Any]) -> Any:
+        code = dict(self.d["code"]) if p.round == "assist" else self.d["code"][p.id]
+        if f.get("code"):  # an earlier submission counted
+            code = next((x["code"] for x in self.d["snapshots"] if _mark(x["code"]) == f["code"]), code)
+        return code
+
+    def _time(self, f: dict[str, Any]) -> dict[str, Any] | None:
+        """Their code and the model answer on the same large input, one after the other. `mine` is None when theirs did not finish."""
+        p = self._problem(f["problem"])
+        if p.data.get("untested") or f.get("reached") is False or not (f["ok"] or f["slow"]):
+            return None
+        big = [c for c in self.cases(p, f["stage"]) if c.get("large")][:1]
+
+        def best(code: Any) -> float | None:
+            """In ms. Infinite when it ran out of time, None when it could not be measured or the answer was wrong."""
+            took: list[float] = []
+            while len(took) < 3 and sum(took) < 1500:  # the first run of a program is often slower
+                r = next(iter(self._judge(p, f["stage"], code, big).cases), None)
+                if r is None or r["error"] is not None:
+                    return math.inf if r and r["late"] and r["error"] == runner.NO_TIME else None
+                if not runner.same(r["got"], r["expected"], p.tol):
+                    return None
+                took.append(r["ms"])
+            return min(took)
+
+        code = self._code_of(p, f)
+        model = best(p.reference(self.d["language"])) if big else None
+        mine = best(code) if model not in (None, math.inf) else None
+        if mine is None or mine == math.inf and f["ok"]:
+            return None
+        now = self.d["code"] if p.round == "assist" else self.d["code"][p.id]
+        return {"mine": None if mine == math.inf else mine, "model": model, "earlier": _mark(code) != _mark(now)}
+
     def _unlock(self, f: dict[str, Any]) -> dict[str, Any]:
         p, stage, lang = self._problem(f["problem"]), f["stage"], self.d["language"]
         if p.data.get("untested"):
@@ -600,9 +634,7 @@ class Session:
             shown, hidden = p.open_cases(stage, lang), self._hidden(p, stage)
         except (ProblemError, OSError) as e:
             raise Refused(f"The tests could not be opened. {e}") from None
-        code = self.d["code"] if p.round == "assist" else self.d["code"][p.id]
-        if f.get("code"):  # an earlier submission counted
-            code = next((x["code"] for x in self.d["snapshots"] if _mark(x["code"]) == f["code"]), code)
+        code = self._code_of(p, f)
         ran = f.get("reached") is not False
         a = self._judge(p, stage, code, shown) if ran else runner.Judged(0, 0, [])
         parts, b = self._locked(p, stage, code, hidden if ran and not a.fatal else [])
@@ -656,9 +688,7 @@ class Session:
             out = runner.run_solution(self.d["language"], code, p.data["entry"], [case], 10)
             r = out.results[0] if out.results else {}
             error = (
-                out.fatal
-                or r.get("error")
-                or ("" if "got" in r else "Ran out of time." if out.timed_out else "Your program stopped early.")
+                out.fatal or r.get("error") or ("" if "got" in r else runner.NO_TIME if out.timed_out else "Your program stopped early.")
             )
             stdout = r.get("stdout", "")
             if not error:
@@ -1075,6 +1105,13 @@ class Session:
                     self.d["finals"] = finals
                     if any(f.get("trouble") for f in finals):
                         self.d["tested"] = False
+            for f in self.d["finals"]:
+                if "time" not in f:
+                    took = None
+                    with contextlib.suppress(Exception):  # a comparison that fails must not cost them the review
+                        took = self._time(f)
+                    with self.lock:
+                        f["time"] = took
             rep = review.build(self.d, self.problems, self.agent, due)
         except AgentError as e:
             trouble = str(e)
@@ -1215,7 +1252,10 @@ class Session:
                 out["canReview"] = self.agent is not None and not (d["report"] or {}).get("judged", True)
                 out["finals"] = (
                     [
-                        {k: f.get(k) for k in "label ok passed total slow fatal untested trouble reached earlier kind said output".split()}
+                        {
+                            k: f.get(k)
+                            for k in "label ok passed total slow fatal untested trouble reached earlier kind said output time".split()
+                        }
                         | (
                             {
                                 "fail": prompts.show_case(

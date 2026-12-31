@@ -26,6 +26,7 @@ KEEP_ENV = ("PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "TEMP", "TMP", "TMPDI
 MIN_JAVA = 17
 MOST_OUTPUT = 100_000_000  # bytes a program may write before it is stopped
 TOO_MUCH = "It wrote too much output, so it was stopped."
+NO_TIME = "Ran out of time."
 
 _active: dict[int, Any] = {}  # what is running now, so that nothing outlives this program
 _active_lock = threading.Lock()
@@ -472,7 +473,7 @@ def judge(
     rows, passed, slow = [], 0, False
     for i, c in enumerate(cases):
         r: dict[str, Any] = (
-            out.results[i] if i < len(out.results) else {"error": "Ran out of time." if out.timed_out else "Your program stopped early."}
+            out.results[i] if i < len(out.results) else {"error": NO_TIME if out.timed_out else "Your program stopped early."}
         )
         good = "got" in r and same(r["got"], c["expected"], tol)
         late = bool(c.get("large")) and (r.get("ms", 0) > limit_ms or "got" not in r and out.timed_out)

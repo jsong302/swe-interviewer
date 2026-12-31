@@ -472,7 +472,7 @@ async function poll() {
           last && h("p", {}, "The last thing you typed here had not been saved yet."),
           h("div", {class: "below"}, btn("Continue here instead", back(false), "go"), last && btn("Continue here with what I typed last", back(true)))));
       }
-      if (v.state === "done" && was.state !== "done") return enter(v);
+      if (v.state === "done" && (was.state !== "done" || !was.report?.judged && v.report?.judged)) return enter(v); // a quick review can end between two answers
       if (was.state === "done") debrief(); else { if (was.part !== v.part || was.stage !== v.stage || was.current !== v.current || was.state !== v.state) layout(); update(); }
     } catch (e) { if (e.name === "AbortError") return; toast(e); await new Promise(r => setTimeout(r, 1500)); }
   }
@@ -827,6 +827,7 @@ function debrief() {
   ui.box.disabled = v.state !== "done"; ui.box.parentElement.hidden = v.report?.judged === false;
   drawChat(v.tutor || [], v.replying, "Tutor is replying.");
 }
+const took = ms => ms < 10 ? "under 10 ms" : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
 const quote = x => x.quote && h("div", {class: "q"}, `“${x.quote}”`, h("span", {class: "mut"}, `  ${x.where}`));
 function drawReport() {
   const r = v.report, SEEN = {yes: ["ok", "Yes"], partly: ["", "Partly"], no: ["bad", "No"], unreached: ["mut", "Not reached"]};
@@ -834,7 +835,7 @@ function drawReport() {
   ui.left.replaceChildren(...[
     h("div", {style: "display:flex;align-items:baseline;gap:18px;margin-bottom:8px;flex-wrap:wrap"}, h("h1", {}, r.verdict || (r.judged === false ? "Your own review" : "No verdict")), h("span", {class: "mut"}, r.verdict ? "Our own judgement. Firms do not publish their scoring." : r.judged === false ? "" : v.tested ? "There was too little to judge." : "This question was not tested, so its model answer is unverified too.")),
     h("p", {style: "max-width:74ch"}, inline(r.summary)),
-    v.finals.map((f, i) => h("div", {class: "sc"}, h("b", {}, f.label), f.kind === "explain" || f.kind === "predict" ? toldResult(f) : h("div", {}, h("span", {class: f.ok ? "ok" : f.untested || f.trouble ? "mut" : "bad"}, f.untested ? "Not tested" : f.trouble ? "Could not be tested" : f.ok ? "Passed" : f.reached === false ? "Not reached" : "Not passed"), f.total > 0 && ` ${f.passed} of ${f.total} test cases${f.slow ? ", too slow on the large input" : ""}.${f.earlier ? " This is an earlier submission, which counts because it is your best." : ""}`, f.trouble && ` ${f.trouble}`, f.fatal && h("pre", {class: "q"}, f.fatal), f.fail && h("pre", {class: "q"}, `${f.fail}\n\nYour answer: ${f.error || lit(f.got)}`), !f.untested && !f.trouble && everyTest(i)))),
+    v.finals.map((f, i) => h("div", {class: "sc"}, h("b", {}, f.label), f.kind === "explain" || f.kind === "predict" ? toldResult(f) : h("div", {}, h("span", {class: f.ok ? "ok" : f.untested || f.trouble ? "mut" : "bad"}, f.untested ? "Not tested" : f.trouble ? "Could not be tested" : f.ok ? "Passed" : f.reached === false ? "Not reached" : "Not passed"), f.total > 0 && ` ${f.passed} of ${f.total} test cases${f.slow ? ", too slow on the large input" : ""}.${f.earlier ? " This is an earlier submission, which counts because it is your best." : ""}`, f.time && h("div", {class: "mut"}, `Largest input: your code ${f.time.mine == null ? "did not finish in time" : took(f.time.mine)}, model answer ${took(f.time.model)}.`), f.trouble && ` ${f.trouble}`, f.fatal && h("pre", {class: "q"}, f.fatal), f.fail && h("pre", {class: "q"}, `${f.fail}\n\nYour answer: ${f.error || lit(f.got)}`), !f.untested && !f.trouble && everyTest(i)))),
     r.work && h("div", {class: "sc"}, h("b", {}, "The assistant"), h("div", {}, r.work)),
     r.judged === false && selfReview(r),
     r.ratings.filter(x => r.judged !== false || x.rating).map(x => h("div", {class: "sc"}, h("b", {}, x.area, h("span", {class: "rate"}, RATE[x.rating] || "Not judged")), h("div", {}, inline(x.finding), quote(x)))),

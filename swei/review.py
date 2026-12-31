@@ -50,6 +50,13 @@ def find_quote(d: dict[str, Any], quote: Any) -> str | None:
     return next((w for w, text in own_words(d) if q in norm(text) and not (w == "code" and any(q in g for g in given))), None)
 
 
+def _finished(d: dict[str, Any], quote: Any) -> str | None:
+    """With an assistant they answer for the finished code, whoever typed it."""
+    q, given = norm(quote) if isinstance(quote, str) else "", {norm(x) for t in d["given"].values() for x in t.splitlines()}
+    new = {n: norm("\n".join("\0" if norm(x) in given else x for x in t.splitlines())) for n, t in d["code"].items()}
+    return next((f"the finished code, {n}" for n, t in new.items() if len(q) >= 8 and q in t and not any(q in g for g in given)), None)
+
+
 def independence(d: dict[str, Any]) -> dict[str, Any]:
     n, skipped = len(d["hints"]), len(d["skipped"])
     if not n and not skipped:
@@ -62,18 +69,20 @@ def independence(d: dict[str, Any]) -> dict[str, Any]:
 
 def clean(d: dict[str, Any], raw: dict[str, Any], problems: list[Problem]) -> dict[str, Any]:
     """Keeps only well-formed findings with a real quote."""
-    lang = NAMES[d["language"]]
+    lang, areas = NAMES[d["language"]], prompts.areas(d, problems)
     dropped, ratings, used = 0, [], set()
     for r in raw.get("ratings") or []:
         k = r.get("area")
-        where = find_quote(d, r.get("quote"))
-        if k not in prompts.AREAS[d["round"]] or r.get("rating") not in SCORE or k in used:
+        where = find_quote(d, r.get("quote")) or (
+            _finished(d, r.get("quote")) if d["round"] == "assist" and k in prompts.CODE_AREAS else None
+        )
+        if k not in areas or r.get("rating") not in SCORE or k in used:
             continue
         if not where:
             dropped += 1
             continue
         used.add(k)
-        name = prompts.AREAS[d["round"]][k].format(lang=lang)
+        name = areas[k].format(lang=lang)
         ratings.append(
             {
                 "key": k,
@@ -84,7 +93,7 @@ def clean(d: dict[str, Any], raw: dict[str, Any], problems: list[Problem]) -> di
                 "where": where,
             }
         )
-    for k, name in prompts.AREAS[d["round"]].items():
+    for k, name in areas.items():
         if k not in used:
             ratings.append(
                 {"key": k, "area": name.format(lang=lang), "rating": None, "finding": "Not enough of your own words to judge this."}
@@ -155,7 +164,12 @@ def verdict(d: dict[str, Any], rep: dict[str, Any]) -> int | None:
     if d["round"] == "test":  # the tests decide everything
         nearly = any(not f["ok"] and f["total"] and f["passed"] / f["total"] >= 0.8 for f in finals)
         return 3 if solved == len(finals) else 2 if solved and nearly else 1 if solved else 0
-    talk = sum(SCORE.get(r["rating"], 0) for r in rep["ratings"])
+    about_code = [r for r in rep["ratings"] if r.get("key") in prompts.CODE_AREAS]
+    others = [r for r in rep["ratings"] if r not in about_code]
+    talk = sum(SCORE.get(r["rating"], 0) for r in others)
+    # Clumsy code only adds to another weakness the reviewer found, and neat code never stands in for a missing answer.
+    if any(r["rating"] == "weak" for r in about_code) and any(r["rating"] == "weak" and r.get("key") for r in others):
+        talk -= 1
     adjust = 1 if talk >= 2 else -1 if talk <= -2 else 0
     if d["round"] == "live":
         v = min(3, solved)
@@ -222,7 +236,15 @@ def result_lines(d: dict[str, Any]) -> list[str]:
             else f"passed {f['passed']} of {f['total']} hidden tests" + (", too slow on the large input" if f["slow"] else "")
         )
         best = " This was an earlier submission. The code shown was changed after it" if f.get("earlier") else ""
-        out.append(f"{f['label']}: {f['fatal'] and 'did not run' or what}.{best and best + '.'}")
+        t = f.get("time")
+        theirs = "longer than the limit" if t and t["mine"] is None else f"{t['mine']:g} ms" if t else ""
+        version = ", in the version that counted and not the final one," if t and t["earlier"] else ""
+        took = (
+            f" On the largest input, on this computer, their code{version} took {theirs} and the model answer {t['model']:g} ms."
+            if t
+            else ""
+        )
+        out.append(f"{f['label']}: {f['fatal'] and 'did not run' or what}.{took}{best and best + '.'}")
     return out
 
 

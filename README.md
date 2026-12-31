@@ -73,9 +73,13 @@ be tested by code, so those are marked "Not fully checked".
 Each part of a coding problem has about ten tests. You can open five of them at any time. The others are locked: during the
 interview you see only whether they passed, and in the review you can open every one with its input, the right answer and yours.
 
-Hidden tests and fixed rules decide what they can. Your agent judges the rest, such as how you explained yourself. Each
-of its ratings, and each point it credits you with, must quote something you wrote. One whose quote is not in your own words is removed. The verdict is our own estimate. Firms do not
-publish how they score.
+Hidden tests and fixed rules decide what they can. Your agent judges the rest: how you explained yourself, whether you found the awkward
+cases (empty input, ties, extreme values, overflow), how clear your code is, and how its time and memory grow. Each of its ratings, and
+each point it credits you with, must quote something you wrote, or for the AI-assisted code scores a line of the finished code. A finding
+whose quote cannot be found is removed.
+
+The review also shows how long your code and the model answer took on the same large input, on your computer. Clumsy or slower code that
+passes can weigh on a close result, but never fails you by itself. The verdict is our own estimate. Firms do not publish how they score.
 
 ## Without an AI
 

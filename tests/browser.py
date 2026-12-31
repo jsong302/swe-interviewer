@@ -190,6 +190,7 @@ with sync_playwright() as pw:
         shot("test")
         finish("Finish test")
         expect(pg.locator(".sc .ok")).to_have_count(1)
+        expect(pg.get_by_text(re.compile(r"^Largest input: your code (under )?[\d.]+ m?s, model answer"))).to_have_count(1)
         for i, state in ((0, "passed"), (1, "failed|crashed")):  # solved, and never touched
             pg.get_by_text("See every test, also the locked ones").nth(i).click()
             every = pg.locator(".every").nth(i)
@@ -511,7 +512,19 @@ with sync_playwright() as pw:
         pg.reload()
         click("Save and close") if pg.get_by_role("button", name="Save and close").count() else None
         pg.get_by_role("button", name="Open", exact=True).first.click()
+        held = []  # the page hears nothing until the review is finished
+        pg.route("**/api/session?*", held.append)
+        pg.reload()
+        pg.get_by_role("button", name="Open", exact=True).first.click()
+        expect(pg.get_by_role("heading", name="Your own review")).to_be_visible()
         click("Get the AI review now")
+        for _ in range(300):
+            if app.session.d["state"] == "done" and app.session.d["report"]["judged"]:
+                break
+            pg.wait_for_timeout(100)
+        held.pop().continue_()
+        pg.wait_for_timeout(300)
+        pg.unroute("**/api/session?*")
         expect(pg.get_by_text("Our own judgement")).to_be_visible(timeout=30000)
 
     elif round_ == "paste":
