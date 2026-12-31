@@ -1,0 +1,126 @@
+"""Loads problems and builds their tests. The format is described in docs/PROBLEMS.md."""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import tempfile
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+from typing import Any
+
+from . import runner
+
+SHIPPED = Path(__file__).parent.parent / "problems"
+ROUNDS = {"live": "Live coding", "test": "Timed online test", "review": "Debug and code review", "design": "System design"}
+MINUTES = {"live": 45, "test": 75, "review": 30, "design": 45}
+LANGS = ("python", "java")
+FILES = {"python": "py", "java": "java"}
+RANDOM_CASES = 200
+
+
+class ProblemError(Exception):
+    """The problem itself is broken. The message must not reveal the solution."""
+
+
+@dataclass
+class Problem:
+    path: Path
+
+    @cached_property
+    def data(self) -> dict[str, Any]:
+        return json.loads((self.path / "problem.json").read_text(encoding="utf-8"))
+
+    @property
+    def id(self) -> str:
+        return self.data["id"]
+
+    @property
+    def round(self) -> str:
+        return self.data["round"]
+
+    @property
+    def stages(self) -> list[dict[str, Any]]:
+        return self.data.get("stages", [])
+
+    @property
+    def tol(self) -> float:
+        return float(self.data.get("tol", 0))
+
+    def text(self, name: str) -> str:
+        p = self.path / name
+        return p.read_text(encoding="utf-8") if p.exists() else ""
+
+    def source(self, stem: str, lang: str) -> str:
+        """ref, simple, slow, broken, change or fixed in a language. Java files are capitalised."""
+        return self.text(f"{stem}.py" if lang == "python" else f"{stem.capitalize()}.java")
+
+    def limit_ms(self, lang: str) -> float:
+        return float(self.data.get("limit_ms", {}).get(lang, 2000))
+
+    def public(self) -> dict[str, Any]:
+        """What the page may know before the interview starts."""
+        d = self.data
+        return {
+            "id": d["id"],
+            "round": d["round"],
+            "title": d["title"],
+            "topics": d.get("topics", []),
+            "languages": d.get("languages", list(LANGS)),
+            "origin": d.get("origin", "shipped"),
+            "label": d.get("label", ""),
+        }
+
+    def cases(self, stage: int, *, seed: int = 1, count: int = RANDOM_CASES, large: bool = True) -> list[dict[str, Any]]:
+        """Examples, then random cases, then a large timed one, each with `expected` from the reference."""
+        ex = [dict(c, example=True) for c in self.stages[stage]["examples"]]
+        edge = [dict(c) for c in self.stages[stage].get("edge", [])]
+        drawn = make_cases(self.path / "gen.py", stage + 1, seed, count, False)
+        big = [dict(c, large=True) for c in make_cases(self.path / "gen.py", stage + 1, seed, 1, True)] if large else []
+        todo = edge + drawn + big
+        out = runner.run_solution("python", self.source("ref", "python"), self.data["entry"], todo, 60)
+        if out.fatal or len(out.results) != len(todo) or any("error" in r for r in out.results):
+            raise ProblemError("The reference solution did not finish every test case.")
+        for c, r in zip(todo, out.results):
+            if "expected" in c and not runner.same(r["got"], c["expected"], self.tol):
+                raise ProblemError("The reference solution disagrees with a fixed test case.")
+            c["expected"] = r["got"]
+        return ex + todo
+
+
+def make_cases(gen: Path, stage: int, seed: int, count: int, large: bool) -> list[dict[str, Any]]:
+    with tempfile.TemporaryDirectory(prefix="swei-", ignore_cleanup_errors=True) as tmp:
+        out = Path(tmp) / "cases.jsonl"
+        argv = [
+            sys.executable,
+            "-I",
+            str(runner.HERE / "genrun.py"),
+            str(gen),
+            str(stage),
+            str(seed),
+            str(count),
+            "1" if large else "0",
+            str(out),
+        ]
+        code, _, err = runner.run_process(argv, cwd=Path(tmp), timeout=60, env=runner.clean_env())
+        if code != 0:
+            raise ProblemError(f"The test-case maker failed: {err.strip().splitlines()[-1] if err.strip() else 'it ran out of time'}")
+        return [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
+
+
+def load_all(*roots: Path) -> dict[str, Problem]:
+    found: dict[str, Problem] = {}
+    for root in roots:
+        for f in sorted(root.glob("*/problem.json")) if root.exists() else []:
+            p = Problem(f.parent)
+            try:
+                found[p.id] = p
+            except (ValueError, KeyError):
+                continue
+    return found
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:50] or "question"

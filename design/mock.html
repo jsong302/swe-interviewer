@@ -1,0 +1,135 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Screen mockups</title>
+<meta name="viewport" content="width=device-width">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}body{margin:0;background:#e9eaec;color:#141517;font:15px/1.5 Geist,system-ui,sans-serif}
+.s{display:none;width:1440px;height:860px;flex-direction:column}.s:target{display:flex}#start,#find,#paste{height:640px}
+header{background:#141517;color:#f4f4f5;height:58px;display:flex;align-items:center;gap:22px;padding:0 22px;flex:none}
+header b{font-weight:600}header .r{margin-left:auto;display:flex;align-items:center;gap:20px}
+.clock{font-size:27px;font-weight:500;font-variant-numeric:tabular-nums}.steps{display:flex;gap:6px;align-items:center}
+.steps i{width:54px;height:5px;border-radius:3px;background:#4b4d52}.steps i.d{background:#f4f4f5}.steps i.n{background:#ff4f00}
+.mut{color:#5d6068}header .mut{color:#b1b4bb}
+main{flex:1;display:grid;gap:1px;background:#c9cbd0;min-height:0}main>*{background:#fff;padding:20px 22px;overflow:hidden;display:flex;flex-direction:column}
+h1{font-size:34px;line-height:1.1;font-weight:500;margin:0}h2{font-size:18px;font-weight:600;margin:0 0 10px}h3{font-size:15px;font-weight:600;margin:16px 0 4px}p{margin:0 0 11px}
+button,.b{font:500 15px Geist,system-ui;border:1px solid #141517;background:#fff;color:#141517;border-radius:6px;padding:9px 16px}.go{background:#ff4f00;border-color:#ff4f00;color:#141517;font-weight:600}
+pre,.code{font:14px/1.62 "Geist Mono",ui-monospace,monospace;margin:0;white-space:pre}
+.ed{background:#fbfbfc;padding:0!important}.tab{height:42px;border-bottom:1px solid #dcdde1;display:flex;align-items:center;padding:0 18px;gap:18px;flex:none;font-weight:500}
+.ed .code{flex:1;padding:12px 0;overflow:hidden}.ln{display:flex}.ln u{width:50px;text-align:right;color:#8d9099;text-decoration:none;padding-right:16px;flex:none}
+.k{color:#8a2be2}.t{color:#0b6e99}.c{color:#6d7078}.n{color:#b04a00}
+.out{border-top:1px solid #c9cbd0;padding:12px 18px;flex:none;background:#fff}.row{display:flex;align-items:center;gap:12px;padding:3px 0}.ok{color:#0a6b3d;font-weight:600}.bad{color:#b3261e;font-weight:600}
+.act{display:flex;gap:10px;padding:12px 18px;border-top:1px solid #dcdde1;flex:none;align-items:center}
+.chat{flex:1;display:flex;flex-direction:column;gap:13px;justify-content:flex-end;overflow:hidden}.m{padding:10px 13px;border-radius:9px;max-width:92%}.i{background:#e9eaec;align-self:flex-start}.y{background:#141517;color:#f7f7f8;align-self:flex-end}
+.sys{align-self:center;color:#5d6068;font-size:13px}.in{border:1px solid #8d9099;border-radius:8px;padding:11px 13px;color:#5d6068;margin-top:14px;display:flex;justify-content:space-between}
+.ex{background:#f1f2f4;border-radius:6px;padding:10px 12px;font-size:13px}
+.pick{border:1px solid #c9cbd0;border-radius:9px;padding:15px 16px;background:#fff}.pick.on{border:2px solid #ff4f00;padding:14px 15px}.pick b{display:block;font-size:17px;font-weight:600}
+.seg{display:inline-flex;border:1px solid #141517;border-radius:6px;overflow:hidden}.seg span{padding:8px 18px}.seg .on{background:#141517;color:#fff}
+.add{background:#e4f5ea}.del{background:#fbe6e4}.note{margin:4px 18px 8px 66px;border:1px solid #ff4f00;border-radius:8px;padding:9px 12px;font:14px/1.45 Geist,system-ui;white-space:normal;background:#fff}
+.q{border-left:0;background:#f1f2f4;border-radius:6px;padding:8px 11px;margin:5px 0 0;font-size:14px}.sc{display:grid;grid-template-columns:150px 1fr;gap:4px 16px;padding:11px 0;border-top:1px solid #dcdde1}
+</style></head><body>
+<section class="s" id="start"><header><b>Mock interview</b><span class="mut">Running on this computer only</span><div class="r"><span class="mut">Agent</span><span>Claude Code, signed in</span></div></header>
+<main style="grid-template-columns:1fr 400px"><div style="padding:38px 44px"><h1>What are you practising today?</h1>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:26px 0 24px" id="picks"></div>
+<div style="display:flex;gap:44px"><div><h3 style="margin-top:0">Language</h3><div class="seg"><span class="on">Java</span><span>Python</span></div></div><div><h3 style="margin-top:0">Problem</h3><div class="seg"><span class="on">Choose for me</span><span>By topic</span><span>Generate new</span><span>Search online</span><span>Paste my own</span></div></div></div>
+<p class="mut" style="margin-top:26px;max-width:70ch">You can run your code, but there is no autocomplete. The interviewer asks before it hints, and every hint is recorded.</p>
+<div style="margin-top:8px"><button class="go" style="font-size:17px;padding:13px 26px">Start 45-minute interview</button></div></div>
+<div style="padding:38px 28px"><h2>Due for another look</h2><div id="due"></div><h2 style="margin-top:30px">Recent sessions</h2><div id="rec"></div></div></main></section>
+
+<section class="s" id="live"><header><b>Live coding</b><span class="mut">Java</span><div class="steps"><i class="d"></i><i class="n"></i><i></i></div><span class="mut">Stage 2 of 3</span><div class="r"><span class="mut">1 hint used</span><span class="clock">27:14</span><button>End interview</button></div></header>
+<main style="grid-template-columns:330px 1fr 372px"><div><h2>Stale quotes</h2><p>Quotes arrive all day. The risk screen now asks many times a second which symbols have gone quiet.</p><p>Make <span class="code">stale(now)</span> fast when most symbols are fresh. Return the oldest first.</p><h3>Rules</h3><p>A symbol is stale when its last quote is more than <span class="code">maxAge</span> ms old. Time never goes backwards.</p><h3>Example</h3><div class="ex code">maxAge = 500
+onQuote("AAPL", 0)
+onQuote("MSFT", 50)
+stale(520)  →  ["AAPL"]</div><h3 class="mut" style="margin-top:20px">Stage 1, finished</h3><p class="mut">Remember the last quote time for each symbol.</p></div>
+<div class="ed"><div class="tab"><span>StaleQuotes.java</span><span class="mut" style="margin-left:auto;font-weight:400">Saved</span></div><div class="code" id="java"></div>
+<div class="out"><div class="row"><span class="ok">Pass</span>Example 1</div><div class="row"><span class="ok">Pass</span>Example 2</div><div class="row"><span class="bad">Fail</span>Example 3<span class="code mut">expected ["MSFT"], got []</span></div></div>
+<div class="act"><button>Run examples</button><button class="go">Submit stage</button><span class="mut" style="margin-left:auto">Submitting runs the hidden tests</span></div></div>
+<div><h2>Interviewer</h2><div class="chat"><div class="m i">Before you write it: what will each call cost?</div><div class="m y">O(1) for a quote. For stale, I stop at the first fresh symbol, so only the stale ones cost anything.</div><div class="m i">That relies on the map being in order of last update. Is it?</div><div class="m y">LinkedHashMap keeps insertion order, so yes.</div><div class="sys">You ran the examples: 2 of 3 passed</div><div class="m i">AAPL gets a second quote at 900. Where does it sit in the map now?</div></div><div class="in"><span>Explain your thinking</span><span>Enter</span></div><div style="display:flex;gap:10px;margin-top:11px"><button>Ask for a hint</button><button>I'm stuck, move on</button></div></div></main></section>
+
+<section class="s" id="test"><header><b>Timed online test</b><span class="mut">Python</span><div class="r"><span class="mut">No interviewer in this round</span><span class="clock">51:38</span><button>Finish test</button></div></header>
+<main style="grid-template-columns:430px 1fr"><div><div class="seg" style="margin-bottom:20px;align-self:flex-start"><span>Problem 1, submitted</span><span class="on">Problem 2</span></div><h2>Longest calm stretch</h2><p>You are given one day of prices for a single instrument, and a whole number <span class="code">band</span>.</p><p>Return the length of the longest run of consecutive prices whose highest and lowest differ by at most <span class="code">band</span>.</p><h3>Limits</h3><p>Up to 200,000 prices. Your solution must finish in 2 seconds.</p><h3>Example</h3><div class="ex code">prices = [101, 103, 102, 107, 106]
+band   = 2
+answer = 3     (101, 103, 102)</div></div>
+<div class="ed"><div class="tab"><span>solution.py</span><span class="mut" style="margin-left:auto;font-weight:400">Saved</span></div><div class="code" id="py"></div><div class="out"><div class="row"><span class="ok">Pass</span>Example 1</div><div class="row"><span class="ok">Pass</span>Example 2</div></div><div class="act"><button>Run examples</button><button class="go">Submit</button><span class="mut" style="margin-left:auto">You see hidden test results after the test</span></div></div></main></section>
+
+<section class="s" id="review"><header><b>Debug and code review</b><span class="mut">Python</span><div class="steps"><i class="d"></i><i class="n"></i></div><span class="mut">Part 2 of 2: review the change</span><div class="r"><span class="clock">12:45</span><button>End interview</button></div></header>
+<main style="grid-template-columns:1fr 390px"><div class="ed"><div class="tab"><span>pricing/vwap.py</span><span class="mut" style="font-weight:400">A colleague wants to merge this today</span></div><div class="code" id="diff"></div><div class="act"><span class="mut">Click a line to comment. Put the most serious problem first.</span><button class="go" style="margin-left:auto">Submit review</button></div></div>
+<div><h2>Interviewer</h2><div class="chat"><div class="m i">You have two comments. If you could block the merge for only one, which is it?</div><div class="m y">The empty window. It throws in the middle of a halt, when people most need a price.</div><div class="m i">What should it return instead, and who gets to decide that?</div><div class="m y">None rather than 0, because 0 looks like a real price. The callers need to agree.</div><div class="m i">Now the cost: how long is that list by the close?</div></div><div class="in"><span>Explain your thinking</span><span>Enter</span></div></div></main></section>
+
+<section class="s" id="design"><header><b>System design</b><div class="r"><span class="mut">Paused</span><span class="clock" style="color:#b1b4bb">31:02</span><button>End interview</button></div></header>
+<main style="grid-template-columns:1fr 440px"><div><h2>Send live market data to 200 internal clients</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;flex:1" id="notes"></div></div>
+<div><h2>Interviewer</h2><div class="chat"><div class="m i">Your numbers say 1 GB/s leaving one machine. Does that fit on its network card?</div><div class="m y">On 10 Gb/s, barely: 8 Gb/s before overhead. I'd use multicast so each message leaves once.</div><div class="m i">One client falls behind and misses messages. What happens to it, and to everyone else?</div><div class="m y">Others are unaffected. The slow one sees a gap in sequence numbers and asks the recovery service for a snapshot.</div><div class="sys">Interviewer is replying. Clock paused.</div></div><div class="in"><span>Explain your thinking</span><span>Enter</span></div></div></main></section>
+
+<section class="s" id="find"><header><b>Find questions online</b><span class="mut">Searches public pages with Claude Code</span><div class="r"><button>Back</button></div></header>
+<main style="grid-template-columns:1fr 400px"><div style="padding:26px 34px"><div style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end"><div><h3 style="margin-top:0">Company (or leave blank)</h3><div class="in" style="margin:0;color:#141517">Example Capital</div></div><div><h3 style="margin-top:0">Topic (or leave blank)</h3><div class="in" style="margin:0;color:#141517">Order books, Java</div></div><button class="go" style="height:47px">Search</button></div>
+<p class="mut" style="margin:18px 0 6px">3 questions found. The wording stays hidden until you start, so you meet it fresh.</p><div id="found"></div></div>
+<div style="padding:26px 28px"><h2>What people report about Example Capital</h2><div id="brief"></div><button style="margin-top:16px;align-self:flex-start">Match my session to this</button><p class="mut" style="margin-top:12px">Will set: live coding, Java. Length stays at 45 minutes because none was found.</p></div></main></section>
+
+<section class="s" id="paste"><header><b>Paste my own question</b><div class="r"><button>Back</button></div></header>
+<main style="grid-template-columns:1fr 470px"><div style="padding:26px 34px"><h2>Your question</h2><div class="in" style="margin:0;flex:none;height:210px;color:#141517;display:block;white-space:pre-line">Prices arrive one at a time. Write a class with add(price) that returns the average of the last k prices.
+
+Follow-up: also return the highest price in the window, without scanning it each time.</div>
+<div style="display:flex;gap:36px;margin-top:20px"><div><h3 style="margin-top:0">Round</h3><div class="seg"><span class="on">Live coding</span><span>Test</span><span>Review</span><span>Design</span></div></div><div><h3 style="margin-top:0">Language</h3><div class="seg"><span class="on">Java</span><span>Python</span></div></div></div>
+<h3 style="margin-top:22px">Practise it</h3><div class="seg" style="align-self:flex-start"><span class="on">As written</span><span>As a fresh variation</span></div><p class="mut" style="margin-top:20px;max-width:66ch">Your agent's provider receives this question. The saved copy stays on this computer. Do not paste anything you agreed to keep confidential.</p></div>
+<div style="padding:26px 28px"><h2>Getting it ready</h2><div id="prep"></div><h3 style="margin-top:22px">One gap in the question</h3><p>It does not say what to return before k prices have arrived. We will use the average so far, and the interviewer will tell you if you ask.</p><button class="go" style="align-self:flex-start;opacity:.45">Start interview</button></div></main></section>
+
+<section class="s" id="debrief"><header><b>Debrief</b><span class="mut">Live coding, Java, 45 minutes</span><div class="r"><button>Show model answer</button><button>Save and close</button></div></header>
+<main style="grid-template-columns:1fr 440px"><div style="padding:28px 34px"><div style="display:flex;align-items:baseline;gap:18px;margin-bottom:6px"><h1>Lean yes</h1><span class="mut">Our own judgement. Firms do not publish their scoring.</span></div><p style="max-width:74ch">You reached a fast, correct solution to two of three stages. A wrong belief about LinkedHashMap cost you eight minutes.</p><div id="score"></div></div>
+<div><h2>Work through what you missed</h2><div class="chat"><div class="m i">Let's go back to the map. You said LinkedHashMap keeps insertion order. If you put a key that is already there, does it move?</div><div class="m y">No, it keeps its old place. That's why AAPL blocked the loop.</div><div class="m i">Right. Name two ways to make it move, and say which you'd defend in an interview.</div><div class="m y">Remove then put, or turn on access order in the constructor.</div><div class="m i">Both work here. Which one breaks if someone later adds a method that calls get?</div></div><div class="in"><span>Answer, or type "just tell me"</span><span>Enter</span></div></div></main></section>
+<script>{
+const $=i=>document.getElementById(i),e=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const hl=(s,k,t)=>e(s).split(/(\/\/.*|#.*)/).map((p,i)=>i%2?`<span class="c">${p}</span>`:p.replace(new RegExp(`\\b(${k})\\b`,'g'),'<span class="k">$1</span>').replace(new RegExp(`\\b(${t})\\b`,'g'),'<span class="t">$1</span>')).join('');
+const JK='import|class|private|final|void|return|for|if|break|new|var|long',JT='LinkedHashMap|String|Long|List|ArrayList|StaleQuotes',PK='from|import|def|return|for|in|while|if|and|not|None',PT='deque|len|max|sum|enumerate';
+const lines=(s,k,t)=>s.split('\n').map((l,i)=>`<div class="ln"><u>${i+1}</u><span>${hl(l,k,t)||' '}</span></div>`).join('');
+$('java').innerHTML=lines(`import java.util.*;
+
+class StaleQuotes {
+    private final long maxAge;
+    private final LinkedHashMap<String, Long> lastSeen = new LinkedHashMap<>();
+
+    StaleQuotes(long maxAge) { this.maxAge = maxAge; }
+
+    void onQuote(String symbol, long time) {
+        lastSeen.put(symbol, time);
+    }
+
+    List<String> stale(long now) {
+        List<String> out = new ArrayList<>();
+        for (var e : lastSeen.entrySet()) {
+            if (now - e.getValue() <= maxAge) break;  // the rest are newer
+            out.add(e.getKey());
+        }
+        return out;
+    }
+}`,JK,JT);
+$('py').innerHTML=lines(`from collections import deque
+
+
+def longest_calm(prices, band):
+    highs, lows = deque(), deque()   # indexes, best candidate at the front
+    start = best = 0
+    for i, p in enumerate(prices):
+        while highs and prices[highs[-1]] <= p:
+            highs.pop()
+        while lows and prices[lows[-1]] >= p:
+            lows.pop()
+        highs.append(i)
+        lows.append(i)
+        while prices[highs[0]] - prices[lows[0]] > band:
+            start += 1
+            if highs[0] < start:
+                highs.popleft()
+            if lows[0] < start:
+                lows.popleft()
+        best = max(best, i - start + 1)
+    return best`,PK,PT);
+const D=[[' ','def vwap(trades, now, window_ms):'],['-','    return trades[-1].price'],['+','    recent = [t for t in trades if t.time >= now - window_ms]'],['+','    value = sum(t.price * t.size for t in recent)'],['+','    volume = sum(t.size for t in recent)'],['+','    return value / volume',`<b>Must fix.</b> If nothing traded in the window, volume is 0 and this throws. That happens in any halt longer than a minute.`],[' ',''],[' ','def on_timer(trades, now):          # every second'],['+','    publish(vwap(trades, now, 60_000))',`<b>Should fix.</b> Every second this re-reads the whole day's list. Keep running totals and drop old trades from the front.`]];
+$('diff').innerHTML=D.map(([m,l,n],i)=>`<div class="ln ${m=='+'?'add':m=='-'?'del':''}"><u>${i+1}</u><span>${m} ${hl(l,PK,PT)}</span></div>${n?`<div class="note">${n}</div>`:''}`).join('');
+$('picks').innerHTML=[['Live coding','45 min. One problem in three stages, with an interviewer.',1],['Timed online test','75 min. Two problems, a clock and nobody to ask.'],['Debug and code review','30 min. Fix a bug, then review a change.'],['System design','45 min. Talk through a design and keep notes.']].map(([a,b,o])=>`<div class="pick ${o?'on':''}"><b>${a}</b><span class="mut">${b}</span></div>`).join('');
+const li=a=>a.map(([x,y])=>`<div style="padding:11px 0;border-top:1px solid #dcdde1"><div style="font-weight:500">${x}</div><div class="mut">${y}</div></div>`).join('');
+$('due').innerHTML=li([['LinkedHashMap ordering','Missed 2 days ago in live coding'],['Recovery when many clients reconnect','Missed last week in system design']]);
+$('rec').innerHTML=li([['Live coding, Java','Lean yes'],['System design','No'],['Timed online test, Python','1 of 2 problems solved']]);
+$('notes').innerHTML=[['Requirements','200 clients, same data centre\nEvery client gets every message\nLate is acceptable, wrong is not'],['Numbers','50,000 messages/s at the peak\n100 bytes each = 5 MB/s in\n× 200 clients = 1 GB/s out'],['Components','Feed handler → sequencer → multicast\nRecovery service: snapshot + replay'],['Data and interfaces','Message: seq, symbol, time, price, size\nGET snapshot(symbol) → state, seq'],['What breaks','Slow client: gap found by seq\nSequencer dies: standby takes over'],['Open questions','Does anyone need full depth?\nHow long must replay go back?']].map(([a,b])=>`<div style="border:1px solid #c9cbd0;border-radius:8px;padding:13px 15px"><b style="font-weight:600">${a}</b><pre style="margin-top:7px;white-space:pre-wrap;font-size:13.5px">${b}</pre></div>`).join('');
+$('found').innerHTML=[['Matching engine with cancels','Live coding','Candidate report, Nov 2025',1],['Merge price feeds from several venues','Live coding','Prep site, no date'],['Design an order gateway','System design','Company page, 2024']].map(([a,b,c,o])=>`<div style="border-top:1px solid #dcdde1;padding:14px 0;display:flex;align-items:center;gap:12px"><div style="flex:1"><b style="font-weight:600;font-size:16px">${a}</b><div class="mut">${b}. <u>${c}</u></div></div><button>Use as found</button><button>Fresh variation</button></div>`).join('');
+$('brief').innerHTML=li([['Rounds','Online test, then two coding calls, then a design call. <u>3 candidate reports, 2024 to 2025</u>'],['Languages','Java or C++. <u>Company page, 2024</u>'],['Style','Problems grow in stages. <u>2 candidate reports, 2025</u>'],['Not found','How they score, and time per round']]);
+$('prep').innerHTML=[['Read the question','ok','Done'],['Write Java, Python and simple answers','ok','Done'],['Check that all three agree','ok','2,000 of 2,000 cases'],['Check that wrong and slow answers fail','','Running'],['Solve it from the wording alone','','Waiting']].map(([a,k,c])=>`<div style="display:flex;justify-content:space-between;gap:12px;border-top:1px solid #dcdde1;padding:10px 0"><span>${a}</span><span class="${k||'mut'}">${c}</span></div>`).join('');
+$('score').innerHTML=[['Correct code','2 of 3 stages passed the hidden tests.'],['Fast enough','Stage 2 passed the large input. You stated the cost before coding.'],['Explaining','Clear on cost, but you stated a guess as a fact.','“LinkedHashMap keeps insertion order, so yes.”  28:40'],['Java fluency','Good use of the library. The update rule was the gap.','lastSeen.put(symbol, time);  line 10'],['Independence','One hint, in stage 2. You found the fix yourself after it.']].map(([a,b,q])=>`<div class="sc"><b style="font-weight:600">${a}</b><div>${b}${q?`<div class="q">${q}</div>`:''}</div></div>`).join('');
+}</script></body></html>

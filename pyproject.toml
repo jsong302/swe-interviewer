@@ -1,0 +1,19 @@
+[project]
+name = "swe-interviewer"
+version = "0.1.0"
+description = "A mock coding interviewer that runs in your browser, on your own computer"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+extend-exclude = ["design"]
+line-length = 140
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+ignore = ["E501", "B905"]

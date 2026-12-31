@@ -1,0 +1,35 @@
+# Requirements (owner's answers, 2026-12-31)
+
+| Topic | Decision |
+|---|---|
+| Screen | One local browser page: problem, editor, tests, clock, interviewer chat |
+| Talking | Typed only. No voice planned. |
+| Improve | Explaining, Java/Python fluency, quant-specific work |
+| Rounds | Live coding 45 min, timed online test 75, debug/code review 30, system design 45 |
+| Delivery | All four rounds in one release |
+| Engine | The user's signed-in agent, driven in the background. No API key. |
+| Agents | Any agent, accepting delays |
+| Editor | Syntax colours and indentation only. Running code is allowed. |
+| Problems | 24 checked problems (6 per round) plus a generator whose output must pass checks |
+| Languages | Java and Python |
+| When stuck | A pointed question; real hints only on request, and they count against you |
+| Interrupting | At natural moments (run, submit, stage end, long quiet), never while typing |
+| Afterwards | Verdict, evidence-based review, tutoring on misses, model answer |
+| Level | Senior (5+ years), strong pushback |
+| Firms | Shipped problems stay generic. Company search can shape a single session. |
+| Machines | Mac and Windows equally |
+| History | Per machine; avoids repeats and brings back past misses |
+| Design round | Chat plus a notes page |
+| Timed test | Two problems per test |
+| Antigravity | A few test runs allowed, for this project only |
+| Generator scope | All rounds. System design and code review are labelled "not fully checked". |
+| Generated code | Filter blocking files, network and other programs, in an empty folder. No Docker. |
+| Search online | Find questions by company or topic. Pick "as found" or "fresh variation" per question. |
+| Company search | Questions plus a short sourced brief, with an offer to match the session to it |
+| Paste my own | Supported for every round |
+| Preparing them | Prepare and check first, then start. If checks fail, say so and offer an untested session. |
+| Keeping them | Only on that computer. Never added to the public repo. |
+| Repo | Public. The page hides solutions until the debrief. |
+
+Measured on a Linux box, one-line replies, 3 tries each: Claude Code headless about 2 s (first text
+about 1 s). Codex exec 17-29 s.

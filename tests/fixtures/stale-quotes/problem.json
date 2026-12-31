@@ -1,0 +1,264 @@
+{
+ "id": "stale-quotes",
+ "round": "live",
+ "title": "Stale quotes",
+ "topics": [
+  "market data",
+  "ordered maps"
+ ],
+ "entry": {
+  "python": "StaleQuotes",
+  "java_class": "StaleQuotes"
+ },
+ "limit_ms": {
+  "python": 1500,
+  "java": 800
+ },
+ "starter": {
+  "python": "class StaleQuotes:\n    def __init__(self, max_age):\n        pass\n\n    def onQuote(self, symbol, time):\n        pass\n\n    def stale(self, now):\n        pass\n",
+  "java": "import java.util.*;\n\nclass StaleQuotes {\n    StaleQuotes(long maxAge) {\n    }\n\n    void onQuote(String symbol, long time) {\n    }\n\n    List<String> stale(long now) {\n        return null;\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Remember the last quote",
+   "prompt": "Quotes arrive all day. Write `onQuote(symbol, time)` and `stale(now)`, which returns the symbols whose last quote is more than `maxAge` ms old, oldest first. Time never goes backwards. Two symbols quoted at the same time are ordered by which quote came first.",
+   "signatures": {
+    "python": "onQuote(symbol, time) -> None; stale(now) -> list[str]",
+    "java": "void onQuote(String symbol, long time); List<String> stale(long now)"
+   },
+   "opening": "What do you need to remember for each symbol?",
+   "hints": [
+    "What would you store per symbol?",
+    "A map from symbol to time is enough to begin with.",
+    "Filter the map, then order by time."
+   ],
+   "probes": [
+    "What happens to a symbol quoted once and never again?"
+   ],
+   "examples": [
+    {
+     "init": [
+      500
+     ],
+     "calls": [
+      [
+       "onQuote",
+       [
+        "AAPL",
+        0
+       ]
+      ],
+      [
+       "onQuote",
+       [
+        "MSFT",
+        50
+       ]
+      ],
+      [
+       "stale",
+       [
+        520
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       "AAPL"
+      ]
+     ]
+    },
+    {
+     "init": [
+      500
+     ],
+     "calls": [
+      [
+       "stale",
+       [
+        10
+       ]
+      ]
+     ],
+     "expected": [
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Ask many times a second",
+   "prompt": "The risk screen now asks many times a second, and most symbols are fresh. Make `stale(now)` fast.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged"
+   },
+   "opening": "Before you write it: what will each call cost?",
+   "hints": [
+    "Which symbols do you have to look at?",
+    "What order would let you stop early?",
+    "Keep symbols in order of last update."
+   ],
+   "probes": [
+    "Is the map really in that order after an update?"
+   ],
+   "examples": [
+    {
+     "init": [
+      500
+     ],
+     "calls": [
+      [
+       "onQuote",
+       [
+        "AAPL",
+        0
+       ]
+      ],
+      [
+       "onQuote",
+       [
+        "MSFT",
+        50
+       ]
+      ],
+      [
+       "onQuote",
+       [
+        "AAPL",
+        900
+       ]
+      ],
+      [
+       "stale",
+       [
+        1000
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       "MSFT"
+      ]
+     ]
+    },
+    {
+     "init": [
+      500
+     ],
+     "calls": [
+      [
+       "onQuote",
+       [
+        "A",
+        0
+       ]
+      ],
+      [
+       "stale",
+       [
+        500
+       ]
+      ],
+      [
+       "stale",
+       [
+        501
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      [],
+      [
+       "A"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Forget a symbol",
+   "prompt": "A delisted symbol must disappear. Add `remove(symbol)`, which returns whether it was there.",
+   "signatures": {
+    "python": "remove(symbol) -> bool",
+    "java": "boolean remove(String symbol)"
+   },
+   "opening": "What does removal cost with your structure?",
+   "hints": [
+    "What must stay in order?",
+    "Does your structure support removal by key?",
+    "The map can already do it."
+   ],
+   "probes": [
+    "What if two threads call this?"
+   ],
+   "examples": [
+    {
+     "init": [
+      500
+     ],
+     "calls": [
+      [
+       "onQuote",
+       [
+        "A",
+        0
+       ]
+      ],
+      [
+       "remove",
+       [
+        "A"
+       ]
+      ],
+      [
+       "remove",
+       [
+        "A"
+       ]
+      ],
+      [
+       "stale",
+       [
+        9999
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      true,
+      false,
+      []
+     ]
+    },
+    {
+     "init": [
+      500
+     ],
+     "calls": [
+      [
+       "remove",
+       [
+        "Z"
+       ]
+      ]
+     ],
+     "expected": [
+      false
+     ]
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "States the cost of stale before coding",
+  "Notices that updating a key keeps its old position",
+  "Handles the exact maxAge boundary"
+ ]
+}
