@@ -105,7 +105,7 @@ class App:
         minutes = int(minutes) if isinstance(minutes, (int, float)) and 15 <= minutes <= 180 else MINUTES[round_]
         self._leave()
         self.session = Session.start(round_, lang, got, self.agent, minutes)
-        return self.session.view()
+        return self._claimed(b.get("tab"))
 
     def _leave(self) -> None:
         """One review per session: whoever comes back finds the one already running."""
@@ -117,17 +117,30 @@ class App:
                     else:
                         self.reviewing.pop(s.d["id"], None)
 
-    def open(self, sid: str) -> dict[str, Any]:
+    def open(self, sid: str, tab: str | None = None) -> dict[str, Any]:
+        self._open(sid)
+        return self._claimed(tab)
+
+    def _claimed(self, tab: str | None) -> dict[str, Any]:
+        """From here on only this tab can change the interview, starting from exactly what it is shown."""
+        s = self.session
+        assert s
+        with s.lock:
+            if tab:
+                s.act({"type": "here", "tab": tab})
+            return s.view()
+
+    def _open(self, sid: str) -> None:
         """Reopen a finished session, or carry on with one that was cut off."""
         if self.session and self.session.d["id"] == sid:
-            return self.session.view()
+            return
         if self.session and self.session.d["state"] == "live":
             raise Refused("An interview is already running.")
         self._leave()
         if sid in self.reviewing:
             self.session = self.reviewing[sid]
             self.session.agent = self.agent
-            return self.session.view()
+            return
         d, known = store.session(sid), self.problems()
         if not d or any(p not in known for p in d["problems"]):
             raise Refused("That session is no longer available.")
@@ -136,7 +149,6 @@ class App:
             s.busy = "review"
             threading.Thread(target=s.debrief, daemon=True).start()
         self.session = s
-        return s.view()
 
     def use(self, agent: agents.Agent | None) -> None:
         self.agent = agent
@@ -250,6 +262,7 @@ class App:
             except Exception as e:
                 j.finish("failed", f"It stopped unexpectedly: {type(e).__name__}")
 
+        j.language = b.get("language") if b.get("language") in LANGS else ""
         self.jobs[j.id] = j
         threading.Thread(target=run, daemon=True).start()
         return j.view()
@@ -287,7 +300,7 @@ class App:
                 return self.start(b)
         if path == "/api/open":
             with self.lock:
-                return self.open(str(b.get("id")))
+                return self.open(str(b.get("id")), b.get("tab"))
         if path == "/api/act":
             if not self.session or b.get("session") not in (None, self.session.d["id"]):
                 raise Refused("That interview is not open here any more.")

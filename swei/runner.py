@@ -364,6 +364,8 @@ def run_solution(lang: str, source: str | dict[str, str], entry: dict[str, str],
         for line in filter(None, lines):
             try:
                 recs.append(json.loads(line))
+            except RecursionError:
+                recs.append({"error": "Your answer is nested too deeply."})
             except ValueError:
                 break
         if recs and "fatal" in recs[0]:

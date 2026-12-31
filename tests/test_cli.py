@@ -63,3 +63,20 @@ def test_a_missing_command_is_an_agent_error(monkeypatch):
     for a in agents.KNOWN.values():
         with pytest.raises(agents.AgentError, match="not installed"):
             a().ask("x", "y")
+
+
+def test_the_same_program_opened_through_a_link_is_the_same(tmp_path):
+    try:
+        (tmp_path / "skill").symlink_to(ROOT, target_is_directory=True)
+    except OSError:
+        pytest.skip("links need a permission here")
+    code = "import sys; sys.path.insert(0, sys.argv[1]); from swei import cli; print(cli._build())"
+    out = {subprocess.run([sys.executable, "-c", code, str(r)], capture_output=True, text=True).stdout for r in (ROOT, tmp_path / "skill")}
+    assert out == {cli._build() + "\n"}
+
+
+def test_a_very_long_question_is_cut_as_announced(stopped, tmp_path):
+    (tmp_path / "q.txt").write_text("word " * 500_000)
+    out = swei("start", "--no-open", "--question", str(tmp_path / "q.txt"))
+    assert "only its first 20,000" in out.stdout and out.returncode == 0
+    assert len(cli._call(store.read(cli._state()), "/api/home")["question"]) <= 20_000

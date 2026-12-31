@@ -165,3 +165,31 @@ def test_numbers_that_do_not_fit_are_explained():
     with pytest.raises(ValueError, match="64 bits"):
         prompts.read_case(entry, text, "java")
     assert prompts.read_case(entry, 'Box()\nput("99999999999999999999999", 9223372036854775807)', "java")
+
+
+def test_python_uses_its_own_entry_names():
+    fn, cls = {"python": "get_total", "java_class": "Total", "java_method": "getTotal"}, {"python": "py_box", "java_class": "Box"}
+    assert prompts.show_case(fn, {"args": [1], "expected": 2}, "python").startswith("get_total(1)")
+    assert prompts.show_case(fn, {"args": [1], "expected": 2}, "cpp").startswith("getTotal(1)")
+    assert prompts.read_case(fn, "get_total(1)", "python") == {"args": [1]}
+    assert prompts.read_case(cls, prompts.show_case(cls, {"init": [], "calls": [], "expected": []}, "python"), "python")["calls"] == []
+
+
+def test_the_limits_of_64_bits_are_exact():
+    entry = {"python": "Box", "java_class": "Box"}
+    prompts.read_case(entry, f"Box()\nput({-(2**63)}, {2**63 - 1})", "java")
+    for bad in (2**63, -(2**63) - 1):
+        with pytest.raises(ValueError, match="64 bits"):
+            prompts.read_case(entry, f'Box()\nput({", ".join(["1" * 19] * 12)}, [{{"a": {bad}}}])', "cpp")
+
+
+def test_the_interviewer_of_an_assisted_round_knows_all_three_tasks():
+    from swei.session import Session
+
+    s = Session.start("assist", "python", [ASSIST], None)
+    asked = prompts.turn({**s.d, "elapsed": 0}, ASSIST, "message", [])
+    assert all(x["title"] in asked for x in ASSIST.stages)
+
+
+def test_methods_of_a_repo_that_may_answer_nothing_are_known():
+    assert {"find", "value"} <= load_all(SHIPPED)["reference-data-by-time"].nullable

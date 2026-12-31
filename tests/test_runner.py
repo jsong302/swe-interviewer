@@ -147,3 +147,9 @@ def test_a_program_that_writes_too_much_and_ends_at_once_is_noticed(tmp_path, mo
     monkeypatch.setattr(runner, "MOST_OUTPUT", 1000)
     code, _, err = runner.run_process([sys.executable, "-c", "open('x', 'w').write('x' * 5000)"], cwd=tmp_path, timeout=20)
     assert code is None and err == runner.TOO_MUCH
+
+
+def test_an_answer_nested_too_deeply_is_an_error():
+    code = "def f():\n    x = []\n    for _ in range(990):\n        x = [x]\n    return x"
+    out = runner.run_solution("python", code, {"python": "f", "java_class": "F", "java_method": "f"}, [{"args": []}] * 2, 10)
+    assert len(out.results) == 2 or out.fatal

@@ -39,11 +39,14 @@ let leaving = false; // requests made now must outlive the page
 const TAB = sessionStorage.getItem("swei-tab") || crypto.randomUUID();
 sessionStorage.removeItem("swei-tab");
 /** Keeps what is half typed in a box over a reload, and says so when a text is longer than what is used. */
+function cap(t, most) {
+  t.addEventListener("input", () => { if (t.value.length > most) { t.value = t.value.slice(0, most); toast(`Only the first ${most.toLocaleString("en-US")} characters fit here.`); t.dispatchEvent(new Event("input")); } });
+}
 function hold(name, t, most) {
   const id = `swei-${name}`;
   if (!t.value) t.value = sessionStorage.getItem(id) || "";
+  cap(t, most);
   t.addEventListener("input", () => {
-    if (t.value.length > most) { t.value = t.value.slice(0, most); toast(`Only the first ${most.toLocaleString("en-US")} characters fit here.`); t.dispatchEvent(new Event("input")); return; }
     t.value ? sessionStorage.setItem(id, t.value) : sessionStorage.removeItem(id);
   });
   return t;
@@ -142,15 +145,15 @@ async function goHome(first) {
   if (home.live || first === true && home.reviewing) return openSession(home.live || home.reviewing);
   if (home.job) return home.job.kind === "search" ? findScreen(home.job) : prepareScreen(home.job); // the page was reloaded
   if (set.language !== "python" && !home[set.language]) set.language = "python";
-  if (home.question) { draft.text = home.question; await call("/api/question", {text: ""}); return pasteScreen(); }
+  if (home.question) { draft.text = home.question; sessionStorage.setItem("swei-pasted", draft.text); await call("/api/question", {text: ""}); return pasteScreen(); }
   drawHome();
 }
 async function begin(more = {}) {
-  const v = await call("/api/start", {round: set.round, language: set.language, topic: set.how === "topic" ? set.topic : "", minutes: set.minutes, problems: set.problems, ...more});
+  const v = await call("/api/start", {round: set.round, language: set.language, topic: set.how === "topic" ? set.topic : "", minutes: set.minutes, problems: set.problems, tab: TAB, ...more});
   set.problems = []; set.minutes = null;
   enter(v);
 }
-async function openSession(id) { leave(); enter(await call("/api/open", {id})); }
+async function openSession(id) { leave(); enter(await call("/api/open", {id, tab: TAB})); }
 
 const languages = busy => Object.entries(NAMES).map(([k, name]) => [k, name, busy || k !== "python" && !home[k]]);
 function drawHome() {
@@ -211,7 +214,7 @@ const back = job => btn("Back", tryTo(async () => {
 
 function prepPanel(job) {
   const r = job.result, ready = job.state === "ready", untested = job.state === "failed" && r.problem;
-  const start = tryTo(() => { set.round = r.round; return begin({problems: [r.problem, ...(second ? [second] : [])]}); });
+  const start = tryTo(() => { set.round = r.round; return begin({language: job.language || set.language, problems: [r.problem, ...(second ? [second] : [])]}); });
   let second = "";
   return [
     h("h2", {}, ready ? "Ready" : job.state === "running" ? "Getting it ready" : "This one did not pass"),
@@ -295,11 +298,23 @@ const send = tryTo(act);
 
 function typing() { if (Date.now() - typedAt > 1500) { typedAt = Date.now(); act("typing").catch(() => {}); } }
 // One save at a time for each file, and nothing that depends on a save starts before it has arrived.
-function later(name, fn) { const s = saving[name] ??= {}; clearTimeout(s.t); s.fn = fn; s.n = (s.n || 0) + 1; s.t = setTimeout(() => store(s).catch(e => { if (!v.over) toast(e); }), 500); }
+function later(name, text, fn) { const s = saving[name] ??= {name}; clearTimeout(s.t); unsaved(d => d[name] = text); s.fn = fn; s.n = (s.n || 0) + 1; s.t = setTimeout(() => store(s).catch(e => { if (!v.over) toast(e); }), 500); }
+// What has not reached the server yet, for a reload that comes first.
+function unsaved(change) {
+  const id = `swei-unsaved-${v.id}`;
+  try { const d = JSON.parse(sessionStorage.getItem(id) || "{}"); change?.(d); Object.keys(d).length ? sessionStorage.setItem(id, JSON.stringify(d)) : sessionStorage.removeItem(id); return d; } catch { return {}; }
+}
+function recover() {
+  for (const [name, text] of v.over ? [] : Object.entries(unsaved())) {
+    const [kind, id] = [name.slice(0, 4) === "code" ? "code" : "notes", name.slice(name.indexOf(":") + 1)];
+    if (kind === "notes" && id in v.notes) { v.notes[id] = text; later(name, text, () => act("notes", {section: id, text})); }
+    else if (kind === "code" && v.part === 1) { for (const p of v.problems) { if (p.files && id in p.files) p.files[id] = text; else if (p.id === id) p.code = text; } later(name, text, () => act("code", {problem: id, text})); }
+  }
+}
 function store(s) {
   clearTimeout(s.t);
   const fn = s.fn, n = s.n; s.fn = null;
-  if (fn) s.p = (s.p || Promise.resolve()).catch(() => {}).then(fn).catch(e => { if (s.n === n) s.fn = fn; throw e; });
+  if (fn) s.p = (s.p || Promise.resolve()).catch(() => {}).then(fn).then(() => { if (s.n === n) unsaved(d => delete d[s.name]); }).catch(e => { if (s.n === n) s.fn = fn; throw e; });
   return s.p || Promise.resolve();
 }
 const flush = () => Promise.all(Object.values(saving).map(store));
@@ -312,8 +327,8 @@ function enter(view) {
   if (v.state === "done") return debrief();
   ui = {editorFor: null, chatSeen: 0, notes: null};
   ui.clock = h("span", {class: "clock", role: "timer", "aria-label": "Time left"});
+  recover();
   layout(); update();
-  send("here", {tab: TAB});
   clockTimer = setInterval(tickClock, 250);
   poll();
 }
@@ -326,7 +341,8 @@ async function poll() {
       if (!next || next.id !== v.id) return goHome();
       const was = v; v = next; v.got = performance.now();
       if (was.tab === TAB && v.tab && v.tab !== TAB && v.state === "live") {
-        saving = {}; leave();
+        for (const s of Object.values(saving)) clearTimeout(s.t);
+        saving = {}; sessionStorage.removeItem(`swei-unsaved-${v.id}`); leave(); // the other tab has the newer text
         return show(h("header", {}, h("b", {}, "Mock interview")), h("div", {class: "wait", role: "status"}, h("p", {}, "This interview is now open in another tab."), btn("Continue here instead", tryTo(goHome), "go")));
       }
       if (v.state === "done" && was.state !== "done") return enter(v);
@@ -344,6 +360,7 @@ function tickClock() {
 }
 const unsent = () => v.part === 2 && ui.open && ui.draftText?.trim() ? `Your comment on line ${ui.open} has not been added yet. ` : "";
 const end = tryTo(async () => {
+  await ui.adding;
   if (!v.over && !await confirmBox(`${unsent()}${v.round === "test" ? "Finish the test now? You cannot come back to it." : "End the interview now? Your debrief comes next."}`, v.round === "test" ? "Finish test" : "End interview")) return;
   await flush().catch(e => { if (!v.over) throw e; }); await act("end");
 });
@@ -373,7 +390,7 @@ function stageText(s, i, many) {
   return [h("h3", {class: "mut", style: i ? "" : "margin-top:0"}, many ? `Stage ${i + 1}: ${s.title}` : s.title), rich(s.prompt), s.signature && s.signature !== "unchanged" && [h("h3", {}, "Signature"), h("pre", {class: "ex"}, s.signature)], h("h3", {}, s.examples.length > 1 ? "Examples" : "Example"), s.examples.map(x => h("pre", {class: "ex"}, x))];
 }
 function edit(parent, id, doc, file) {
-  return create(parent, {doc, lang: v.language, label: file, onChange: text => { for (const r of [v.problems[v.current].run, v.problems[v.current].own]) if (r) r.stale = true; drawStale(); ui.saved.textContent = "Saving"; typing(); const saved = ui.saved; later(id, async () => { try { await act("code", {problem: id, text}); saved.textContent = "Saved"; } catch (e) { saved.textContent = "Not saved"; throw e; } }); }});
+  return create(parent, {doc, lang: v.language, label: file, onChange: text => { for (const r of [v.problems[v.current].run, v.problems[v.current].own]) if (r) r.stale = true; drawStale(); ui.saved.textContent = "Saving"; typing(); const saved = ui.saved; later("code:" + id, text, async () => { try { await act("code", {problem: id, text}); saved.textContent = "Saved"; } catch (e) { saved.textContent = "Not saved"; throw e; } }); }});
 }
 const owns = {}; // what is typed in "Try your own input", for each problem
 const OLD = "This is from before your last change. Run it again.";
@@ -504,7 +521,7 @@ function layout() {
   } else if (v.round === "design") {
     ui.notes = {};
     body = h("main", {class: "design"}, h("div", {}, h("h2", {}, p.title), tag, rich(p.prompt), h("div", {class: "notes"}, Object.entries(v.notes).map(([k, text]) => {
-      const t = ui.notes[k] = h("textarea", {oninput: e => { typing(); const value = e.target.value; later("n" + k, () => act("notes", {section: k, text: value})); }}); t.value = text; hold(`note-${v.id}-${k}`, t, 20000);
+      const t = ui.notes[k] = h("textarea", {oninput: e => { typing(); const value = e.target.value; later("notes:" + k, value, () => act("notes", {section: k, text: value})); }}); t.value = text; cap(t, 20000);
       return h("label", {}, k, t);
     }))), h("div", {class: "talk"}, h("h2", {}, "Interviewer"), talkPanel(), ui.acts = h("div", {class: "below"}, hint())));
   } else if (v.round === "assist") {
@@ -518,7 +535,7 @@ function layout() {
     editor?.destroy(); editor = null;
     ui.diff = h("div", {class: "diff"});
     if (ui.open === undefined) { const [n, ...t] = (sessionStorage.getItem(`swei-comment-${v.id}`) || "").split("\n"); ui.open = +n || null; ui.draftText = t.join("\n"); }
-    ui.sendReview = btn("Submit review", tryTo(async () => { if (unsent() && !await confirmBox(`${unsent()}Submit the review without it?`, "Submit without it")) return; if (!v.comments.length && !ui.commented && !await confirmBox("Submit without any comments?", "Submit")) return; await act("send_review"); }), "go");
+    ui.sendReview = btn("Submit review", tryTo(async () => { await ui.adding; if (unsent() && !await confirmBox(`${unsent()}Submit the review without it?`, "Submit without it")) return; if (!v.comments.length && !ui.commented && !await confirmBox("Submit without any comments?", "Submit")) return; await act("send_review"); }), "go");
     body = h("main", {class: "two"}, h("div", {class: "ed"}, h("div", {style: "padding:16px 22px 6px;flex:none;max-height:32%;overflow:auto;background:#fff;border-bottom:1px solid #dcdde1"}, h("h2", {}, p.review.title), tag, rich(p.review.context)), h("div", {class: "tab"}, h("span", {}, p.review.file), h("span", {class: "mut"}, "A colleague wants to merge this today")), ui.diff, h("div", {class: "act"}, h("span", {style: "color:#5d6068"}, "Click a line to comment. Put the most serious problem first."), h("span", {style: "margin-left:auto"}, ui.sendReview))),
       h("div", {class: "talk"}, h("h2", {}, "Interviewer"), talkPanel()));
   } else {
@@ -571,9 +588,10 @@ function drawDiff(lines) {
   const form = n => {
     const t = h("textarea", {"aria-label": `Comment on line ${n}`, oninput: e => { ui.draftText = e.target.value; sessionStorage.setItem(`swei-comment-${v.id}`, `${n}\n${ui.draftText}`); typing(); }, maxLength: 4000, placeholder: "What is wrong, and what does it cost?"});
     t.value = ui.draftText || "";
-    const add = sev => tryTo(async () => { ui.commented = true; const text = t.value; close(n);
-      try { await act("comment", {line: n, text, severity: sev}); } catch (e) { ui.open = n; ui.draftText = text; drawDiff(lines); throw e; }
-    });
+    const add = sev => () => {
+      const text = t.value; close(n);
+      return ui.adding = act("comment", {line: n, text, severity: sev}).then(() => { ui.commented = true; }, e => { ui.open = n; ui.draftText = text; drawDiff(lines); toast(e); });
+    };
     return h("div", {class: "note"}, t, h("div", {class: "below"}, btn("Must fix", add("must"), "go"), btn("Should fix", add("should")), btn("Cancel", () => close(n), "link")));
   };
   const focused = ui.diff.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA" ? document.activeElement.selectionStart : null;
@@ -612,7 +630,7 @@ function drawReport() {
   ui.left.replaceChildren(...[
     h("div", {style: "display:flex;align-items:baseline;gap:18px;margin-bottom:8px;flex-wrap:wrap"}, h("h1", {}, r.verdict || (r.judged === false ? "Your own review" : "No verdict")), h("span", {class: "mut"}, r.verdict ? "Our own judgement. Firms do not publish their scoring." : r.judged === false ? "No AI has judged this session." : v.tested ? "There was too little to judge." : "This question was not tested, so its model answer is unverified too.")),
     h("p", {style: "max-width:74ch"}, inline(r.summary)),
-    v.finals.map(f => h("div", {class: "sc"}, h("b", {}, f.label), h("div", {}, h("span", {class: f.ok ? "ok" : f.untested || f.trouble ? "mut" : "bad"}, f.untested ? "Not tested" : f.trouble ? "Could not be tested" : f.ok ? "Passed" : f.reached === false ? "Not reached" : "Not passed"), f.total > 0 && ` ${f.passed} of ${f.total} hidden tests${f.slow ? ", too slow on the large input" : ""}.${f.earlier ? " This is your best submission. Your last code does worse." : ""}`, f.trouble && ` ${f.trouble}`, f.fatal && h("pre", {class: "q"}, f.fatal), f.fail && h("pre", {class: "q"}, `${f.fail}\n\nYour answer: ${f.error || lit(f.got)}`)))),
+    v.finals.map(f => h("div", {class: "sc"}, h("b", {}, f.label), h("div", {}, h("span", {class: f.ok ? "ok" : f.untested || f.trouble ? "mut" : "bad"}, f.untested ? "Not tested" : f.trouble ? "Could not be tested" : f.ok ? "Passed" : f.reached === false ? "Not reached" : "Not passed"), f.total > 0 && ` ${f.passed} of ${f.total} hidden tests${f.slow ? ", too slow on the large input" : ""}.${f.earlier ? " This is an earlier submission, which counts because it is your best." : ""}`, f.trouble && ` ${f.trouble}`, f.fatal && h("pre", {class: "q"}, f.fatal), f.fail && h("pre", {class: "q"}, `${f.fail}\n\nYour answer: ${f.error || lit(f.got)}`)))),
     r.work && h("div", {class: "sc"}, h("b", {}, "The assistant"), h("div", {}, r.work)),
     r.judged === false && selfReview(r),
     r.judged !== false && r.ratings.map(x => h("div", {class: "sc"}, h("b", {}, x.area, h("span", {class: "rate"}, RATE[x.rating] || "Not judged")), h("div", {}, inline(x.finding), quote(x)))),

@@ -60,6 +60,18 @@ def literal(x: Any, lang: str) -> str:
     return json.dumps(x)
 
 
+def called(entry: dict[str, str], lang: str) -> str:
+    """The function or class that the tests call."""
+    return entry["python"] if lang == "python" else entry.get("java_method") or entry["java_class"]
+
+
+def fits(x: Any) -> bool:
+    """Whether every whole number in it has at most 64 bits."""
+    if isinstance(x, (list, dict)):
+        return all(fits(v) for v in (x.values() if isinstance(x, dict) else x))
+    return not isinstance(x, int) or -(2**63) <= x < 2**63
+
+
 def show_case(entry: dict[str, str], case: dict[str, Any], lang: str = "java", nullable: Collection[str] = ()) -> str:
     """One example as readable text."""
 
@@ -67,8 +79,8 @@ def show_case(entry: dict[str, str], case: dict[str, Any], lang: str = "java", n
         return literal(x, lang)
 
     if "args" in case:
-        return f"{entry['python'] if not entry.get('java_method') else entry['java_method']}({', '.join(j(a) for a in case['args'])})  →  {j(case['expected'])}"
-    out = [f"{'new ' if lang == 'java' else ''}{entry['java_class']}({', '.join(j(a) for a in case['init'])})"]
+        return f"{called(entry, lang)}({', '.join(j(a) for a in case['args'])})  →  {j(case['expected'])}"
+    out = [f"{'new ' if lang == 'java' else ''}{called(entry, lang)}({', '.join(j(a) for a in case['init'])})"]
     for (name, args), want in zip(case["calls"], case["expected"]):
         out.append(f"{name}({', '.join(j(a) for a in args)})" + ("" if want is None and name not in nullable else f"  →  {j(want)}"))
     return "\n".join(out)
@@ -104,20 +116,18 @@ def read_case(entry: dict[str, str], text: str, lang: str = "java") -> dict[str,
                 raise ValueError(
                     f'Use the same values as the examples: numbers, "text", {values} and [lists]. Problem in: {line[:80]}'
                 ) from None
-        if lang != "python" and any(
-            abs(int(n)) >= 2**63 for n in re.findall(r"-?\d{19,}", re.sub(r'"(?:[^"\\]|\\.)*"', "", m.group(3)))[:9]
-        ):
+        if lang != "python" and not fits(args):
             raise ValueError(f"Whole numbers must fit in 64 bits. Problem in: {line[:80]}")
         calls.append([m.group(2), args])
-    fn = entry.get("java_method")
+    fn = called(entry, lang)
     if not calls:
         raise ValueError("Type an input first.")
-    if fn:
+    if entry.get("java_method"):
         if len(calls) != 1 or calls[0][0] != fn:
             raise ValueError(f"Write one call to {fn}.")
         return {"args": calls[0][1]}
-    if calls[0][0] != entry["java_class"]:
-        raise ValueError(f"Start with {'new ' if lang == 'java' else ''}{entry['java_class']}(...), then one call per line.")
+    if calls[0][0] != fn:
+        raise ValueError(f"Start with {'new ' if lang == 'java' else ''}{fn}(...), then one call per line.")
     return {"init": calls[0][1], "calls": calls[1:]}
 
 
@@ -183,7 +193,7 @@ def turn(d: dict[str, Any], p: Problem, event: str, due: list[str]) -> str:
     left = clock(d["minutes"] * 60 - d["elapsed"])
     parts = [
         f"ROUND: {d['round']}. Language: {NAMES[lang]}. Time left: {left}.",
-        f"PROBLEM, as the candidate sees it\n{wording(p, stage, lang)}",
+        f"PROBLEM, as the candidate sees it\n{wording(p, len(p.stages) - 1 if p.round == 'assist' else stage, lang)}",
     ]
     if p.round == "assist":
         parts.insert(1, ASSIST_NOTE)

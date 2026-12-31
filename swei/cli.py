@@ -26,7 +26,7 @@ def _state() -> Path:
 
 def _build() -> str:
     """Changes with every update and with the folder, so that a running copy that is out of date is replaced."""
-    here = Path(__file__).parent
+    here = Path(__file__).resolve().parent  # an agent opens us through a link
     h = hashlib.sha256(f"{__version__} {here}".encode())
     for f in sorted(here.rglob("*")):
         if f.is_file() and "__pycache__" not in f.parts:
@@ -131,6 +131,7 @@ def cmd_start(a: argparse.Namespace) -> int:
             return 1
         if len(question) > prepare.LONGEST:
             print(f"The question is very long, so only its first {prepare.LONGEST:,} characters were used.")
+            question = question[: prepare.LONGEST]
     if a.foreground:
         return _serve(a)
     with _starting():
@@ -155,18 +156,15 @@ def cmd_start(a: argparse.Namespace) -> int:
 
 def _up(a: argparse.Namespace) -> dict[str, Any] | None:
     """The running server, started if need be. Says why when there is none."""
-    info = _running()
+    info, missing = _running(), False
     if info and info.get("build") != _build():
         _quit(info)
         info = None
     if a.agent and not agents.KNOWN[a.agent]().available():
         x = agents.KNOWN[a.agent]
+        print(f"The command `{x.binary}` was not found, so {x.label} cannot interview you.")
         other = agents.pick(None)
-        print(
-            f"The command `{x.binary}` was not found, so {x.label} cannot interview you. "
-            + (f"Using {other.label}." if other else "Continuing without an AI.")
-        )
-        a.agent = None
+        a.agent, missing = other.key if other else None, True
     if info and (a.agent_command or a.model or a.port):
         print("The page was already running, so --agent-command, --model and --port were ignored. Run `stop` first to change them.")
     if info and a.agent:
@@ -197,6 +195,9 @@ def _up(a: argparse.Namespace) -> dict[str, Any] | None:
                 "The interview page did not start. Details:\n" + (store.home() / "server.log").read_text(encoding="utf-8")[-1500:],
                 file=sys.stderr,
             )
+    if info and missing:
+        now = _call(info, "/api/home", timeout=30)["agent"]
+        print(f"Using {now['label']}." if now else "Continuing without an AI.")
     return info
 
 

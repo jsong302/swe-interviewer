@@ -448,7 +448,7 @@ def test_what_is_typed_after_the_best_submission_cannot_make_it_worse(s):
     f = s._finals()[0]
     assert (f["passed"], f["earlier"]) == (60, True)
     s.d["finals"] = [f]
-    assert "best submission" in review.result_lines(s.d)[0]
+    assert "earlier submission" in review.result_lines(s.d)[0]
     s.d["code"]["stale-quotes"] = REF
     assert s._finals()[0]["ok"] and not s._finals()[0].get("earlier")
 
@@ -456,3 +456,42 @@ def test_what_is_typed_after_the_best_submission_cannot_make_it_worse(s):
 def test_a_file_that_is_too_long_is_refused_and_not_cut(s):
     with pytest.raises(Refused, match="too long"):
         s.act({"type": "code", "problem": "stale-quotes", "text": "x" * 200_001})
+
+
+def test_a_failed_grading_run_is_never_a_verdict(s, monkeypatch):
+    s.d["round"] = "test"
+    monkeypatch.setattr(s, "_result", lambda *a: 1 / 0)
+    s.act({"type": "end"})
+    until(lambda: s.d["state"] == "done")
+    assert s.d["report"]["verdict"] is None and s.d["finals"][0]["trouble"].startswith("ZeroDivisionError")
+    assert review.verdict({**s.d, "finals": [], "tested": True}, s.d["report"]) is None
+
+
+def test_a_pass_that_was_edited_afterwards_is_named_as_earlier(s):
+    submit(s, REF)
+    s.d.update(round="test", stage=0)
+    assert not s._finals()[0].get("earlier")
+    s.d["code"]["stale-quotes"] = "broken("
+    assert s._finals()[0]["ok"] and s._finals()[0]["earlier"]
+
+
+def test_a_save_waiting_for_the_lock_does_not_beat_a_new_tab(s):
+    import threading
+
+    s.act({"type": "here", "tab": "one"})
+    out = []
+
+    def old():
+        try:
+            s.act({"type": "code", "tab": "one", "problem": "stale-quotes", "text": "old"})
+        except Refused as e:
+            out.append(str(e))
+
+    with s.lock:
+        t = threading.Thread(target=old)
+        t.start()
+        t.join(0.2)
+        s.act({"type": "here", "tab": "two"})
+        s.act({"type": "code", "tab": "two", "problem": "stale-quotes", "text": "new"})
+    t.join(5)
+    assert out and s.d["code"]["stale-quotes"] == "new"

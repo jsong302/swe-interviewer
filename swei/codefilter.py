@@ -5,10 +5,13 @@ A filter, not a sandbox: it stops accidents and obvious abuse, and a determined 
 from __future__ import annotations
 
 import ast
+import importlib
 import re
 import sys
 from collections.abc import Iterable
+from functools import cache
 from pathlib import Path
+from types import ModuleType
 
 PY_MODULES = set(
     "__future__ abc array bisect collections contextlib copy dataclasses datetime decimal enum fractions functools heapq itertools "
@@ -34,6 +37,18 @@ JAVA_SYSTEM = re.compile(
 JAVA_LITERALS = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|//[^\n]*|/\*[\s\S]*?\*/')
 
 
+@cache
+def _reached() -> set[str]:
+    """What must not be taken from an allowed module: the ways to files and programs, and every other module it happens to hold."""
+    out = set(
+        "FileHandler basicConfig handlers modules gi_frame f_globals f_builtins tb_frame cr_frame ag_frame sys os builtins _sys _os io _io".split()
+    )
+    for m in PY_MODULES:
+        held = vars(importlib.import_module(m)).items()
+        out |= {k for k, v in held if isinstance(v, ModuleType) and v.__name__.split(".")[0] not in PY_MODULES}
+    return out
+
+
 def python_problems(source: str, local: set[str] = frozenset()) -> list[str]:  # type: ignore[assignment]
     try:
         tree = ast.parse(source)
@@ -46,22 +61,12 @@ def python_problems(source: str, local: set[str] = frozenset()) -> list[str]:  #
         name = n.id if isinstance(n, ast.Name) else n.attr if isinstance(n, ast.Attribute) else None
         if isinstance(n, ast.Name) and name in PY_NAMES or name and name.startswith("__") and name.endswith("__") and name not in PY_DUNDER:
             bad.append(f"it uses {name}")
-        if isinstance(n, ast.Attribute) and name in (
-            "FileHandler",
-            "basicConfig",
-            "handlers",
-            "modules",
-            "gi_frame",
-            "f_globals",
-            "f_builtins",
-            "tb_frame",
-            "cr_frame",
-            "sys",
-            "os",
-        ):
+        if isinstance(n, ast.Attribute) and name in _reached():
             bad.append(f"it uses {name}")
-        if isinstance(n, ast.ImportFrom):
-            bad += [f"it imports {a.name}" for a in n.names if a.name in ("sys", "os", "builtins", "_sys", "_os") or a.name == "*"]
+        if isinstance(n, ast.ImportFrom) and n.module not in local:
+            bad += [f"it imports {a.name}" for a in n.names if a.name in _reached() | PY_NAMES | {"*"}]
+        if isinstance(n, ast.Import):
+            bad += [f"it imports {a.name}" for a in n.names if set(a.name.split(".")[1:]) & _reached()]
     return bad
 
 

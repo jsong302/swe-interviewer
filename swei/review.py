@@ -137,6 +137,8 @@ def verdict(d: dict[str, Any], rep: dict[str, Any]) -> int | None:
     if not d["tested"]:
         return None
     finals = d["finals"]
+    if not finals and d["round"] != "design":
+        return None
     solved = sum(f["ok"] for f in finals)
     if d["round"] == "test":  # the tests decide everything
         nearly = any(not f["ok"] and f["total"] and f["passed"] / f["total"] >= 0.8 for f in finals)
@@ -194,7 +196,7 @@ def result_lines(d: dict[str, Any]) -> list[str]:
             if f["ok"]
             else f"passed {f['passed']} of {f['total']} hidden tests" + (", too slow on the large input" if f["slow"] else "")
         )
-        best = " This was their best submission. The final code came later and does worse" if f.get("earlier") else ""
+        best = " This was an earlier submission. The code shown was changed after it" if f.get("earlier") else ""
         out.append(f"{f['label']}: {f['fatal'] and 'did not run' or what}.{best and best + '.'}")
     return out
 

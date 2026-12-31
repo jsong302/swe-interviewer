@@ -66,6 +66,7 @@ class Job:
         self.steps: list[dict[str, str]] = []
         self.state = "running"  # then ready, failed or stopped
         self.reason = ""
+        self.language = ""
         self.result: dict[str, Any] = {}
         self.cancel = threading.Event()
         self.version = 1
@@ -98,6 +99,7 @@ class Job:
         return {
             "id": self.id,
             "kind": self.kind,
+            "language": self.language,
             "steps": self.steps,
             "state": self.state,
             "reason": self.reason,

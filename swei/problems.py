@@ -93,7 +93,9 @@ class Problem:
     @cached_property
     def nullable(self) -> set[str]:
         """The methods for which nothing is an answer. For the others an example shows no result."""
-        return {m for s in self.stages for m in re.findall(r"(\w+)\([^)]*\) -> [^;]*\| None", s.get("signatures", {}).get("python", ""))}
+        given = {m for s in self.stages for m in re.findall(r"(\w+)\([^)]*\) -> [^;]*\| None", s.get("signatures", {}).get("python", ""))}
+        code = self.files("repo", "python").get(self.entry_file("python"), "") if self.round == "assist" else ""
+        return given | set(re.findall(r"def (\w+)\([^)]*\) -> [^:\n]*\| None:", code))
 
     @cached_property
     def _renamed(self) -> dict[str, str]:

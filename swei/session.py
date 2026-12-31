@@ -336,9 +336,10 @@ class Session:
         fn = getattr(self, f"do_{a.get('type')}", None)
         if fn is None:
             raise Refused("Unknown action.")
-        if self.d["state"] == "live" and self.tab and a.get("tab") not in (None, self.tab) and a["type"] != "here":
-            raise Refused("This interview is open in another tab.")
-        fn(a)
+        with self.lock:  # so that no other tab can take over in between
+            if self.d["state"] == "live" and self.tab and a.get("tab") not in (None, self.tab) and a["type"] != "here":
+                raise Refused("This interview is open in another tab.")
+            fn(a)
 
     def do_here(self, a: dict[str, Any]) -> None:
         """The tab that was opened last is the one that writes. Two would overwrite each other's code."""
@@ -543,14 +544,18 @@ class Session:
         crash = any(r["error"] and not r["late"] for r in bad)
         return {"ok": j.ok, "passed": j.passed, "total": j.total, "slow": j.slow, "fatal": j.fatal, "crash": crash, "fail": fail}
 
+    def _judged(self, p: Problem, stage: int, code: str | dict[str, str]) -> dict[str, Any]:
+        """A failure of our own never looks like a result."""
+        try:
+            return self._result(p, stage, code)
+        except Exception as e:
+            return {"ok": False, "passed": 0, "total": 0, "slow": False, "fatal": None, "trouble": f"{type(e).__name__}: {e}"}
+
     def _submit_tasks(self, p: Problem, code: str | dict[str, str]) -> None:
         """The AI-assisted round: every task is judged each time."""
         results = []
         for i in range(len(p.stages)):
-            try:
-                results.append(self._result(p, i, code))
-            except Exception as e:
-                results.append({"ok": False, "passed": 0, "total": 0, "slow": False, "fatal": None, "trouble": f"{type(e).__name__}: {e}"})
+            results.append(self._judged(p, i, code))
         with self.lock:
             self.judging = False
             self.changed.notify_all()
@@ -578,14 +583,11 @@ class Session:
                 self._ask("finished" if all(r["ok"] for r in results) else "submit")
 
     def _submit(self, p: Problem, stage: int, code: str | dict[str, str]) -> None:
-        try:
-            r = self._result(p, stage, code)
-        except Exception as e:
-            r = {"ok": False, "passed": 0, "total": 0, "slow": False, "fatal": None, "trouble": f"{type(e).__name__}: {e}"}
+        r = self._judged(p, stage, code)
         with self.lock:
             self.judging = False
             self.changed.notify_all()
-            self.d["submits"].append({"problem": p.id, "stage": stage, "at": round(self.elapsed(), 1), **r})
+            self.d["submits"].append({"problem": p.id, "stage": stage, "at": round(self.elapsed(), 1), "code": _mark(code), **r})
             if self.d["state"] != "live":
                 return  # it still counts: the review waits for it
             self.busy = ""
@@ -838,13 +840,15 @@ class Session:
                 )
                 mine = [s for s in self.d["submits"] if s["problem"] == p.id and s["stage"] == stage]
                 hit = next((s for s in mine if s["ok"]), None) if p.round != "assist" else None
+                if hit and self.d["round"] == "test" and hit.get("code") != _mark(self.d["code"][p.id]):
+                    hit = {**hit, "earlier": True}
                 if (
                     hit is None
                     and stage <= (self.d["stage"] if i == self.d["current"] or self.d["round"] == "test" else 0)
                     or hit is None
                     and self.d["round"] == "assist"
                 ):
-                    hit = self._result(p, stage, dict(self.d["code"]) if p.round == "assist" else self.d["code"][p.id])
+                    hit = self._judged(p, stage, dict(self.d["code"]) if p.round == "assist" else self.d["code"][p.id])
                     if p.round != "assist" and mine:  # what they typed after their best submission cannot make it worse
                         best = max(mine, key=lambda s: s["passed"])
                         hit = {**best, "earlier": True} if best["passed"] > hit["passed"] and not hit["ok"] else hit

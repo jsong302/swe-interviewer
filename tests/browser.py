@@ -172,6 +172,15 @@ with sync_playwright() as pw:
         expect(pg.get_by_label("Message to the interviewer")).to_have_value("half a thought \ufffd")
         pg.get_by_label("Message to the interviewer").press("Enter")
         expect(pg.locator(".chat .y")).to_have_count(1)
+        pg.route("**/api/act", lambda r: r.abort() if "last words" in (r.request.post_data or "") else r.continue_())
+        type_code("# last words")
+        pg.wait_for_timeout(100)
+        pg.reload()  # before the save has arrived
+        expect(pg.locator(".cm-content")).to_contain_text("last words")
+        pg.unroute("**/api/act")
+        errors.clear()  # the browser reports the requests we stopped
+        type_code("# from the first tab")
+        expect(pg.locator(".tab .mut").last).to_have_text("Saved")
         first, pg = pg, b.new_page()
         pg.goto(url)
         expect(pg.locator(".cm-content")).to_contain_text("from the first tab")
