@@ -136,6 +136,7 @@ def test_how_they_worked_counts_runs_between_accepts(s):
     s.d["asks"] = [{"who": "you", "at": 1, "text": "", "shared": []}] * 2
     s.d["changes"] = [
         {"state": "accepted", "at": 10, "took": 5},
+        {"state": "accepted", "at": 10, "took": 6},
         {"state": "accepted", "at": 30, "took": 5},
         {"state": "rejected", "at": 50, "took": 1},
     ]
