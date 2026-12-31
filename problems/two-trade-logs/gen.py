@@ -38,7 +38,7 @@ def gen(stage, rng):
 
 
 def large(stage, rng):
-    times = [rng.randrange(28_800_000, 61_200_000) for _ in range(55_000)]
+    times = [rng.randrange(28_800_000, 61_200_000) for _ in range(80_000)]
     ours, broker = logs(times, ("ACME",), (1_015_000, 1_015_000, 1_015_000, 1_015_100), (100,), 400, 0.88, rng)
     for line in ours[:1_000]:
         ours.append("CANCEL " + line.split()[1])

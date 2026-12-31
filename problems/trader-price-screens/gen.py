@@ -59,7 +59,7 @@ def gen(stage, rng):
 def large(stage, rng):
     if stage < 3:
         return None
-    symbols = [f"S{i}" for i in range(4000)]
+    symbols = [f"S{i}" for i in range(8000)]
     calls = [["addSymbol", ["X", s]] for s in symbols]
     walls, desks = [f"wall{i}" for i in range(10)], [f"desk{i}" for i in range(20)]
     calls += [["watch", [w, s]] for w in walls for s in symbols]

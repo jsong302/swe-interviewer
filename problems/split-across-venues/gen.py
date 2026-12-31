@@ -83,7 +83,7 @@ def large(stage, rng):
         return None
     venues = [f"V{n}" for n in range(4)]
     calls = [["addVenue", [v, 10 * n, 100]] for n, v in enumerate(venues)]
-    rounds, children = 20_000, 0
+    rounds, children = 28_000, 0
     calls.append(["submit", ["big", "buy", 100 * rounds, 10**6]])
     for n in range(1, rounds + 1):
         venue = rng.choice(venues)

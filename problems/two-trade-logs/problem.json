@@ -14,7 +14,7 @@
  },
  "limit_ms": {
   "python": 3000,
-  "java": 4000,
+  "java": 2500,
   "cpp": 500
  },
  "starter": {

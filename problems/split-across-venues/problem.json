@@ -896,7 +896,7 @@
   },
   {
    "title": "A long day",
-   "prompt": "One large order can now be cut into 20,000 children over a day, and thousands of them may be open at once. The router gets slower with every child, and by the afternoon it reacts too late.\n\nMake every call fast without changing any answer. A test with 20,000 children, 40,000 fills and up to 200,000 calls in total must finish within 5 seconds in Python, 2.5 seconds in Java or 0.8 seconds in C++. There are only a few venues, and each has only a few tiers. Prices keep moving, so children at one venue can be open at many different prices.",
+   "prompt": "One large order can now be cut into 28,000 children over a day, and thousands of them may be open at once. The router gets slower with every child, and by the afternoon it reacts too late.\n\nMake every call fast without changing any answer. A test with 28,000 children, 40,000 fills and up to 200,000 calls in total must finish within 5 seconds in Python, 2.5 seconds in Java or 0.8 seconds in C++. There are only a few venues, and each has only a few tiers. Prices keep moving, so children at one venue can be open at many different prices.",
    "signatures": {
     "python": "unchanged",
     "java": "unchanged",
@@ -1208,7 +1208,7 @@
   "Task 1: for the orders that never complete, list the ways in which a correct report can be refused. What does each check compare?",
   "Task 2: which places in the repo use a fee, and at what moment does each one need it?",
   "Task 2: decide exactly when a fill counts towards the volume. What must have been checked before that?",
-  "Task 3: write down what one call to `route` looks at when there are 20,000 children. More than one question is answered by adding everything up again.",
+  "Task 3: write down what one call to `route` looks at when there are 28,000 children. More than one question is answered by adding everything up again.",
   "Task 3: if you keep a running number, list every event that must change it, including the ones that are refused.",
   "Task 3: read rule 5 once more. What exactly are open shares counted by?"
  ],
