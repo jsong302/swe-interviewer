@@ -170,7 +170,9 @@ with sync_playwright() as pw:
         type_code("# from the first tab")
         expect(pg.locator(".tab .mut").last).to_have_text("Saved")
         pg.reload()
-        expect(pg.get_by_label("Message to the interviewer")).to_have_value("half a thought \ufffd")
+        expect(pg.get_by_label("Message to the interviewer")).to_have_value(
+            re.compile("^half a thought .$")
+        )  # Safari keeps the half as it is
         pg.get_by_label("Message to the interviewer").press("Enter")
         expect(pg.locator(".chat .y")).to_have_count(1)
         pg.route("**/api/act", lambda r: r.abort() if "last words" in (r.request.post_data or "") else r.continue_())
