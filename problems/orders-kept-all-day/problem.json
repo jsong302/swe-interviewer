@@ -29,7 +29,7 @@
   "Says that a full vector allocates a larger block and carries every order over, so one `add` now and then is slow",
   "Explains that the vector copies because the move constructor is not `noexcept`, and that this protects its promise to stay unchanged if adding fails",
   "Fixes it with `noexcept`, or by letting the compiler write the move, and checks it with a `static_assert`",
-  "Warns that a reference returned by `add` is no longer valid after the vector grows",
+  "Warns that a reference returned by `add` is no longer valid once the vector moves to a larger block",
   "Says what `reserve` can and cannot do when the number of orders is not known"
  ]
 }

@@ -12,7 +12,7 @@
   "Performance",
   "Debugging"
  ],
- "prompt": "A Java service reads market data and sends orders. It usually reacts within 200 microseconds. A few times a minute, everything in it stands still for 5 to 40 milliseconds, more often when the market is busy.\n\nIt runs on a server with 16 processors, has a heap of 16 GB and starts with the default settings. It creates several objects for each message. The team blames the garbage collector.\n\nHow would you find out whether they are right? If they are, what would you change, and in what order?",
+ "prompt": "A Java service reads market data and sends orders. It usually reacts within 200 microseconds. A few times a minute, everything in it stands still for 5 to 40 milliseconds, more often when the market is busy.\n\nIt runs on OpenJDK with its usual HotSpot virtual machine, on a server with 16 processors. It has a heap of 16 GB, and all other settings are the defaults. It creates several objects for each message. The team blames the garbage collector.\n\nHow would you find out whether they are right? If they are, what would you change, and in what order?",
  "opening": "You can add settings and restart it tonight. What is the first thing you want to see tomorrow?",
  "hints": [
   "The machine itself can already tell you when it stopped all threads, and why. Which log would you line up with the slow orders?",
@@ -28,7 +28,7 @@
  "checklist": [
   "Measures first: turns on the collector and safepoint logs, and matches their times with the slow orders",
   "Names at least one other cause to rule out, such as a slow safepoint, a processor limit on the container, or swapping",
-  "Explains that the pause for young objects depends mostly on how much survives, while the allocation rate decides how often it comes",
+  "Explains that the pause for young objects depends mostly on how much survives, while the allocation rate and the space for young objects decide how often it comes",
   "Finds where objects are created with a profiler, and removes the worst sources on the hot path before tuning details",
   "Compares collectors by pause, throughput and memory, and knows that the default one is not built for pauses below a millisecond"
  ]

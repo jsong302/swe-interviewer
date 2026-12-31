@@ -1,4 +1,4 @@
-def run(settings, blocks, fails):
+def run(settings, blocks, ending):
     # Work on full copies: go in and note each state, then come out block by block.
     now, stack = dict(settings), []
     for changes, written in blocks:
@@ -8,4 +8,4 @@ def run(settings, blocks, fails):
     for old, changes in reversed(stack):
         now = {k: v for k, v in now.items() if k not in changes}
         now |= {k: old[k] for k in changes if k in old}
-    return {"inside": inside, "outcome": "failed" if fails else "finished", "after": now}
+    return {"inside": inside, "outcome": ending, "after": now}

@@ -16,14 +16,14 @@
   "java_class": "HoldTest"
  },
  "starter": {
-  "cpp": "#include <utility>\n#include <vector>\n\n// Given: the credit of one client. Leave this part as it is.\nclass Credit {\npublic:\n    void take(int amount) {\n        used_ += amount;\n        ++takes_;\n    }\n    void giveBack(int amount) { used_ -= amount; }\n    int used() const { return used_; }\n    int takes() const { return takes_; }\n\nprivate:\n    int used_ = 0;\n    int takes_ = 0;\n};\n\n// Yours to correct.\nclass CreditHold {\npublic:\n    CreditHold(Credit& credit, int amount) : credit_(&credit), amount_(amount) { credit_->take(amount_); }\n    CreditHold(const CreditHold& other) : credit_(other.credit_), amount_(other.amount_) { credit_->take(amount_); }\n    ~CreditHold() { credit_->giveBack(amount_); }\n\n    int amount() const { return amount_; }\n\nprivate:\n    Credit* credit_;\n    int amount_;\n};\n\n// Given: the tests call this class. It starts with one hold for each amount.\nclass HoldTest {\npublic:\n    explicit HoldTest(const std::vector<int>& amounts) {\n        holds_.reserve(amounts.size());\n        for (int amount : amounts) holds_.emplace_back(credit_, amount);\n    }\n    int copyOver(int from, int to) { holds_.at(to) = holds_.at(from); return credit_.used(); }\n    int moveOver(int from, int to) {\n        const int before = credit_.takes();\n        holds_.at(to) = std::move(holds_.at(from));\n        takesInMoves_ += credit_.takes() - before;\n        return credit_.used();\n    }\n    int copyOut(int from) { const CreditHold copy(holds_.at(from)); return credit_.used(); }\n    int moveOut(int from) {\n        const int before = credit_.takes();\n        { const CreditHold last(std::move(holds_.at(from))); }\n        takesInMoves_ += credit_.takes() - before;\n        return credit_.used();\n    }\n    std::vector<int> amounts() const {\n        std::vector<int> all;\n        for (const CreditHold& hold : holds_) all.push_back(hold.amount());\n        return all;\n    }\n    int used() const { return credit_.used(); }\n    int takesInMoves() const { return takesInMoves_; }\n\nprivate:\n    Credit credit_;\n    std::vector<CreditHold> holds_;\n    int takesInMoves_ = 0;\n};\n"
+  "cpp": "#include <utility>\n#include <vector>\n\n// Given: the credit of one client. Leave this part as it is.\nclass Credit {\npublic:\n    void take(int amount) {\n        used_ += amount;\n        ++takes_;\n    }\n    void giveBack(int amount) { used_ -= amount; }\n    int used() const { return used_; }\n    int takes() const { return takes_; }\n\nprivate:\n    int used_ = 0;\n    int takes_ = 0;\n};\n\n// Yours to correct.\nclass CreditHold {\npublic:\n    CreditHold(Credit& credit, int amount) : credit_(&credit), amount_(amount) { credit_->take(amount_); }\n    CreditHold(const CreditHold& other) : credit_(other.credit_), amount_(other.amount_) { credit_->take(amount_); }\n    ~CreditHold() { credit_->giveBack(amount_); }\n\n    int amount() const { return amount_; }\n\nprivate:\n    Credit* credit_;\n    int amount_;\n};\n\n// Given: the tests call this class. It starts with one hold for each amount.\nclass HoldTest {\npublic:\n    explicit HoldTest(const std::vector<int>& amounts) {\n        holds_.reserve(amounts.size());\n        for (int amount : amounts) holds_.emplace_back(credit_, amount);\n    }\n    int copyOver(int from, int to) { holds_.at(to) = holds_.at(from); return credit_.used(); }\n    int moveOver(int from, int to) {\n        const int before = credit_.takes();\n        holds_.at(to) = std::move(holds_.at(from));\n        takesInMoves_ += credit_.takes() - before;\n        return credit_.used();\n    }\n    int copyOut(int from) { const CreditHold copy(holds_.at(from)); return credit_.used(); }\n    std::vector<int> moveNew(int from) {\n        const int before = credit_.takes();\n        const CreditHold hold(std::move(holds_.at(from)));\n        takesInMoves_ += credit_.takes() - before;\n        return {hold.amount(), holds_.at(from).amount(), credit_.used()};\n    }\n    int moveOut(int from) {\n        const int before = credit_.takes();\n        { const CreditHold last(std::move(holds_.at(from))); }\n        takesInMoves_ += credit_.takes() - before;\n        return credit_.used();\n    }\n    std::vector<int> amounts() const {\n        std::vector<int> all;\n        for (const CreditHold& hold : holds_) all.push_back(hold.amount());\n        return all;\n    }\n    int used() const { return credit_.used(); }\n    int takesInMoves() const { return takesInMoves_; }\n\nprivate:\n    Credit credit_;\n    std::vector<CreditHold> holds_;\n    int takesInMoves_ = 0;\n};\n"
  },
  "stages": [
   {
    "title": "Credit hold totals",
-   "prompt": "Each open order holds part of its client's credit. `CreditHold` takes its amount from the client's `Credit` when it is created, and gives it back when it is destroyed.\n\nAfter a busy morning, the credit in use no longer matches the open orders. The logs also show credit being taken when an order only moved from one list to another.\n\nCorrect `CreditHold`, so that these rules always hold:\n\nThe credit in use is the sum of the amounts of all the holds that exist.\n\nA copy is a hold of its own, with the same amount, and takes that amount again. When a hold is copied over another one, the amount of the old one is given back.\n\nWhen a hold is moved, its amount goes with it. This must never call `take`. Afterwards the source has an amount of 0. When a hold is moved over another one, the amount of the old one is given back.\n\nCopying or moving a hold onto itself changes nothing in the end: its amount and the credit in use stay the same.\n\n`Credit`, and the class `HoldTest` that the tests call, are given in the code. `copyOver`, `moveOver`, `copyOut` and `moveOut` each return the credit in use. For `copyOut` that is while the extra copy still exists. For `moveOut` it is after the moved hold has gone. `takesInMoves` counts the calls to `take` during all the moves.",
+   "prompt": "Each open order holds part of its client's credit. `CreditHold` takes its amount from the client's `Credit` when it is created, and gives it back when it is destroyed.\n\nAfter a busy morning, the credit in use no longer matches the open orders. The logs also show credit being taken when an order only moved from one list to another.\n\nCorrect `CreditHold`, so that these rules always hold:\n\nThe credit in use is the sum of the amounts of all the holds that exist.\n\nA copy is a hold of its own, with the same amount, and takes that amount again. When a hold is copied over another one, the amount of the old one is given back.\n\nWhen a hold is moved, its amount goes with it. This must never call `take`. Afterwards the source has an amount of 0. When a hold is moved over another one, the amount of the old one is given back.\n\nCopying or moving a hold onto itself changes nothing in the end: its amount and the credit in use stay the same.\n\nAmounts are from 0 to 1,000,000, and there are at most 100 holds.\n\n`Credit`, and the class `HoldTest` that the tests call, are given in the code. `copyOver`, `moveOver`, `copyOut` and `moveOut` each return the credit in use. For `copyOut` that is while the extra copy still exists. For `moveOut` it is after the moved hold has gone. `moveNew` moves a hold to a new one. While that exists, it returns three values: the amount of the new hold, the amount of the source, and the credit in use. `takesInMoves` counts the calls to `take` during all the moves.",
    "signatures": {
-    "cpp": "class CreditHold {\n    CreditHold(Credit& credit, int amount);\n    CreditHold(const CreditHold& other);\n    int amount() const;\n    // and whatever else the rules need\n};\n\n// Given in HoldTest:\nint copyOver(int from, int to)\nint moveOver(int from, int to)\nint copyOut(int from)\nint moveOut(int from)\nstd::vector<int> amounts() const\nint used() const\nint takesInMoves() const"
+    "cpp": "class CreditHold {\n    CreditHold(Credit& credit, int amount);\n    CreditHold(const CreditHold& other);\n    int amount() const;\n    // and whatever else the rules need\n};\n\n// Given in HoldTest:\nint copyOver(int from, int to)\nint moveOver(int from, int to)\nint copyOut(int from)\nstd::vector<int> moveNew(int from)\nint moveOut(int from)\nstd::vector<int> amounts() const\nint used() const\nint takesInMoves() const"
    },
    "examples": [
     {
@@ -173,6 +173,83 @@
     {
      "init": [
       [
+       30,
+       50
+      ]
+     ],
+     "calls": [
+      [
+       "moveNew",
+       [
+        0
+       ]
+      ],
+      [
+       "used",
+       []
+      ],
+      [
+       "takesInMoves",
+       []
+      ]
+     ],
+     "expected": [
+      [
+       30,
+       0,
+       80
+      ],
+      50,
+      0
+     ]
+    },
+    {
+     "init": [
+      [
+       1000000,
+       0
+      ]
+     ],
+     "calls": [
+      [
+       "copyOver",
+       [
+        0,
+        1
+       ]
+      ],
+      [
+       "moveNew",
+       [
+        1
+       ]
+      ],
+      [
+       "amounts",
+       []
+      ],
+      [
+       "used",
+       []
+      ]
+     ],
+     "expected": [
+      2000000,
+      [
+       1000000,
+       0,
+       2000000
+      ],
+      [
+       1000000,
+       0
+      ],
+      1000000
+     ]
+    },
+    {
+     "init": [
+      [
        40
       ]
      ],
@@ -314,7 +391,7 @@
  "checklist": [
   "Says what the compiler generates here, and that the missing copy assignment only copies the two members",
   "Gives back the old amount and takes the new one when a hold is assigned",
-  "Adds both move operations, which leave the source with nothing and never call `take`",
+  "Makes both moving to a new hold and moving over an old one leave the source with nothing, without calling `take`",
   "Checks a hold that is assigned or moved to itself",
   "Checks that the total matches the holds after every step, and not only at the end"
  ]

@@ -6,11 +6,11 @@ If a class defines `__eq__` and no `__hash__`, Python sets `__hash__` to `None`,
 
 **The order must agree too.** `__lt__` compared the step before the ticks, so 30 cents in steps of 1 came before 20 cents in steps of 10. `sorted` uses only `<`, so that alone broke the book.
 
-**All comparisons.** Python can answer `a > b` by asking `b < a`, but it never builds `<=` from `<` and `==`. Write the missing methods, or use `functools.total_ordering`, which derives them from `__eq__` and one of the others. It is a little slower, which can matter if you sort millions.
+**All comparisons.** Python can answer `a > b` by asking `b < a`, but it never builds `<=` from `<` and `==`. Write the missing methods, or use `functools.total_ordering`, which derives them from `__eq__` and one of the others. The derived methods are a little slower, but `sorted` calls our own `__lt__` and does not pay for that.
 
 **Other types.** Return `NotImplemented`, not `False`, for an unknown type. Python then asks the other object. If neither side knows an answer, `==` falls back to identity and gives `False`, and `<` raises `TypeError`, which is what you want for `price < 5`.
 
-**Keys must not change.** If `ticks` changes while the price is in a dictionary, its hash changes and the entry can no longer be found. Make the object read-only. A frozen dataclass does that, but its generated `__eq__` compares the fields one by one, so it would call these two prices different. It fits well if you store only the cents.
+**Keys must not change.** If `ticks` changes while the price is in a dictionary, its hash changes, and a lookup may no longer find the entry. Make the object read-only. A frozen dataclass does that, but its generated `__eq__` compares the fields one by one, so it would call these two prices different. It fits well if you store only the cents.
 
 **Whole numbers** matter here. With floating-point numbers, `0.1 * 3 == 0.3` is `False`, so prices that should be equal may differ.
 

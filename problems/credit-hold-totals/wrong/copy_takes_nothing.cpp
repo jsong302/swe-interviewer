@@ -63,6 +63,12 @@ public:
         return credit_.used();
     }
     int copyOut(int from) { const CreditHold copy(holds_.at(from)); return credit_.used(); }
+    std::vector<int> moveNew(int from) {
+        const int before = credit_.takes();
+        const CreditHold hold(std::move(holds_.at(from)));
+        takesInMoves_ += credit_.takes() - before;
+        return {hold.amount(), holds_.at(from).amount(), credit_.used()};
+    }
     int moveOut(int from) {
         const int before = credit_.takes();
         { const CreditHold last(std::move(holds_.at(from))); }

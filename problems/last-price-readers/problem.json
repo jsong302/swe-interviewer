@@ -26,8 +26,8 @@
  ],
  "checklist": [
   "Keeps the position in the reader and not in `LastItems`, so that readers do not disturb each other",
-  "Makes `hasNext` free of side effects, and `next` correct without a call to `hasNext` before it",
-  "Throws `NoSuchElementException` when `next` is called after the last item",
+  "Calling `hasNext` many times skips nothing, and `next` works without a call to `hasNext` before it",
+  "Writes `hasNext` and `next` itself, and throws `NoSuchElementException` after the last item",
   "Works out the oldest item correctly before the class is full, when it is just full, and after items were dropped",
   "Does not treat `null` as the end or as an empty place"
  ],
@@ -35,14 +35,14 @@
   "java_class": "PriceReaders"
  },
  "starter": {
-  "java": "import java.util.*;\n\n/** Keeps the last items that were added, up to a fixed number. */\nclass LastItems<T> implements Iterable<T> {\n    LastItems(int capacity) {\n    }\n\n    void add(T item) {\n    }\n\n    /** From the oldest item kept to the newest. */\n    @Override public Iterator<T> iterator() {\n        return new Iterator<>() {\n            @Override public boolean hasNext() {\n                return false;\n            }\n\n            @Override public T next() {\n                return null;\n            }\n        };\n    }\n}\n\n\n/** Connects your class to the tests. Leave it as it is. */\nclass PriceReaders {\n    private final LastItems<Integer> prices;\n    private final Map<Integer, Iterator<Integer>> readers = new HashMap<>();\n\n    PriceReaders(int capacity) { prices = new LastItems<>(capacity); }\n\n    void add(Integer price) { prices.add(price); }\n\n    void open(int reader) { readers.put(reader, prices.iterator()); }\n\n    boolean hasNext(int reader) { return readers.get(reader).hasNext(); }\n\n    Object next(int reader) {\n        try {\n            return readers.get(reader).next();\n        } catch (NoSuchElementException e) {\n            return \"end\";\n        }\n    }\n\n    List<Integer> all() {\n        List<Integer> out = new ArrayList<>();\n        for (Integer price : prices) out.add(price);\n        return out;\n    }\n}\n"
+  "java": "import java.util.*;\n\n/** Keeps the last items that were added, up to a fixed number. */\nclass LastItems<T> implements Iterable<T> {\n    LastItems(int capacity) {\n    }\n\n    void add(T item) {\n    }\n\n    /** From the oldest item kept to the newest. */\n    @Override public Iterator<T> iterator() {\n        return new Iterator<>() {\n            @Override public boolean hasNext() {\n                return false;\n            }\n\n            @Override public T next() {\n                return null;\n            }\n        };\n    }\n}\n\n\n/** Connects your class to the tests. Leave it as it is. */\nclass PriceReaders {\n    private final LastItems<Integer> prices;\n    private final LastItems<String> texts; // the same prices, written out\n    private final Map<Integer, Iterator<Integer>> readers = new HashMap<>();\n\n    PriceReaders(int capacity) {\n        prices = new LastItems<>(capacity);\n        texts = new LastItems<>(capacity);\n    }\n\n    void add(Integer price) {\n        prices.add(price);\n        texts.add(price == null ? null : price.toString());\n    }\n\n    void open(int reader) { readers.put(reader, prices.iterator()); }\n\n    boolean hasNext(int reader) { return readers.get(reader).hasNext(); }\n\n    Object next(int reader) {\n        try {\n            return readers.get(reader).next();\n        } catch (NoSuchElementException e) {\n            return \"end\";\n        }\n    }\n\n    List<String> all() {\n        List<String> out = new ArrayList<>();\n        for (String text : texts) out.add(text);\n        return out;\n    }\n}\n"
  },
  "stages": [
   {
    "title": "Readers of the last prices",
-   "prompt": "Write the class `LastItems<T>`. It keeps the last `capacity` items that were added and drops the oldest one when it is full. `capacity` is at least 1. An item can be `null`, which stands for a second without a price, and it counts like any other item.\n\n`iterator()` returns a new reader that goes from the oldest item kept to the newest. Several readers can be open at the same time, and each goes through all the items by itself. A reader follows the usual rules of `Iterator`, so `next` after the last item throws `NoSuchElementException`. `remove` is not needed.\n\nWrite `hasNext` and `next` yourself. Do not hand out the iterator of a collection. Nobody adds an item while a reader is still in use.\n\nThe class `PriceReaders` connects your class to the tests, so leave it as it is. There, `open(r)` starts reader number `r`, `next(r)` returns `\"end\"` when your reader throws `NoSuchElementException`, and `all()` runs a `for` loop over all items.",
+   "prompt": "Write the class `LastItems<T>`. It keeps the last `capacity` items that were added and drops the oldest one when it is full. `capacity` is at least 1. An item can be `null`, which stands for a second without a price, and it counts like any other item.\n\n`iterator()` returns a new reader that goes from the oldest item kept to the newest. Several readers can be open at the same time, and each goes through all the items by itself. A reader follows the usual rules of `Iterator`, so `next` after the last item throws `NoSuchElementException`. `remove` is not needed.\n\nWrite `hasNext` and `next` yourself. Do not hand out the iterator of a collection. Nobody adds an item while a reader is still in use.\n\nThe class `PriceReaders` connects your class to the tests, so leave it as it is. There, `open(r)` starts reader number `r`, `next(r)` returns `\"end\"` when your reader throws `NoSuchElementException`, and `all()` runs a `for` loop over the same prices kept as text.",
    "signatures": {
-    "java": "PriceReaders(int capacity); void add(Integer price); void open(int reader); boolean hasNext(int reader); Object next(int reader); List<Integer> all()"
+    "java": "PriceReaders(int capacity); void add(Integer price); void open(int reader); boolean hasNext(int reader); Object next(int reader); List<String> all()"
    },
    "examples": [
     {
@@ -87,15 +87,15 @@
       null,
       null,
       [
-       101,
-       102
+       "101",
+       "102"
       ],
       null,
       null,
       [
-       102,
-       103,
-       104
+       "102",
+       "103",
+       "104"
       ]
      ]
     },
@@ -215,10 +215,10 @@
       null,
       null,
       [
-       8
+       "8"
       ],
       [
-       8
+       "8"
       ]
      ]
     },
@@ -385,6 +385,73 @@
       true,
       5,
       false
+     ]
+    },
+    {
+     "init": [
+      3
+     ],
+     "calls": [
+      [
+       "add",
+       [
+        5
+       ]
+      ],
+      [
+       "add",
+       [
+        5
+       ]
+      ],
+      [
+       "add",
+       [
+        0
+       ]
+      ],
+      [
+       "all",
+       []
+      ],
+      [
+       "open",
+       [
+        1
+       ]
+      ],
+      [
+       "next",
+       [
+        1
+       ]
+      ],
+      [
+       "next",
+       [
+        1
+       ]
+      ],
+      [
+       "next",
+       [
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       "5",
+       "5",
+       "0"
+      ],
+      null,
+      5,
+      5,
+      0
      ]
     }
    ]

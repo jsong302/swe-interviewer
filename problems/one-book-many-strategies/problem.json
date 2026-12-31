@@ -29,7 +29,7 @@
   "Says that a well-predicted virtual call costs only a few cycles, mostly loads and an indirect jump",
   "Names the larger costs: no inlining across the call, wrong predictions when the types are mixed, and cache misses on scattered objects",
   "Compares all three on when the type is chosen: at each call, when compiling, or from a closed list of types",
-  "Names a cost of the other two, such as build time, code size, or every element being as large as the largest type",
+  "Names a cost of the other two, such as build time, code size, or every element taking at least the space of the largest type",
   "Would measure with a realistic mix of types on the whole path, using slow percentiles and counts of mispredicted branches"
  ]
 }

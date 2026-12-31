@@ -28,18 +28,18 @@
   "Gives each function its own count, created when the function is decorated",
   "Counts only after the function returned, and lets its exceptions pass unchanged",
   "Passes on positional and keyword arguments and the return value",
-  "Keeps the name and docstring of the original, and says why that matters in logs"
+  "Keeps the name and docstring of the original, and says who reads them"
  ],
  "entry": {
   "python": "run"
  },
  "starter": {
-  "python": "class LimitReached(Exception):\n    pass\n\n\ndef at_most(limit):\n    # Write this.\n    def decorate(function):\n        return function\n\n    return decorate\n\n\n# The code below connects your work to the tests. Leave it as it is.\ndef run(limit, calls):\n    ran = []\n\n    @at_most(limit)\n    def buy(price, size=1):\n        \"\"\"Buy some shares.\"\"\"\n        ran.append(\"buy\")\n        if size <= 0:\n            raise ValueError(\"bad size\")\n        return price * size\n\n    @at_most(limit + 1)\n    def sell(price, size=1):\n        \"\"\"Sell some shares.\"\"\"\n        ran.append(\"sell\")\n        if size <= 0:\n            raise ValueError(\"bad size\")\n        return -price * size\n\n    results = []\n    for name, price, options in calls:\n        function = buy if name == \"buy\" else sell\n        try:\n            results.append(function(price, **options))\n        except (LimitReached, ValueError) as error:\n            results.append(type(error).__name__)\n    about = [buy.__name__, buy.__doc__, sell.__name__, sell.__doc__]\n    return {\"results\": results, \"ran\": len(ran), \"about\": about}\n"
+  "python": "class LimitReached(Exception):\n    pass\n\n\ndef at_most(limit):\n    # Write this.\n    def decorate(function):\n        return function\n\n    return decorate\n\n\n# The code below connects your work to the tests. Leave it as it is.\ndef run(limit, calls):\n    ran, raised = 0, None\n\n    def trade(value, size):\n        nonlocal ran, raised\n        ran += 1\n        if size <= 0:\n            raised = ValueError(\"bad size\")\n            raise raised\n        return value * size\n\n    decorator = at_most(limit)\n\n    @decorator\n    def buy(price, size=1):\n        \"\"\"Buy some shares.\"\"\"\n        return trade(price, size)\n\n    @decorator\n    def sell(price, size=1, fee=0):\n        \"\"\"Sell some shares.\"\"\"\n        return trade(-price, size) - fee\n\n    results = []\n    for name, args, options in calls:\n        function = buy if name == \"buy\" else sell\n        try:\n            results.append(function(*args, **options))\n        except LimitReached:\n            results.append(\"LimitReached\")\n        except ValueError as error:\n            results.append(\"ValueError\" if error is raised else \"another ValueError\")\n    about = [buy.__name__, buy.__doc__, sell.__name__, sell.__doc__]\n    return {\"results\": results, \"ran\": ran, \"about\": about}\n"
  },
  "stages": [
   {
    "title": "Limited order calls",
-   "prompt": "During the first days of a new strategy, some functions may succeed only a few times a day. Write `at_most(limit)`, used like this:\n\n```\n@at_most(3)\ndef buy(price, size=1): ...\n```\n\nThe function then behaves as before, with these rules:\n\nWhile fewer than `limit` calls have succeeded, a call runs the function with the same arguments and returns its result. A call succeeds when the function returns.\n\nIf the function raises an exception, the caller gets that same exception, and the call does not count.\n\nOnce `limit` calls have succeeded, every further call raises `LimitReached` without running the function. The message is up to you. `limit` may be 0.\n\nEvery function has its own count. The name and the docstring of the function (`__name__` and `__doc__`) stay the same.\n\nThe tests call `run(limit, calls)` in the starter code. It decorates `buy` with `limit` and `sell` with `limit + 1`, and then makes the calls in order. Each call is a name, a price and the keyword arguments. `run` reports the result of each call or the name of its exception, how many times a function really ran, and the names and docstrings.",
+   "prompt": "During the first days of a new strategy, some functions may succeed only a few times a day. Write `at_most(limit)`, used like this:\n\n```\n@at_most(3)\ndef buy(price, size=1): ...\n```\n\nThe function then behaves as before, with these rules:\n\nWhile fewer than `limit` calls have succeeded, a call runs the function with the same arguments and returns its result. A call succeeds when the function returns.\n\nIf the function raises an exception, the caller gets that same exception, and the call does not count.\n\nOnce `limit` calls have succeeded, every further call raises `LimitReached` without running the function. The message is up to you. `limit` may be 0.\n\nEvery function has its own count, even when one result of `at_most(limit)` decorates several functions. The name and the docstring of the function (`__name__` and `__doc__`) stay the same.\n\nThe tests call `run(limit, calls)` in the starter code. It decorates `buy` and `sell` with the same `at_most(limit)`, and then makes the calls in order. Each call is a name, the positional arguments and the keyword arguments. `run` reports the result of each call or the name of its exception, how many times a function really ran, and the names and docstrings.",
    "signatures": {
     "python": "at_most(limit) -> a decorator\nrun(limit, calls) -> dict"
    },
@@ -50,26 +50,33 @@
       [
        [
         "buy",
-        10,
+        [
+         10
+        ],
         {}
        ],
        [
         "buy",
-        10,
-        {
-         "size": 0
-        }
+        [
+         10,
+         0
+        ],
+        {}
        ],
        [
         "buy",
-        20,
+        [
+         20
+        ],
         {
          "size": 3
         }
        ],
        [
         "buy",
-        30,
+        [
+         30
+        ],
         {}
        ]
       ]
@@ -92,34 +99,39 @@
     },
     {
      "args": [
-      0,
+      1,
       [
        [
         "buy",
-        10,
+        [
+         10
+        ],
         {}
        ],
        [
         "sell",
-        10,
-        {
-         "size": 2
-        }
+        [
+         10,
+         2
+        ],
+        {}
        ],
        [
         "sell",
-        10,
+        [
+         10
+        ],
         {}
        ]
       ]
      ],
      "expected": {
       "results": [
-       "LimitReached",
+       10,
        -20,
        "LimitReached"
       ],
-      "ran": 1,
+      "ran": 2,
       "about": [
        "buy",
        "Buy some shares.",
@@ -148,16 +160,54 @@
     },
     {
      "args": [
+      0,
+      [
+       [
+        "buy",
+        [
+         10
+        ],
+        {}
+       ],
+       [
+        "sell",
+        [
+         10
+        ],
+        {}
+       ]
+      ]
+     ],
+     "expected": {
+      "results": [
+       "LimitReached",
+       "LimitReached"
+      ],
+      "ran": 0,
+      "about": [
+       "buy",
+       "Buy some shares.",
+       "sell",
+       "Sell some shares."
+      ]
+     }
+    },
+    {
+     "args": [
       1,
       [
        [
         "buy",
-        0,
+        [
+         0
+        ],
         {}
        ],
        [
         "buy",
-        5,
+        [
+         5
+        ],
         {}
        ]
       ]
@@ -182,40 +232,128 @@
       [
        [
         "buy",
-        5,
-        {}
-       ],
-       [
-        "sell",
-        5,
-        {}
-       ],
-       [
-        "sell",
-        6,
-        {}
-       ],
-       [
-        "sell",
-        7,
-        {}
+        [],
+        {
+         "size": 0,
+         "price": 10
+        }
        ],
        [
         "buy",
-        7,
+        [
+         5
+        ],
         {}
        ]
       ]
      ],
      "expected": {
       "results": [
-       5,
-       -5,
-       -6,
-       "LimitReached",
+       "ValueError",
+       5
+      ],
+      "ran": 2,
+      "about": [
+       "buy",
+       "Buy some shares.",
+       "sell",
+       "Sell some shares."
+      ]
+     }
+    },
+    {
+     "args": [
+      2,
+      [
+       [
+        "sell",
+        [
+         10,
+         2,
+         1
+        ],
+        {}
+       ],
+       [
+        "sell",
+        [
+         10
+        ],
+        {
+         "fee": 3
+        }
+       ],
+       [
+        "sell",
+        [
+         10
+        ],
+        {}
+       ]
+      ]
+     ],
+     "expected": {
+      "results": [
+       -21,
+       -13,
        "LimitReached"
       ],
-      "ran": 3,
+      "ran": 2,
+      "about": [
+       "buy",
+       "Buy some shares.",
+       "sell",
+       "Sell some shares."
+      ]
+     }
+    },
+    {
+     "args": [
+      3,
+      [
+       [
+        "buy",
+        [
+         10,
+         3
+        ],
+        {}
+       ],
+       [
+        "buy",
+        [],
+        {
+         "price": 10,
+         "size": 3
+        }
+       ],
+       [
+        "buy",
+        [
+         10
+        ],
+        {
+         "size": 3
+        }
+       ],
+       [
+        "sell",
+        [
+         10,
+         3
+        ],
+        {}
+       ]
+      ]
+     ],
+     "expected": {
+      "results": [
+       30,
+       30,
+       30,
+       -30
+      ],
+      "ran": 4,
       "about": [
        "buy",
        "Buy some shares.",
@@ -230,26 +368,33 @@
       [
        [
         "buy",
-        5,
+        [
+         5
+        ],
         {
          "size": -1
         }
        ],
        [
         "buy",
-        5,
-        {
-         "size": -1
-        }
-       ],
-       [
-        "buy",
-        5,
+        [
+         5,
+         -1
+        ],
         {}
        ],
        [
         "buy",
-        5,
+        [
+         5
+        ],
+        {}
+       ],
+       [
+        "buy",
+        [
+         5
+        ],
         {
          "size": -1
         }

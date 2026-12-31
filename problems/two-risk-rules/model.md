@@ -16,6 +16,6 @@
 
 - Do not give virtual functions default arguments. Let a public, non-virtual function hold the default and call the virtual one. Or make the limit a member, set by the constructor.
 - Keep rules of different kinds as `std::unique_ptr<Rule>`. Deleting the copy operations of a base class makes slicing a compile error.
-- Do not call virtual functions from a constructor. If the function were pure virtual in `Rule`, the call would be undefined behaviour, and usually ends the program.
+- Do not call virtual functions from a constructor. If `print` were pure virtual, the vector of `Rule` would not compile. Without the vector, the call in the constructor would be undefined behaviour: often the program does not link, or it stops when it runs.
 
 Compilers mostly stay silent about this code by default. Tools such as `clang-tidy` have checks for these habits.

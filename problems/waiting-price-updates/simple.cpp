@@ -1,3 +1,4 @@
+// Only checks the answers: it uses what the question forbids the candidate to use.
 #include <deque>
 #include <optional>
 

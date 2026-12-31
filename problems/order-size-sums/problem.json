@@ -12,11 +12,11 @@
   "Numbers and rounding",
   "Debugging"
  ],
- "prompt": "This program compares a wanted size with a filled size, using three types for the sizes. It then does two more small sums. A true comparison prints as 1 and a false one as 0. All results are well defined in C++20.\n\nWrite exactly what it prints. Then be ready to explain each line.",
+ "prompt": "This program compares a wanted size with a filled size, using three types for the sizes. It then does two more small sums. A true comparison prints as 1 and a false one as 0. An `int` has 32 bits, as on every system that this app supports.\n\nWrite exactly what it prints. Then be ready to explain each line.",
  "output": "1 1 1\n0 0 0\n1 0 1\n400 144\n-2 -3\n",
  "opening": "Take `wanted - filled` on its own. In which type is it calculated, in each of the three calls?",
  "hints": [
-  "Before an operator works on two whole numbers, it brings them to one type. Which one, for each type here?",
+  "Before it subtracts or compares two whole numbers, C++ brings them to one type. Which one, for each type here?",
   "Keep two things apart: the value of the sum, and the value after it is stored in a variable.",
   "What does `-20` become when it has to be turned into a 32-bit type without a sign?"
  ],

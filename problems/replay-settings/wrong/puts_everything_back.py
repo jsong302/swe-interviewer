@@ -15,14 +15,15 @@ def changed(settings, changes):
 
 
 # The code below connects your work to the tests. Leave it as it is.
-def run(settings, blocks, fails):
+def run(settings, blocks, ending):
     inside = {}
+    failure = {"failed": RuntimeError("the replay failed"), "stopped": KeyboardInterrupt()}.get(ending)
 
     def enter(depth):
         if depth == len(blocks):
             inside.update(settings)
-            if fails:
-                raise RuntimeError("the replay failed")
+            if failure is not None:
+                raise failure
             return
         changes, written = blocks[depth]
         with changed(settings, changes):
@@ -32,6 +33,6 @@ def run(settings, blocks, fails):
     try:
         enter(0)
         outcome = "finished"
-    except RuntimeError:
-        outcome = "failed"
+    except (RuntimeError, KeyboardInterrupt) as error:
+        outcome = ending if error is failure else "another exception"
     return {"inside": inside, "outcome": outcome, "after": settings}

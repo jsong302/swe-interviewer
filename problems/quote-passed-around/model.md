@@ -6,7 +6,7 @@
 
 **C: 0 and 1.** The result of `latest()` is built directly in the parameter, as in A. The return still moves it.
 
-**D: 1 and 0.** `std::move` does not move anything. It only changes the type of the expression, here to `const Quote&&`. The move constructor takes `Quote&&` and cannot accept something `const`. The copy constructor can. The code looks like a move and copies.
+**D: 1 and 0.** `std::move` does not move anything. It is only a cast, here to `const Quote&&`: the object may be moved from, but it is still `const`. The move constructor takes `Quote&&` and cannot accept something `const`. The copy constructor can. The code looks like a move and copies.
 
 **E: 6 and 0.** The braces create a list of three `const` quotes, copied from `a`, `b` and `c`. The vector then copies each one out of the list, because it cannot move from `const` elements.
 

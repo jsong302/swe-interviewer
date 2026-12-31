@@ -13,7 +13,7 @@ Each thread may still load its own index relaxed, because no other thread writes
 
 **Why x86 hid it.** x86 does not reorder ordinary loads with each other, nor ordinary stores with each other. ARM may do both. But the C++ rules are the same everywhere, and a compiler may reorder relaxed accesses on x86 too. A year without trouble proves nothing.
 
-**Cost.** On x86, acquire loads and release stores are plain `mov` instructions. ARM has its own load-acquire and store-release instructions, which are cheap. The default, `memory_order_seq_cst`, is also correct, but on x86 its stores need a locked instruction or a fence. `volatile` is no fix: it gives neither atomic access nor order between threads.
+**Cost.** On x86, compilers use plain `mov` instructions for acquire loads and release stores of such an index. 64-bit ARM has its own load-acquire and store-release instructions, which are cheap. The default, `memory_order_seq_cst`, is also correct, but on x86 the usual compilers then turn each store into a locked instruction or add a fence. `volatile` is no fix: it gives neither atomic access nor order between threads.
 
 **How to find it.** Run a stress test under ThreadSanitizer. It checks the promised order rather than what the processor happened to do, so it can report this race on an x86 machine. A stress test on ARM helps too, but can pass by luck.
 

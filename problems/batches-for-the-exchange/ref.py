@@ -22,14 +22,17 @@ def batches(orders, limit):
 def run(orders, limit, wanted):
     read = 0
 
-    def arriving():
-        nonlocal read
-        for order in orders:
-            read += 1
-            yield order
+    class Arriving:
+        def __iter__(self):
+            nonlocal read
+            for order in orders:
+                read += 1
+                yield order
 
-    made = batches(arriving(), limit)
+    made = batches(Arriving(), limit)
     report = [["at the start", read]]
     for batch in islice(made, wanted):
+        if not all(isinstance(x, list) for x in [batch, *batch]):
+            raise TypeError("a batch must be a list of orders, and an order must be a list")
         report.append([batch, read])
     return report

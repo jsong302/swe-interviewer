@@ -1,6 +1,6 @@
 # Model answer
 
-**What `del` does.** It removes one reference, the one in `book`. The normal build of CPython frees an object as soon as its last reference goes. Here two others can remain.
+**What `del` does.** It removes one reference, the one in `book`. The normal build of CPython frees an object as soon as its last reference goes. The local variable `order` is one more, and it goes when `on_fill` returns. Two others can remain.
 
 **The cache.** `lru_cache` wraps the function once, in the class, so all orders share one cache. Its keys contain the arguments, and `self` is one of them. With `maxsize=None` nothing is ever dropped. Every order that was valued stays for the life of the process, with its fills and one entry for each price.
 

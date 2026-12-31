@@ -20,7 +20,7 @@
  ],
  "probes": [
   "What changes if the variable is declared as `Backup router`?",
-  "Somebody adds a method `send(Market)` to `Router` as well, and compiles only that file again. What do the old callers do?",
+  "Suppose `Router` and its callers are in separate files. Somebody adds `send(Market)` to `Router` and compiles only that file. What do the old callers do, and what happens when they are compiled again?",
   "How would you design this so that a new kind of order cannot reach the wrong method?",
   "Which mistakes of this kind does `@Override` find, and which not?"
  ],

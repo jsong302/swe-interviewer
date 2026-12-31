@@ -12,7 +12,7 @@
   "Object-oriented design",
   "Debugging"
  ],
- "prompt": "This program starts a gateway to an exchange three times, with a different limit each time. Every part prints a plus sign when it starts and a minus sign when it stops.\n\nWrite exactly what it prints. Then be ready to explain each line.",
+ "prompt": "This program starts a gateway to an exchange three times, with a different limit each time. Constructors print marks with a plus sign, and destructors print marks with a minus sign.\n\nWrite exactly what it prints. Then be ready to explain each line.",
  "output": "+L+F+O+G run -G-O-F-K-L\n+L+F+O+G-O-F-K-L stop\n+L+F-F-K-L stop\n",
  "opening": "Take the first pass of the loop, with a limit of 5. What is the very first thing that is printed?",
  "hints": [

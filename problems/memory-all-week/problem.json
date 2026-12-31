@@ -13,7 +13,7 @@
   "Debugging"
  ],
  "prompt": "An order service starts on Monday and runs until Friday. Its memory grows from 300 MB to 6 GB, although the number of open orders stays about the same. `on_fill` removes an order from `book` when it is completely filled. `value_at` is called often, on many orders, from a screen that shows live prices.\n\nExplain what happens in memory to an order after the `del` in `on_fill`. What keeps it, and when could Python free it? Then say how you would prove this in the running service, and what you would change.\n\nNext year the service must hold 2 million open orders at once. How would you make each order smaller, and what would you give up?",
- "opening": "Right after the `del`, what still refers to that order?",
+ "opening": "Once `on_fill` has returned after the `del`, what still refers to that order?",
  "hints": [
   "Draw the order, its fills and `book`, with an arrow for every reference. Which arrows does the `del` remove?",
   "`value_at` must recognise a call that it has seen before. What does it have to store to do that?",

@@ -10,7 +10,7 @@ At the end of the `try` block everything is destroyed in reverse: the body of `~
 
 **In production.** Two faults follow from these rules.
 
-- A member that uses another member declared after it reads something that does not exist yet. That is undefined behaviour. `-Wall` includes a warning about such lists in both g++ and clang (`-Wreorder`), so keep the list in the order of the class.
-- Clean-up placed in a class's own destructor is skipped when its constructor throws. A log-out or a `close` written there never happens, and the exchange may still believe that the session is open.
+- A member that is set from the value of a member declared after it reads something not yet initialised, which is undefined behaviour. Keep the list in the order of the class, so that a reader can see this. `-Wall` warns when the two orders differ (`-Wreorder`), but that warning does not check which member uses which.
+- Clean-up placed in a class's own destructor is skipped when a constructor like this one throws. A log-out or a `close` written there never happens, and the exchange may still believe that the session is open.
 
 **The remedy.** Give each resource its own small object, which releases it in its own destructor. Then the language cleans up exactly what was started, however far the constructor came. Check the limit before starting anything, for instance in the function that creates the gateway.

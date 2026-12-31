@@ -6,7 +6,7 @@
 
 **Line 3: `12`.** `lots += 2.9` means `lots = (short) (lots + 2.9)`. The hidden cast cuts 12.9 to 12. Written out as `lots = lots + 2.9`, it would not compile.
 
-**Line 4: `-3 -1 1`.** Division rounds towards zero, and the remainder takes the sign of the left side. `Math.floorMod` rounds down instead, so with a positive divisor its result is never negative.
+**Line 4: `-3 -1 1`.** Division rounds towards zero, and the remainder takes the sign of the left side. `Math.floorMod` gives the remainder that belongs to a quotient rounded down, here -4. So with a positive divisor it is never negative.
 
 **Line 5: `[1, 4]`.** The argument `one` is an `int`, so `remove(int)` takes away the entry at position 1, which is 3. The argument `two` is an `Integer`, which fits `remove(Object)` without unboxing, so the value 2 goes.
 

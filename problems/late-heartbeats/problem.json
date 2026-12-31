@@ -13,7 +13,7 @@
   "Networking",
   "Debugging"
  ],
- "prompt": "This class looks after one connection to an exchange. It sends a heartbeat (a short message that says we are alive) every second, and it saves every reply to a journal file. `reader` and `writer` come from `asyncio.open_connection`. The journal is a file opened in binary mode, and one save takes about 5 ms.\n\nTwo faults are reported. On busy mornings the exchange disconnects us, because heartbeats arrive several seconds late. On some other days replies are no longer saved, although heartbeats still go out on time. At that moment the program's log shows nothing unusual.\n\nExplain how the code can cause each fault. Then say what you would change.",
+ "prompt": "This class looks after one connection to an exchange. It sends a heartbeat (a short message that says we are alive) every second, and it saves every reply to a journal file. `reader` and `writer` come from `asyncio.open_connection`. The journal is a file opened in binary mode, and one save takes about 5 ms. The code that sends orders is not shown. It adds every open order to `working`.\n\nTwo faults are reported. On busy mornings the exchange disconnects us, because heartbeats arrive several seconds late. On some other days replies are no longer saved, although heartbeats still go out on time. At that moment the program's log shows nothing unusual.\n\nExplain how the code can cause each fault. Then say what you would change.",
  "opening": "Start with the late heartbeats. What has to happen before that loop can go round again?",
  "hints": [
   "How many threads does this program have? Follow what that thread does when 500 replies arrive together.",
@@ -31,6 +31,6 @@
   "Explains why a burst makes it seconds: many saves happen one after the other before the heartbeat gets a turn",
   "Says that an exception, for example a `KeyError` for an unknown id, ends `read_replies` and is stored in its task, where nobody looks",
   "Moves the slow save off the event loop's thread and keeps the order of the journal",
-  "Makes a failed task visible, for example with `asyncio.TaskGroup` or by awaiting both tasks, and says what the program does next"
+  "Notices whichever task fails first, for example with `asyncio.TaskGroup` or `asyncio.gather`, and says what happens to the other task and the session"
  ]
 }

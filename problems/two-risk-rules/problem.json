@@ -23,7 +23,7 @@
   "How would you declare these functions so that a reader cannot be surprised by the limit?",
   "What should the vector hold, if it must keep rules of different kinds?",
   "Would a review or a compiler warning have caught any of this?",
-  "What would happen if `print` had no body in `Rule`, and its constructor still called it?"
+  "Suppose `print` were pure virtual in `Rule`. What would no longer compile, and what would the call in the constructor do?"
  ],
  "checklist": [
   "Says that a virtual call inside the constructor of `Rule` reaches the version in `Rule`, because the derived part does not exist yet",

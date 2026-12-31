@@ -1,11 +1,11 @@
 def gen(stage, rng):
     capacity = rng.randint(1, 4)
-    calls, price = [], rng.choice((20, 100))
+    calls, price = [], rng.choice((1, 20, 100))
 
     def add(n):
         nonlocal price
         for _ in range(n):
-            price += rng.randint(1, 3)
+            price += rng.choice((-1, 0, 1, 2))
             calls.append(["add", [None if rng.random() < 0.15 else price]])
 
     add(rng.randint(0, capacity + 2))

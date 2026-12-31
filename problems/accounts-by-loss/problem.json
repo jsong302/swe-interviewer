@@ -27,7 +27,7 @@
  "checklist": [
   "Shows with two numbers how the difference of two `int` profits can get the wrong sign",
   "Finds that the cast to `int` spoils waits that differ by more than about two seconds",
-  "Compares values without subtracting, with `compare` methods or a comparator built from the fields",
+  "Compares profits and times in a way that cannot overflow or lose digits, and can say why any subtraction that is left is safe",
   "Keeps all three rules in their order, and checks each one with a tie in the rule before it"
  ],
  "entry": {
@@ -40,7 +40,7 @@
  "stages": [
   {
    "title": "Accounts by loss",
-   "prompt": "When clients lose money, the risk desk calls them one after another. `order` returns the account numbers in the order of the calls.\n\nEntry `i` of the three arrays describes one account. `numbers[i]` is its number, which is positive and appears only once. `profits[i]` is its profit today in cents, and a loss is negative. It can be any `int`. `since[i]` is the time at which the account last changed, in nanoseconds since midnight.\n\nThe rules are, in this order:\n\nThe account with the lowest profit comes first, so the largest loss leads. If profits are equal, the account with the earlier time comes first. If the times are equal too, the lower account number comes first.\n\nThe arrays have the same length and may be empty. Do not change them.\n\nOn quiet days the list is right. On a wild day, an account with a huge profit was at the top. On other days, accounts with the same profit were in the wrong order. Repair the method.",
+   "prompt": "When clients lose money, the risk desk calls them one after another. `order` returns the account numbers in the order of the calls.\n\nEntry `i` of the three arrays describes one account. `numbers[i]` is its number, which is positive and appears only once. `profits[i]` is its profit today in cents, and a loss is negative. It can be any `int`. `since[i]` is the time at which the account last changed, in nanoseconds since midnight.\n\nThe rules are, in this order:\n\nThe account with the lowest profit comes first, so the largest loss leads. If profits are equal, the account with the earlier time comes first. If the times are equal too, the lower account number comes first.\n\nThe arrays have the same length and may be empty.\n\nOn quiet days the list is right. On a wild day, an account with a huge profit was at the top. On other days, accounts with the same profit were in the wrong order. Repair the method.",
    "signatures": {
     "java": "static int[] order(int[] numbers, int[] profits, long[] since)"
    },
@@ -217,6 +217,66 @@
      "expected": [
       9,
       4
+     ]
+    },
+    {
+     "args": [
+      [
+       10,
+       2
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "expected": [
+      2,
+      10
+     ]
+    },
+    {
+     "args": [
+      [
+       1,
+       2
+      ],
+      [
+       16777217,
+       16777216
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "expected": [
+      2,
+      1
+     ]
+    },
+    {
+     "args": [
+      [
+       16777217,
+       16777216
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "expected": [
+      16777216,
+      16777217
      ]
     }
    ]

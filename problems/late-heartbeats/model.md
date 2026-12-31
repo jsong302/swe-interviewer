@@ -9,7 +9,7 @@ A burst makes it worse. `async for` waits only when no complete line is buffered
 **What to change**
 
 - Save with `await asyncio.to_thread(...)`. The loop stays free, and waiting for each save before the next one keeps the order. Better still, let one writer save many replies with a single `fsync`.
-- Run both loops in an `asyncio.TaskGroup` (Python 3.11 and later). If one fails, the group cancels the other and raises an `ExceptionGroup`. `await asyncio.gather(...)` also raises the error, but does not cancel the other task.
+- Run both loops in an `asyncio.TaskGroup` (Python 3.11 and later). If one fails, the group cancels the other and raises an `ExceptionGroup`. `await asyncio.gather(...)` also raises the first error, but does not cancel the other task. Awaiting the two tasks in turn is not enough: the first `await` never ends.
 - Decide what an unknown id means. Log it and check the orders with the exchange, rather than ignoring it.
 - After a failure, close the connection and raise an alarm. Half a session is worse than none.
 

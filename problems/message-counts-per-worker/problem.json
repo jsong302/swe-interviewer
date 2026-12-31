@@ -27,7 +27,7 @@
  ],
  "checklist": [
   "Says that the counters of several workers share one cache line, and that a line belongs to one writing core at a time",
-  "Explains that the line then travels between the cores on almost every update, although no value is shared",
+  "Explains that the line then keeps travelling between the cores, although no value is shared",
   "Proposes a proof: spread the counters out and time it again, or measure contested lines with a tool such as `perf c2c`",
   "Gives each worker its own line, with `alignas` or a counter local to the thread, and names the cost in memory",
   "Separates this from the cost of an atomic update itself, which is there with one worker too"

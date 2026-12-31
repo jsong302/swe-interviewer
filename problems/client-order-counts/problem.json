@@ -12,7 +12,7 @@
   "Concurrency",
   "Code review"
  ],
- "prompt": "Each client may have at most 100 open orders. Eight threads take in orders and call `tryOpen` before sending an order on. When an order is finished, one of the threads calls `close`. Orders of one client can arrive on any thread, and every order has its own id.\n\nThe author says that the class is safe because it only uses concurrent maps. After a week in production, one client had 103 open orders, and another was refused although nothing was open.\n\nReview the class. What do you tell the author, and what would you write instead?",
+ "prompt": "Each client may have at most 100 open orders. Eight threads take in orders and call `tryOpen` before sending an order on. When an order is finished, one of the threads calls `close`. Orders of one client can arrive on any thread, and every order has its own id.\n\nThe author says that the class is safe because it only uses concurrent maps. After a week in production, one client had 103 open orders, and another was refused with only a few open.\n\nReview the class. What do you tell the author, and what would you write instead?",
  "opening": "What does a concurrent map promise to its callers, in your own words?",
  "hints": [
   "Let two threads run `tryOpen` for the same client at the same moment, when 99 orders are open. Follow them line by line.",

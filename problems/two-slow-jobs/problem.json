@@ -12,7 +12,7 @@
   "Concurrency",
   "Performance"
  ],
- "prompt": "A risk service runs two slow jobs every morning on a machine with 8 cores.\n\nJob A downloads 400 reports from another team's server, one after the other. Each takes 200 ms, and almost all of that is waiting for the answer.\n\nJob B works out the risk of 2 million positions in a plain Python loop. It uses no libraries, keeps one core busy and takes 40 seconds.\n\nA colleague puts each job on a `ThreadPoolExecutor` with 8 threads, splits job B into 8 equal parts, and runs the jobs one after the other on a normal Python 3.13. Roughly how long does each job take now, and why? How would you run each of them?\n\nAnother colleague suggests moving to the free-threaded build of Python 3.14 and leaving the code as it is. What would change for each job, and what would not?",
+ "prompt": "A risk service runs two slow jobs every morning on a machine with 8 cores.\n\nJob A downloads 400 reports from another team's server, one after the other. Each takes 200 ms, and almost all of that is waiting for the answer.\n\nJob B works out the risk of 2 million positions in a plain Python loop. It uses no libraries, keeps one core busy and takes 40 seconds.\n\nA colleague uses a `ThreadPoolExecutor` with 8 threads on a normal Python 3.13. Each download becomes a task of its own. When they are done, job B runs as 8 equal tasks. The server answers 8 requests at once as quickly as one. Roughly how long does each job take now, and why? How would you run each of them?\n\nAnother colleague suggests moving to the free-threaded build of Python 3.14 and leaving the code as it is. What would change for each job, and what would not?",
  "opening": "Take the downloads first. How long do they take before the change, and how long after it?",
  "hints": [
   "For each job, ask what a thread is doing most of the time. Is it running Python code, or is it waiting?",
@@ -26,7 +26,7 @@
   "How would you find out on a running machine whether its threads really run at the same time?"
  ],
  "checklist": [
-  "Says that in the normal build only one thread at a time runs Python code, and that a thread lets others run while it waits for the network",
+  "Says that in the normal build only one of the 8 threads runs Python code at a time, and that a thread lets others run while it waits for the network",
   "Puts numbers on it: the downloads fall from about 80 to about 10 seconds with 8 threads, and the calculation stays at about 40",
   "Chooses threads or `asyncio` for the downloads and processes for the calculation, and names the cost of sending data between processes",
   "Says that in the free-threaded build threads can run Python code at the same time, so the calculation can gain and the downloads hardly change",

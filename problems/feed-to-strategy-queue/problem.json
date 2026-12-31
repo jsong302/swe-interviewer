@@ -26,7 +26,7 @@
   "With your change in place, which reads can still be relaxed, and why?"
  ],
  "checklist": [
-  "Says that a quote in `slots_` is ordinary memory, so nothing in this code orders it with the indexes: a data race",
+  "Says that a quote in `slots_` is ordinary memory, and that relaxed indexes do not make its write happen before the read in the other thread: a data race",
   "Makes the store to `tail_` in `push` a release and the load of `tail_` in `pop` an acquire, and says what the pair guarantees",
   "Sees that `head_` needs the same pair, so that `push` cannot reuse a slot that is still being read",
   "Explains why x86 can hide the fault for a year, and that the compiler may still reorder there",

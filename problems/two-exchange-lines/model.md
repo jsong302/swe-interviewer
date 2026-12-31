@@ -1,6 +1,6 @@
 # Model answer
 
-**The order of events.** The resources are opened from left to right. When the block ends, for any reason, they are closed in reverse: B, then A. Only then does the `catch` block run, and `finally` comes last. So the lines are already closed when the error is handled.
+**The order of events.** The resources are opened from left to right. When the block ends, for any reason, they are closed in reverse: B, then A. Only then does the `catch` block run, and `finally` comes last. So `close` has been called on both lines before the error is handled.
 
 **Three exceptions, one arrives.** The block throws `send`. Closing B throws too, but Java does not replace the first exception. It attaches the new one to it, where `getSuppressed` finds it. A is still closed, and its exception is attached as well. This gives `send [B, A]`.
 

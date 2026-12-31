@@ -1,6 +1,6 @@
 # Model answer
 
-**What is going on.** Processors move memory between cores in cache lines: 64 bytes on x86 servers and on many ARM ones, 128 on Apple's ARM chips. Before a core can write one byte, it must own the whole line. `WorkerCounts` takes 16 bytes, so on a 64-byte line about four workers share one. They never share a value, but every update takes the line away from another core. This is *false sharing*.
+**What is going on.** Processors move memory between cores in cache lines: 64 bytes on x86 servers and on many ARM ones, 128 on Apple's ARM chips. Before a core can write one byte, it must own the whole line. `WorkerCounts` takes 16 bytes on our systems, so about four workers share a 64-byte line. They never share a value, but their updates keep taking the line away from each other. This is *false sharing*.
 
 `memory_order_relaxed` does not help. It removes promises about order, not the need to own the line.
 

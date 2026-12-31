@@ -26,11 +26,18 @@ class LastItems<T> implements Iterable<T> {
 /** Connects your class to the tests. Leave it as it is. */
 class PriceReaders {
     private final LastItems<Integer> prices;
+    private final LastItems<String> texts; // the same prices, written out
     private final Map<Integer, Iterator<Integer>> readers = new HashMap<>();
 
-    PriceReaders(int capacity) { prices = new LastItems<>(capacity); }
+    PriceReaders(int capacity) {
+        prices = new LastItems<>(capacity);
+        texts = new LastItems<>(capacity);
+    }
 
-    void add(Integer price) { prices.add(price); }
+    void add(Integer price) {
+        prices.add(price);
+        texts.add(price == null ? null : price.toString());
+    }
 
     void open(int reader) { readers.put(reader, prices.iterator()); }
 
@@ -44,9 +51,9 @@ class PriceReaders {
         }
     }
 
-    List<Integer> all() {
-        List<Integer> out = new ArrayList<>();
-        for (Integer price : prices) out.add(price);
+    List<String> all() {
+        List<String> out = new ArrayList<>();
+        for (String text : texts) out.add(text);
         return out;
     }
 }

@@ -33,14 +33,14 @@
   "python": "run"
  },
  "starter": {
-  "python": "from contextlib import contextmanager\n\n\n@contextmanager\ndef changed(settings, changes):\n    \"\"\"Changes some settings for the length of a `with` block.\"\"\"\n    before = {name: settings.get(name) for name in changes}\n    settings.update(changes)\n    yield\n    settings.update(before)\n\n\n# The code below connects your work to the tests. Leave it as it is.\ndef run(settings, blocks, fails):\n    inside = {}\n\n    def enter(depth):\n        if depth == len(blocks):\n            inside.update(settings)\n            if fails:\n                raise RuntimeError(\"the replay failed\")\n            return\n        changes, written = blocks[depth]\n        with changed(settings, changes):\n            settings.update(written)\n            enter(depth + 1)\n\n    try:\n        enter(0)\n        outcome = \"finished\"\n    except RuntimeError:\n        outcome = \"failed\"\n    return {\"inside\": inside, \"outcome\": outcome, \"after\": settings}\n"
+  "python": "from contextlib import contextmanager\n\n\n@contextmanager\ndef changed(settings, changes):\n    \"\"\"Changes some settings for the length of a `with` block.\"\"\"\n    before = {name: settings.get(name) for name in changes}\n    settings.update(changes)\n    yield\n    settings.update(before)\n\n\n# The code below connects your work to the tests. Leave it as it is.\ndef run(settings, blocks, ending):\n    inside = {}\n    failure = {\"failed\": RuntimeError(\"the replay failed\"), \"stopped\": KeyboardInterrupt()}.get(ending)\n\n    def enter(depth):\n        if depth == len(blocks):\n            inside.update(settings)\n            if failure is not None:\n                raise failure\n            return\n        changes, written = blocks[depth]\n        with changed(settings, changes):\n            settings.update(written)\n            enter(depth + 1)\n\n    try:\n        enter(0)\n        outcome = \"finished\"\n    except (RuntimeError, KeyboardInterrupt) as error:\n        outcome = ending if error is failure else \"another exception\"\n    return {\"inside\": inside, \"outcome\": outcome, \"after\": settings}\n"
  },
  "stages": [
   {
    "title": "Settings for a replay",
-   "prompt": "A replay tool runs old market data through a live service with slightly different settings. `with changed(settings, changes):` should set every name in `changes` for the length of the block, and then put things back.\n\nTwo faults are reported. After a replay that failed, the service went on with the replay's settings. And after some replays that went well, settings with the value `None` appeared that nobody had created.\n\nRepair `changed` so that it keeps these rules, however the block ends:\n\nEach name in `changes` gets back the value it had before the block, even if the block wrote to that name too. The old value may be `None`.\n\nA name in `changes` that did not exist before is removed again.\n\nWhat the block wrote to any other name stays.\n\nAn exception from the block reaches the caller. Blocks may be nested, even with the same names.\n\nThe tests call `run(settings, blocks, fails)` in the starter code. Every entry of `blocks` is a pair: the changes for one `with` block, and what that block then writes to the settings itself. The first pair is the outermost block. If `fails` is true, the innermost block raises an exception at its end. `run` returns the settings as seen in the innermost block, the outcome, and the settings afterwards. Values are whole numbers or `None`.",
+   "prompt": "A replay tool runs old market data through a live service with slightly different settings. `with changed(settings, changes):` should set every name in `changes` for the length of the block, and then put things back.\n\nTwo faults are reported. After a replay that failed, the service went on with the replay's settings. And after some replays that went well, settings with the value `None` appeared that nobody had created.\n\nRepair `changed` so that it keeps these rules, however the block ends:\n\nEach name in `changes` gets back the value it had before the block, even if the block wrote to that name too. The old value may be `None`.\n\nA name in `changes` that did not exist before is removed again.\n\nWhat the block wrote to any other name stays.\n\nAn exception of any kind from the block reaches the caller unchanged. Blocks may be nested, even with the same names.\n\nThe tests call `run(settings, blocks, ending)` in the starter code. Every entry of `blocks` is a pair: the changes for one `with` block, and what that block then writes to the settings itself. The first pair is the outermost block. `ending` says how the innermost block ends: `\"finished\"` normally, `\"failed\"` with a `RuntimeError`, or `\"stopped\"` with the `KeyboardInterrupt` that Ctrl-C causes. `run` returns the settings as seen in the innermost block, the outcome, and the settings afterwards. Values are whole numbers or `None`.",
    "signatures": {
-    "python": "changed(settings, changes) -> a context manager\nrun(settings, blocks, fails) -> dict"
+    "python": "changed(settings, changes) -> a context manager\nrun(settings, blocks, ending) -> dict"
    },
    "examples": [
     {
@@ -59,7 +59,7 @@
         }
        ]
       ],
-      false
+      "finished"
      ],
      "expected": {
       "inside": {
@@ -89,7 +89,7 @@
         {}
        ]
       ],
-      true
+      "failed"
      ],
      "expected": {
       "inside": {
@@ -116,7 +116,7 @@
         {}
        ]
       ],
-      false
+      "finished"
      ],
      "expected": {
       "inside": {
@@ -135,12 +135,68 @@
      "args": [
       {},
       [],
-      true
+      "failed"
      ],
      "expected": {
       "inside": {},
       "outcome": "failed",
       "after": {}
+     }
+    },
+    {
+     "args": [
+      {
+       "limit": 0
+      },
+      [
+       [
+        {
+         "limit": 5
+        },
+        {}
+       ]
+      ],
+      "finished"
+     ],
+     "expected": {
+      "inside": {
+       "limit": 5
+      },
+      "outcome": "finished",
+      "after": {
+       "limit": 0
+      }
+     }
+    },
+    {
+     "args": [
+      {
+       "limit": 1
+      },
+      [
+       [
+        {
+         "limit": 5,
+         "speed": 2
+        },
+        {
+         "seen": 3
+        }
+       ]
+      ],
+      "stopped"
+     ],
+     "expected": {
+      "inside": {
+       "limit": 5,
+       "speed": 2,
+       "seen": 3
+      },
+      "outcome": "stopped",
+      "after": {
+       "limit": 1,
+       "seen": 3
+      }
      }
     },
     {
@@ -156,7 +212,7 @@
         {}
        ]
       ],
-      false
+      "finished"
      ],
      "expected": {
       "inside": {
@@ -184,7 +240,7 @@
         }
        ]
       ],
-      true
+      "failed"
      ],
      "expected": {
       "inside": {
@@ -220,7 +276,7 @@
         }
        ]
       ],
-      true
+      "failed"
      ],
      "expected": {
       "inside": {
@@ -252,7 +308,7 @@
         {}
        ]
       ],
-      false
+      "finished"
      ],
      "expected": {
       "inside": {

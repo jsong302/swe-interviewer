@@ -12,10 +12,10 @@
   "Performance",
   "Numbers and rounding"
  ],
- "prompt": "A research tool loads one day of trades into two numpy arrays, `prices` and `quantities`. Both have one dimension, 50 million entries and the type `int32`. Prices are in ticks (a tick is the smallest price step) and go up to 2,000,000. Quantities go up to 50,000. `level` is a whole number.\n\nUsers complain that results change when they run the same study twice in one session, and that some daily totals are negative.\n\nFor each function, say whether it changes the caller's array, whether its result shares memory with that array, and whether the result is right. What would you change?\n\nThen explain why a Python loop over the two arrays would be so much slower than `traded_value`.",
+ "prompt": "A research tool loads one day of trades into two numpy arrays, `prices` and `quantities`. Each is a one-dimensional, unbroken block of 50 million `int32` values, and the same position in both belongs to the same trade. Prices are in ticks (a tick is the smallest price step). Valid prices and `level`, a Python `int`, are from 0 to 2,000,000, and quantities from 0 to 50,000. A bad price is negative. `traded_value` is only called when all prices are valid.\n\nUsers complain that results change when they run the same study twice in one session, and that some daily totals are negative.\n\nFor each function, say whether it changes the caller's array, whether its result shares memory with that array, and whether the result is right. What would you change?\n\nThen explain why a Python loop over the two arrays would be so much slower than `traded_value`.",
  "opening": "Begin with `tidy`. After it returns, what does the caller's array contain?",
  "hints": [
-  "For each pair of square brackets, ask whether the chosen entries lie at regular distances in the original memory.",
+  "Look at what stands inside each pair of square brackets. Does numpy treat a range of positions and an array of true and false values alike?",
   "Brackets on the left of `=` and brackets on the right do different things. Which is which here?",
   "Take the largest price and the largest quantity. Where is their product stored?"
  ],
@@ -29,6 +29,6 @@
   "Says that a slice shares memory with the original, so the assignment in `tidy` changes the caller's prices",
   "Says that choosing with a condition makes a copy, so `above` leaves the caller's array alone",
   "Finds that `int32` times `int32` stays `int32` and wraps around without an error, and widens an input before multiplying",
-  "Explains the speed: one loop in compiled code over values packed side by side, against a new object and a type check for each value in Python"
+  "Explains the speed: compiled loops over values packed side by side, against a new object and a type check for each value in Python"
  ]
 }

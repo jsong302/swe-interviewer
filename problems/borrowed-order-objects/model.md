@@ -10,12 +10,12 @@
 - **Move assignment.** The owner may already have an order, which must go back first. Then take the new one and empty the source.
 - **An owner moved to itself.** Giving back first would lose the order. Either compare the addresses, or take the pointer out of the source into a local variable before giving anything back.
 
-Both move operations should be `noexcept`, because they only copy pointers. Without it, a growing `std::vector` of owners could no longer promise to stay unchanged if something fails.
+Both move operations should be `noexcept`: they only pass a pointer on, or give an order back, and neither may fail. If the move constructor could throw, a `std::vector` of owners could no longer promise to stay unchanged when it fails while growing.
 
-**Traps.** Swapping the two pointers in the move assignment is a common short form. It never leaks, but the old order lives on in the source until that is destroyed, and here the source must be empty. Another trap is to test only with `faults`: an order that is never given back raises no fault, only a number that stays too high.
+**Traps.** Swapping the two pointers in the move assignment is a common short form. It never leaks, but the old order lives on in the source until that is destroyed, and here the source must be empty. Another is to look only at `faults`: an order that is never given back raises no fault.
 
-**In production.** A leak from a pool is slow and quiet. The pool runs dry in the afternoon. Export the number of orders that are out, and compare it with the number of open orders.
+**In production.** A leak from a pool is slow and quiet. Export the number of orders that are out, and compare it with the number of open orders.
 
-**Cost.** The class is as large as one pointer. After inlining, it costs a check for null and little else.
+**Cost.** The class is as large as one pointer. Beyond that, it costs a check for null.
 
 **Worth saying out loud.** "In real code I would use `std::unique_ptr` with a small deleter type that returns the order. It has all these rules already. And the pool must outlive every owner."

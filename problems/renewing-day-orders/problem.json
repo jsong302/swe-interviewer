@@ -21,7 +21,7 @@
  "stages": [
   {
    "title": "Orders that renew",
-   "prompt": "Orders rest in this list until they end. `expire(now)` runs from time to time. It should take every order in the list whose `endsAt` is `now` or earlier and end it, which means to remove it from the list.\n\nIf the `renewFor` of an ended order is above 0, a new order takes its place at the back of the list. It has the same id and the same `renewFor`, and it ends at the old `endsAt` plus `renewFor`. This call leaves the new order alone, even if its end has passed already. The next call looks at it again.\n\nThe orders that stay keep their order. The new ones follow behind them, in the order in which the ended ones stood in the list.\n\n`expire` returns how many orders it ended, including those that were renewed.\n\nTraders report that some orders stay in the list after their end, and that others were renewed twice at once. Correct `expire`. The rest of the class is right.\n\nIds are positive and all different. Times are whole seconds.",
+   "prompt": "Orders rest in this list until they end. `expire(now)` runs from time to time. It should take every order in the list whose `endsAt` is `now` or earlier and end it, which means to remove it from the list.\n\nIf the `renewFor` of an ended order is above 0, a new order takes its place at the back of the list. It has the same id and the same `renewFor`, and it ends at the old `endsAt` plus `renewFor`. This call leaves the new order alone, even if its end has passed already. The next call looks at it again.\n\nThe orders that stay keep their order. The new ones follow behind them, in the order in which the ended ones stood in the list.\n\n`expire` returns how many orders it ended, including those that were renewed.\n\nTraders report that some orders stay in the list after their end, and that others were renewed twice at once. Correct `expire`. The rest of the class is right.\n\nIds are positive and all different. Times are whole seconds. The times and the `renewFor` that the tests pass in are from 0 to 1,000,000. A renewed order may end later than that.",
    "signatures": {
     "cpp": "void add(int id, int endsAt, int renewFor)\nint expire(int now)\nstd::vector<std::pair<int, int>> list() const"
    },
@@ -262,6 +262,39 @@
        [
         3,
         17
+       ]
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        1000000,
+        1000000
+       ]
+      ],
+      [
+       "expire",
+       [
+        1000000
+       ]
+      ],
+      [
+       "list",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      1,
+      [
+       [
+        1,
+        2000000
        ]
       ]
      ]

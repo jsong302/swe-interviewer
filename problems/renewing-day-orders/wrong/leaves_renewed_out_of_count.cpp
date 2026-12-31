@@ -1,5 +1,4 @@
 // stage: 1
-#include <cstddef>
 #include <utility>
 #include <vector>
 
@@ -9,16 +8,15 @@ public:
 
     // Returns how many orders ended.
     int expire(int now) {
-        int ended = 0;
-        const std::size_t count = orders_.size();
-        for (std::size_t i = 0; i < count && i < orders_.size(); ++i) {
-            if (orders_[i].endsAt > now) continue;
-            const Order order = orders_[i];
-            if (order.renewFor > 0) orders_.push_back({order.id, order.endsAt + order.renewFor, order.renewFor});
-            orders_.erase(orders_.begin() + static_cast<std::ptrdiff_t>(i));
-            ++ended;
+        std::vector<Order> renewed;
+        for (const Order& order : orders_) {
+            if (order.endsAt <= now && order.renewFor > 0) {
+                renewed.push_back({order.id, order.endsAt + order.renewFor, order.renewFor});
+            }
         }
-        return ended;
+        const auto ended = std::erase_if(orders_, [now](const Order& order) { return order.endsAt <= now; });
+        orders_.insert(orders_.end(), renewed.begin(), renewed.end());
+        return static_cast<int>(ended - renewed.size());
     }
 
     // One pair for each order in the list, from first to last: its id and when it ends.
