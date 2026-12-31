@@ -414,3 +414,9 @@ def test_a_topic_missed_twice_is_due_once():
     store.record_misses("b", "live", [], ["ordering"], [])
     store.record_misses("c", "test", [], ["Ordering"], [])
     assert sorted((m["session"], m["topic"]) for m in store.due()) == [("a", "Costs"), ("b", "ordering"), ("c", "Ordering")]
+
+
+def test_moving_on_unsolved_does_not_assume_a_working_answer(s):
+    s.act({"type": "skip"})
+    assert s.d["stage"] == 1 and s.d["chat"][-1]["text"].startswith("Leave the last stage as it is")
+    assert s.d["chat"][-1]["text"] != s.problem.stages[1]["opening"]

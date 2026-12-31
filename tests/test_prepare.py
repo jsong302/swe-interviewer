@@ -115,3 +115,37 @@ def test_the_case_maker_must_deliver_and_its_errors_stay_private(tmp_path):
     with pytest.raises(ProblemError) as e:
         p.cases(0)
     assert "exclusive" not in str(e.value) and "exclusive" in e.value.detail
+
+
+def test_the_wording_uses_the_names_and_values_of_the_language(tmp_path):
+    p = load_all(SHIPPED)["feed-recovery"]
+    for lang, null, name in (
+        ("python", "`None`", "`on_fill` and `on_cancel` report"),
+        ("java", "or null while", "`onFill` and `onCancel` report"),
+    ):
+        assert null in p.local(p.stages[0]["prompt"], lang) and name in p.local(p.data["review"]["context"], lang)
+    assert "`std::nullopt`" in p.local(p.stages[0]["prompt"], "cpp") and "`onUpdate(" in p.local(p.stages[0]["prompt"], "python")
+    gate = load_all(SHIPPED)["order-value-limits"]
+    assert "`trader_limit`" in gate.local(gate.stages[0]["prompt"], "python") and "returns `True`" in gate.local(
+        gate.stages[0]["prompt"], "python"
+    )
+    assert len(gate.points("java")) == len(gate.points("cpp")) == len(gate.points("python")) + 1
+
+
+@pytest.mark.parametrize("lang", ["python", "java", "cpp"])
+def test_every_example_can_be_typed_back_as_it_is_shown(lang):
+    for p in load_all(SHIPPED).values():
+        for case in (c for s in p.stages for c in s["examples"]):
+            shown = prompts.show_case(p.data["entry"], case, lang)
+            back = prompts.read_case(p.data["entry"], shown, lang)
+            assert all(back[k] == case[k] for k in back) and ("new " in shown.split("(")[0]) == (lang == "java" and "init" in case)
+
+
+def test_python_values_are_shown_and_read_as_python():
+    entry = {"python": "Box", "java_class": "Box"}
+    case = {"init": [], "calls": [["put", ["true null", [True, None], {"a": False}, 1.5]]], "expected": [None]}
+    assert prompts.show_case(entry, case, "python") == 'Box()\nput("true null", [True, None], {"a": False}, 1.5)'
+    assert prompts.read_case(entry, "Box()\nput('x', (True, None), -1)", "python")["calls"] == [["put", ["x", [True, None], -1]]]
+    for bad in ("put(1j)", "put({1, 2})", "put(open('x'))", "put(" + "[" * 3000 + ")"):
+        with pytest.raises(ValueError, match="True, False, None"):
+            prompts.read_case(entry, f"Box()\n{bad}", "python")

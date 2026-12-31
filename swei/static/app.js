@@ -95,6 +95,8 @@ function seg(label, options, value, onpick) {
     h("button", {type: "button", role: "radio", "aria-checked": String(k === value), disabled: !!off, onclick: () => onpick(k)}, text)));
 }
 const ago = t => { const d = Math.floor((Date.now() / 1000 - t) / 86400); return d < 1 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
+const WORDS = {true: "True", false: "False", null: "None"};
+const lit = x => { const s = JSON.stringify(x ?? null); return v.language === "python" ? s.replace(/"(?:[^"\\]|\\.)*"|true|false|null/g, m => WORDS[m] ?? m) : s; };
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const show = (...kids) => app.replaceChildren(...kids.flat().filter(Boolean));
 
@@ -109,6 +111,7 @@ async function goHome() {
   leave();
   home = await call("/api/home");
   if (home.live) return openSession(home.live);
+  if (home.job) return home.job.kind === "search" ? findScreen(home.job) : prepareScreen(home.job); // the page was reloaded
   if (set.language !== "python" && !home[set.language]) set.language = "python";
   if (home.question) { draft.text = home.question; await call("/api/question", {text: ""}); return pasteScreen(); }
   drawHome();
@@ -141,7 +144,7 @@ function drawHome() {
       h("div", {class: "pad"},
         h("h1", {}, "What are you practising today?"),
         !home.agent && h("p", {class: "warn", style: "margin-top:18px"}, `No AI agent was found on this computer. ${OFFLINE[set.round]}`),
-        h("div", {class: "picks", role: "radiogroup", "aria-label": "Round"}, home.rounds.map(x => h("button", {type: "button", class: "pick", role: "radio", "aria-checked": String(x.key === set.round), onclick: () => change({round: x.key})}, h("b", {}, x.name), h("span", {class: "mut"}, `${x.minutes} min. ${ABOUT[x.key]}`)))),
+        h("div", {class: "picks", role: "radiogroup", "aria-label": "Round"}, home.rounds.map(x => h("button", {type: "button", class: "pick", role: "radio", "aria-checked": String(x.key === set.round), onclick: () => change({round: x.key})}, h("b", {}, x.name), h("span", {class: "mut"}, `${x.key === set.round ? minutes : x.minutes} min. ${ABOUT[x.key]}`)))),
         h("div", {class: "row"},
           set.round !== "design" && h("div", {}, h("h3", {}, "Language"), seg("Language", languages(), set.language, v => change({language: v}))),
           h("div", {}, h("h3", {}, "Problem"), seg("Problem", [["auto", "Choose for me"], ["topic", "By topic"], ["generate", "Generate new", !home.agent], ["search", "Search online", !home.agent?.search], ["paste", "Paste my own", !home.agent]], set.how, v => v === "search" ? findScreen() : v === "paste" ? pasteScreen() : change({how: v})))),
@@ -169,7 +172,13 @@ async function watch(job, draw) {
     if (loop === mine) draw(job);
   }
 }
-const back = job => btn("Back", tryTo(async () => { if (job?.state === "running") await call("/api/job/stop", {id: job.id}); await goHome(); }));
+const back = job => btn("Back", tryTo(async () => {
+  if (job?.state === "running") {
+    if (!await confirmBox(job.kind === "search" ? "Stop this search?" : "Stop preparing this problem? What is done so far will be lost.", "Stop it")) return;
+    await call("/api/job/stop", {id: job.id});
+  }
+  await goHome();
+}));
 
 function prepPanel(job) {
   const r = job.result, ready = job.state === "ready", untested = job.state === "failed" && r.problem;
@@ -184,11 +193,11 @@ function prepPanel(job) {
     ready && r.label && h("p", {style: "margin-top:14px"}, h("b", {}, `${r.label}. `), "Code cannot confirm that this kind of question is good, so read the debrief with that in mind."),
     r.gaps?.length > 0 && [h("h3", {style: "margin-top:22px"}, r.gaps.length === 1 ? "One gap in the question" : `${r.gaps.length} gaps in the question`), r.gaps.map(g => h("p", {}, `${g.gap} `, h("span", {class: "mut"}, g.choice)))],
     (ready || untested) && r.round === "test" && h("p", {}, h("label", {}, "Second problem ", h("select", {onchange: e => second = e.target.value}, h("option", {value: ""}, "Choose for me"), (home?.library || []).filter(p => p.round === "test" && p.id !== r.problem).map(p => h("option", {value: p.id}, p.title))))),
-    (ready || untested) && h("div", {class: "below"}, btn(untested ? "Start untested session" : "Start interview", start, "go")),
+    (ready || untested) && h("div", {class: "below"}, btn(untested ? "Start untested session" : r.round === "test" ? "Start test" : "Start interview", start, "go")),
   ];
 }
 const prepareScreen = tryTo(async body => {
-  const job = await call("/api/job", body);
+  const job = body.id ? body : await call("/api/job", body);
   leave();
   await watch(job, j => show(
     h("header", {}, h("b", {}, "Preparing a problem"), h("div", {class: "r"}, back(j))),
@@ -219,9 +228,9 @@ function pasteScreen() {
 }
 
 let query = {company: "", topic: ""}, found = null;
-function findScreen() {
+function findScreen(running) {
   leave();
-  let job = found;
+  let job = running || found;
   const field = (id, label) => { const i = h("input", {id, maxLength: 200, oninput: e => query[id] = e.target.value}); i.value = query[id]; return h("div", {style: "flex:1"}, h("h3", {style: "margin-top:0"}, h("label", {for: id}, label)), i); };
   const links = s => s.map((x, i) => [i ? "; " : "", h("a", {href: x.url, target: "_blank", rel: "noopener noreferrer"}, `${x.type}, ${x.date}`)]);
   const use = (i, vary) => prepareScreen({kind: "found", search: job.id, index: i, vary, language: set.language});
@@ -240,11 +249,12 @@ function findScreen() {
           r?.company ? [h("h2", {}, `What people report about ${r.company}`),
             r.brief.map(b => h("div", {class: "item"}, h("b", {}, b.label), h("span", {}, `${b.text} `), h("span", {class: "mut"}, links(b.sources)))),
             r.notFound && h("div", {class: "item"}, h("b", {}, "Not found"), h("span", {class: "mut"}, r.notFound)),
-            any ? [h("div", {class: "below"}, btn("Match my session to this", tryTo(async () => { Object.assign(set, {how: "auto", problems: []}, m.round && {round: m.round}, m.language && {language: m.language}, {minutes: m.minutes}); await goHome(); }))),
+            any ? [h("div", {class: "below"}, btn("Match my session to this", tryTo(async () => { Object.assign(set, {how: "auto", problems: []}, m.round && {round: m.round}, m.language && {language: m.language}, {minutes: m.minutes}); await goHome(); toast("Your session is set to match. Change anything you like, then start."); }))),
               h("p", {class: "mut", style: "margin-top:12px"}, `Will set: ${[m.round && home.rounds.find(x => x.key === m.round).name.toLowerCase(), m.language && NAMES[m.language], m.minutes && `${m.minutes} minutes`].filter(Boolean).join(", ")}. ${m.minutes ? "" : "Length stays at our default because none was found. "}Scoring does not change.`)] : r.brief.length === 0 && h("p", {class: "mut"}, "No sourced reports were found, so there is nothing to match.")]
             : h("p", {class: "mut"}, "Add a company to also see what people report about its interviews."))));
   };
-  draw();
+  if (running) watch(running, x => { job = x; if (x.state === "ready") found = x; draw(); });
+  else draw();
 }
 
 // The interview -----------------------------------------------------------------------------
@@ -500,7 +510,7 @@ function update() {
     ui.tip.textContent = v.over ? "Time is up" : v.busy === "submit" ? "Running the hidden tests" : v.busy === "run" ? "Running" : v.round === "assist" ? "Submitting judges all three tasks" : v.round === "test" ? (p.submitted ? "Submitted. You can submit again." : "You see hidden test results after the test") : v.finished ? "All stages finished" : "Submitting runs the hidden tests";
     const r = p.run;
     ui.out.hidden = !r;
-    if (r) ui.out.replaceChildren(r.fatal ? h("pre", {class: "bad", style: "font-weight:400"}, r.fatal) : h("div", {}, r.rows.map(x => h("div", {}, h("div", {class: "res"}, h("span", {class: x.ok ? "ok" : "bad"}, x.ok ? "Pass" : "Fail"), h("span", {}, x.name), !x.ok && h("code", {}, x.error ? x.error : `${x.call ? `${x.call}: ` : ""}expected ${JSON.stringify(x.expected)}, got ${JSON.stringify(x.got)}`)), x.stdout && h("pre", {class: "ex"}, x.stdout)))));
+    if (r) ui.out.replaceChildren(r.fatal ? h("pre", {class: "bad", style: "font-weight:400"}, r.fatal) : h("div", {}, r.rows.map(x => h("div", {}, h("div", {class: "res"}, h("span", {class: x.ok ? "ok" : "bad"}, x.ok ? "Pass" : "Fail"), h("span", {}, x.name), !x.ok && h("code", {}, x.error ? x.error : `${x.call ? `${x.call}: ` : ""}expected ${lit(x.expected)}, got ${lit(x.got)}`)), x.stdout && h("pre", {class: "ex"}, x.stdout)))));
   }
   if (editor) { const o = p.own; ui.ownOut.replaceChildren(...(o ? [h("pre", {class: "ex", style: "margin-top:9px"}, o.error || o.result), o.stdout && h("pre", {class: "ex"}, o.stdout)].filter(Boolean) : [])); }
   if (editor) drawStale();
@@ -560,7 +570,7 @@ function drawReport() {
   ui.left.replaceChildren(...[
     h("div", {style: "display:flex;align-items:baseline;gap:18px;margin-bottom:8px;flex-wrap:wrap"}, h("h1", {}, r.verdict || (r.judged === false ? "Your own review" : "No verdict")), h("span", {class: "mut"}, r.verdict ? "Our own judgement. Firms do not publish their scoring." : r.judged === false ? "No AI has judged this session." : v.tested ? "There was too little to judge." : "This question was not tested, so its model answer is unverified too.")),
     h("p", {style: "max-width:74ch"}, r.summary),
-    v.finals.map(f => h("div", {class: "sc"}, h("b", {}, f.label), h("div", {}, h("span", {class: f.ok ? "ok" : f.untested || f.trouble ? "mut" : "bad"}, f.untested ? "Not tested" : f.trouble ? "Could not be tested" : f.ok ? "Passed" : f.reached === false ? "Not reached" : "Not passed"), f.total > 0 && ` ${f.passed} of ${f.total} hidden tests${f.slow ? ", too slow on the large input" : ""}.`, f.trouble && ` ${f.trouble}`, f.fatal && h("pre", {class: "q"}, f.fatal), f.fail && h("pre", {class: "q"}, `${f.fail}\n\nYour answer: ${f.error || JSON.stringify(f.got)}`)))),
+    v.finals.map(f => h("div", {class: "sc"}, h("b", {}, f.label), h("div", {}, h("span", {class: f.ok ? "ok" : f.untested || f.trouble ? "mut" : "bad"}, f.untested ? "Not tested" : f.trouble ? "Could not be tested" : f.ok ? "Passed" : f.reached === false ? "Not reached" : "Not passed"), f.total > 0 && ` ${f.passed} of ${f.total} hidden tests${f.slow ? ", too slow on the large input" : ""}.`, f.trouble && ` ${f.trouble}`, f.fatal && h("pre", {class: "q"}, f.fatal), f.fail && h("pre", {class: "q"}, `${f.fail}\n\nYour answer: ${f.error || lit(f.got)}`)))),
     r.work && h("div", {class: "sc"}, h("b", {}, "The assistant"), h("div", {}, r.work)),
     r.judged === false && selfReview(r),
     r.judged !== false && r.ratings.map(x => h("div", {class: "sc"}, h("b", {}, x.area, h("span", {class: "rate"}, RATE[x.rating] || "Not judged")), h("div", {}, x.finding, quote(x)))),

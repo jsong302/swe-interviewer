@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from . import codefilter, runner
-from .problems import ROUNDS, Problem, ProblemError, lang_of
+from .problems import LANGS, ROUNDS, Problem, ProblemError, lang_of
 from .session import Session
 
 AGREE_CASES = 2000
@@ -56,7 +56,8 @@ def _parts(p: Problem) -> None:
     _need(len(p.text("model.md")) > 400, "The model answer is missing or too short.")
     _need(len(d.get("checklist", [])) >= 3, "The review checklist needs at least three points.")
     for c in d["checklist"]:
-        _words(*((c.get("point"), c.get("area")) if isinstance(c, dict) else (c,)))
+        _words(c.get("point") if isinstance(c, dict) else c, c.get("area", "any") if isinstance(c, dict) else "any")
+        _need(not isinstance(c, dict) or set(c.get("languages") or LANGS) <= set(LANGS), "A checklist point names an unknown language.")
     if p.round in ("design", "assist"):
         _words(d.get("opening"))
         _texts(d.get("hints"), 1, "A hint is not a text.")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 from typing import Any
@@ -44,31 +45,48 @@ def clock(seconds: float) -> str:
     return f"{s // 60}:{s % 60:02d}"
 
 
-def show_case(entry: dict[str, str], case: dict[str, Any]) -> str:
+def literal(x: Any, lang: str) -> str:
+    """A value as the candidate's language writes it."""
+    if lang == "python":
+        x = json.loads(json.dumps(x))  # tuples and lists look the same to the tests
+        if isinstance(x, str):
+            return json.dumps(x)
+        if isinstance(x, list):
+            return f"[{', '.join(literal(i, lang) for i in x)}]"
+        if isinstance(x, dict):
+            return "{" + ", ".join(f"{literal(k, lang)}: {literal(i, lang)}" for k, i in x.items()) + "}"
+        return {True: "True", False: "False"}[x] if isinstance(x, bool) else "None" if x is None else json.dumps(x)
+    return json.dumps(x)
+
+
+def show_case(entry: dict[str, str], case: dict[str, Any], lang: str = "java") -> str:
     """One example as readable text."""
-    j = json.dumps
+
+    def j(x: Any) -> str:
+        return literal(x, lang)
+
     if "args" in case:
         return f"{entry['python'] if not entry.get('java_method') else entry['java_method']}({', '.join(j(a) for a in case['args'])})  →  {j(case['expected'])}"
-    out = [f"new {entry['java_class']}({', '.join(j(a) for a in case['init'])})"]
+    out = [f"{'new ' if lang == 'java' else ''}{entry['java_class']}({', '.join(j(a) for a in case['init'])})"]
     for (name, args), want in zip(case["calls"], case["expected"]):
         out.append(f"{name}({', '.join(j(a) for a in args)})" + ("" if want is None else f"  →  {j(want)}"))
     return "\n".join(out)
 
 
-def first_wrong(case: dict[str, Any], got: Any) -> tuple[str, Any, Any]:
+def first_wrong(case: dict[str, Any], got: Any, lang: str = "java") -> tuple[str, Any, Any]:
     """(the call, what it should return, what it returned) for the first wrong call of a long case."""
     want = case["expected"]
     if "calls" in case and isinstance(got, list) and len(got) == len(want):
         for i, ((name, args), a, b) in enumerate(zip(case["calls"], want, got)):
             if a != b:
-                return f"call {i + 1}, {name}({', '.join(json.dumps(x) for x in args)})", a, b
+                return f"call {i + 1}, {name}({', '.join(literal(x, lang) for x in args)})", a, b
     return "", want, got
 
 
 CALL = re.compile(r"^(new\s+)?([A-Za-z_]\w*)\s*\((.*)\)\s*;?$", re.S)
 
 
-def read_case(entry: dict[str, str], text: str) -> dict[str, Any]:
+def read_case(entry: dict[str, str], text: str, lang: str = "java") -> dict[str, Any]:
     """The candidate's own input, written the way examples are shown. Raises ValueError with a message for them."""
     calls: list[list[Any]] = []
     for line in filter(None, (x.split("→")[0].strip() for x in text.splitlines())):
@@ -77,10 +95,14 @@ def read_case(entry: dict[str, str], text: str) -> dict[str, Any]:
             raise ValueError(f"Write one call per line, like the examples. This line is not a call: {line[:80]}")
         try:
             args = json.loads(f"[{m.group(3)}]")
-        except ValueError:
-            raise ValueError(
-                f'Use the same values as the examples: numbers, "text", true, false, null and [lists]. Problem in: {line[:80]}'
-            ) from None
+        except (ValueError, RecursionError):
+            try:  # as Python writes them
+                args = json.loads(json.dumps(ast.literal_eval(f"[{m.group(3)}]")))
+            except (ValueError, SyntaxError, TypeError, RecursionError, MemoryError):
+                values = ", ".join(literal(x, lang) for x in (True, False, None))
+                raise ValueError(
+                    f'Use the same values as the examples: numbers, "text", {values} and [lists]. Problem in: {line[:80]}'
+                ) from None
         calls.append([m.group(2), args])
     fn = entry.get("java_method")
     if not calls:
@@ -90,7 +112,7 @@ def read_case(entry: dict[str, str], text: str) -> dict[str, Any]:
             raise ValueError(f"Write one call to {fn}.")
         return {"args": calls[0][1]}
     if calls[0][0] != entry["java_class"]:
-        raise ValueError(f"Start with new {entry['java_class']}(...), then one call per line.")
+        raise ValueError(f"Start with {'new ' if lang == 'java' else ''}{entry['java_class']}(...), then one call per line.")
     return {"init": calls[0][1], "calls": calls[1:]}
 
 
@@ -100,8 +122,8 @@ def wording(p: Problem, stage: int, lang: str) -> str:
         return p.data["prompt"]
     out = []
     for i, s in enumerate(p.stages[: stage + 1]):
-        out.append(f"Stage {i + 1}: {s['title']}\n{s['prompt']}\nSignatures: {s.get('signatures', {}).get(lang, '')}")
-        out += ["Example:\n" + show_case(p.data["entry"], c) for c in s["examples"]]
+        out.append(f"Stage {i + 1}: {s['title']}\n{p.local(s['prompt'], lang)}\nSignatures: {s.get('signatures', {}).get(lang, '')}")
+        out += ["Example:\n" + show_case(p.data["entry"], c, lang) for c in s["examples"]]
     return "\n\n".join(out)
 
 
@@ -172,7 +194,7 @@ def turn(d: dict[str, Any], p: Problem, event: str, due: list[str]) -> str:
     elif d.get("part") == 2:
         r = p.data["review"]
         parts.append(
-            f"The candidate has moved on to reviewing a colleague's change.\n{r['title']}\n{r['context']}\n\nTHE CHANGE\n{show_diff(r['diff'][lang])}"
+            f"The candidate has moved on to reviewing a colleague's change.\n{r['title']}\n{p.local(r['context'], lang)}\n\nTHE CHANGE\n{show_diff(r['diff'][lang])}"
         )
         parts.append(f"THEIR REVIEW COMMENTS\n{comments_text(d)}")
     else:
@@ -299,7 +321,9 @@ def evidence(d: dict[str, Any], problems: list[Problem], results: list[str]) -> 
             parts.append(f"CANDIDATE'S FINAL CODE\n{numbered(d['code'].get(p.id, ''))}")
         if p.round == "review":
             r = p.data["review"]
-            parts.append(f"THE CHANGE THEY REVIEWED\n{r['context']}\n{show_diff(r['diff'][lang])}\n\nTHEIR COMMENTS\n{comments_text(d)}")
+            parts.append(
+                f"THE CHANGE THEY REVIEWED\n{p.local(r['context'], lang)}\n{show_diff(r['diff'][lang])}\n\nTHEIR COMMENTS\n{comments_text(d)}"
+            )
         parts.append(f"MODEL ANSWER\n{_solution(p, lang)}")
     if d["own"]:
         parts.append(
@@ -320,7 +344,7 @@ def unreached(d: dict[str, Any], problems: list[Problem]) -> int | None:
 
 def review_request(d: dict[str, Any], problems: list[Problem], results: list[str], due: list[dict[str, Any]]) -> str:
     lang = NAMES[d["language"]]
-    checklist = [c["point"] if isinstance(c, dict) else c for p in problems for c in p.data["checklist"]]
+    checklist = [c["point"] for p in problems for c in p.points(d["language"])]
     areas = "\n".join(f'- "{k}": {AREA_HELP[k]}' for k in AREAS[d["round"]])
     shape: dict[str, Any] = {
         "summary": "Two sentences: what went well and what cost the most. Agree with the test results.",

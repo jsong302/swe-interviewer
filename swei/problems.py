@@ -74,6 +74,32 @@ class Problem:
         p = self.path / name
         return p.read_text(encoding="utf-8") if p.exists() else ""
 
+    def points(self, lang: str) -> list[dict[str, str]]:
+        """The checklist, without what does not apply to this language."""
+        all_ = [c if isinstance(c, dict) else {"point": c} for c in self.data["checklist"]]
+        return [{"area": c.get("area", ""), "point": self.local(c["point"], lang)} for c in all_ if lang in (c.get("languages") or LANGS)]
+
+    def local(self, text: str, lang: str) -> str:
+        """Our own wording with the names and values of one language."""
+        null = {"python": "`None`", "java": "null", "cpp": "`std::nullopt`"}[lang]
+        text = re.sub(r"\bnull \(`None` in Python\)", null, text)
+        text = re.sub(r"(`\w+`(?: and `\w+`)*) \((`\w+`(?: and `\w+`)*) in Python\)", r"\2" if lang == "python" else r"\1", text)
+        text = re.sub(r"(`[a-z]+(?:_[a-z]+)+`) / (`[a-z]+[A-Z]\w*`)", r"\1" if lang == "python" else r"\2", text)
+        if lang != "python" or self.round == "design":
+            return text
+        names = {"true": "True", "false": "False", "null": "None", **self._renamed}
+        return re.sub(r"`[^`\n]+`", lambda m: re.sub(r"\b[a-z]\w*", lambda w: names.get(w[0], w[0]), m[0]), text)
+
+    @cached_property
+    def _renamed(self) -> dict[str, str]:
+        """Names that the Python code writes with underscores and the other languages do not."""
+        shown = [s.get("signatures", {}).get("python", "") for s in self.stages] + [str(self.data.get("starter", {}).get("python", ""))]
+        shown += [t for _, t in (self.data.get("review") or {}).get("diff", {}).get("python", [])]
+        shown += [self.source("broken", "python"), *self.files("repo", "python").values()]
+        words = set(re.findall(r"\b[a-z]\w*", "\n".join(shown)))
+        camel = {re.sub(r"_(\w)", lambda m: m[1].upper(), w): w for w in words if "_" in w}
+        return {k: w for k, w in camel.items() if k not in words}
+
     def source(self, stem: str, lang: str) -> str:
         """ref, simple, slow, broken, change or fixed in a language. Java files are capitalised."""
         return self.text(f"{stem.capitalize()}.java" if lang == "java" else f"{stem}.{FILES[lang][-1]}")

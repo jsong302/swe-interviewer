@@ -187,15 +187,19 @@ class App:
             ],
             "live": live,
             "question": self.question,
+            "job": j.view() if (j := self._running()) else None,
             "folder": str(store.home()),
         }
+
+    def _running(self) -> prepare.Job | None:
+        return next((j for j in self.jobs.values() if j.state == "running" and not j.cancel.is_set()), None)
 
     # Preparing and searching ----------------------------------------------------------------
 
     def job(self, b: dict[str, Any]) -> dict[str, Any]:
         if self.agent is None:
             raise Refused("This needs a signed-in agent.")
-        if any(j.state == "running" for j in self.jobs.values()):
+        if self._running():
             raise Refused("Something is already being prepared. Stop it or wait for it to finish.")
         kind = b.get("kind")
         if kind == "search":

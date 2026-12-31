@@ -30,7 +30,7 @@ python -m swei check problems/<id>          # one to two minutes
 | `round` | `live`, `test`, `review`, `design` or `assist` |
 | `title` | Two to five words, sentence case |
 | `topics` | Two or three broad areas a candidate may filter by, such as "market data" or "concurrency" |
-| `checklist` | At least three things a strong candidate does. Shown only at the debrief. Each is one observable behaviour. For `design`, see below. |
+| `checklist` | At least three things a strong candidate does. Shown only at the debrief. Each is one observable behaviour. A point that only makes sense in some languages is `{"point": ..., "languages": ["java", "cpp"]}`. For `design`, see below. |
 
 `model.md` is the model answer, shown at the debrief: the idea, why it works, its cost, the traps, and what
 a strong candidate would say out loud. 200 to 500 words, plain Markdown. Do not paste the reference

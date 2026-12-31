@@ -44,10 +44,6 @@ def _mark(code: str | dict[str, str]) -> str:
     return hashlib.sha256(json.dumps(code, sort_keys=True).encode()).hexdigest()[:16]
 
 
-def _calls(shown: str) -> list[str]:
-    return [x.split("→")[0].strip() for x in shown.splitlines()]
-
-
 class Session:
     def __init__(self, d: dict[str, Any], problems: list[Problem], agent: Agent | None, *, now: Callable[[], float] = time.time) -> None:
         self.d, self.problems, self.agent, self.now = d, problems, agent, now
@@ -237,6 +233,13 @@ class Session:
         if self.d["round"] == "test":
             return
         p = self.problem
+        if self.d["stage"] and self.d["stage"] - 1 in self.d["skipped"]:  # the usual question would build on an answer they do not have
+            self._say(
+                "interviewer",
+                "Leave the last stage as it is. Read this one: how would you approach it, and what can you keep from your code so far?",
+                "opening",
+            )
+            return
         self._say("interviewer", p.data["opening"] if p.round in ("design", "assist") else p.stages[self.d["stage"]]["opening"], "opening")
 
     # The interviewer ------------------------------------------------------------------------
@@ -426,7 +429,9 @@ class Session:
             j = self._judge(p, stage, code, shown)
             fatal = j.fatal
             for i, r in enumerate(j.cases):
-                call, want, got = prompts.first_wrong(shown[i], r["got"]) if not r["ok"] else ("", r["expected"], r["got"])
+                call, want, got = (
+                    prompts.first_wrong(shown[i], r["got"], self.d["language"]) if not r["ok"] else ("", r["expected"], r["got"])
+                )
                 rows.append(
                     {
                         "call": call,
@@ -460,7 +465,7 @@ class Session:
         with self.lock:
             self._live()
             try:
-                case = prompts.read_case(self.problem.data["entry"], text)
+                case = prompts.read_case(self.problem.data["entry"], text, self.d["language"])
             except (ValueError, KeyError) as e:
                 raise Refused(str(e)) from None
             p, stage, code = self._begin("run")
@@ -469,8 +474,8 @@ class Session:
     def _try(self, p: Problem, code: str | dict[str, str], text: str, case: dict[str, Any]) -> None:
         shown, error, stdout = "", "", ""
         # The box starts with an example. Running that as it is shows nothing about the candidate.
-        examples = [prompts.show_case(p.data["entry"], c) for s in p.stages for c in s["examples"]]
-        typed = "" if _calls(text) in [_calls(x) for x in examples] else text
+        examples = [c for s in p.stages for c in s["examples"]]
+        typed = "" if any(all(c[k] == case[k] for k in case) for c in examples) else text
         try:
             out = runner.run_solution(self.d["language"], code, p.data["entry"], [case], 10)
             r = out.results[0] if out.results else {}
@@ -481,7 +486,7 @@ class Session:
             )
             stdout = r.get("stdout", "")
             if not error:
-                shown = prompts.show_case(p.data["entry"], {**case, "expected": r["got"]})
+                shown = prompts.show_case(p.data["entry"], {**case, "expected": r["got"]}, self.d["language"])
         except Exception as e:
             error = f"The program could not run your code: {e}"
         with self.lock:
@@ -924,9 +929,9 @@ class Session:
                     item["stages"] = [
                         {
                             "title": s["title"],
-                            "prompt": s["prompt"],
+                            "prompt": p.local(s["prompt"], lang),
                             "signature": s.get("signatures", {}).get(lang, ""),
-                            "examples": [prompts.show_case(p.data["entry"], c) for c in s["examples"]],
+                            "examples": [prompts.show_case(p.data["entry"], c, lang) for c in s["examples"]],
                         }
                         for s in p.stages[: upto + 1]
                     ]
@@ -953,7 +958,12 @@ class Session:
                             item[k] = {**item[k], "stale": item[k].get("code") != now}
                 if p.round == "review" and d["part"] == 2:
                     r = p.data["review"]
-                    item["review"] = {"title": r["title"], "context": r["context"], "file": r["file"][lang], "diff": r["diff"][lang]}
+                    item["review"] = {
+                        "title": r["title"],
+                        "context": p.local(r["context"], lang),
+                        "file": r["file"][lang],
+                        "diff": r["diff"][lang],
+                    }
                 out["problems"].append(item)
             out["stages"] = len(self.problem.stages)
             out["finished"] = d["round"] in ("live", "review") and self._finished()
@@ -966,7 +976,7 @@ class Session:
                         {k: f.get(k) for k in ("label", "ok", "passed", "total", "slow", "fatal", "untested", "trouble", "reached")}
                         | (
                             {
-                                "fail": prompts.show_case(self._entry(f["problem"]), f["fail"]["case"]),
+                                "fail": prompts.show_case(self._entry(f["problem"]), f["fail"]["case"], lang),
                                 "got": f["fail"]["got"],
                                 "error": f["fail"]["error"],
                             }
@@ -991,7 +1001,7 @@ class Session:
         for p in self.problems:
             a = {
                 "title": p.data["title"],
-                "text": p.text("model.md"),
+                "text": p.local(p.text("model.md"), lang),
                 "code": p.changes(lang) if p.round == "assist" else p.source("ref", lang) if p.round != "design" else "",
                 "verified": not p.data.get("untested"),
                 "mine": prompts.notes_text(self.d)

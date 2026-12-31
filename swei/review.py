@@ -112,7 +112,7 @@ def clean(d: dict[str, Any], raw: dict[str, Any], problems: list[Problem]) -> di
                 dropped += 1
         return out
 
-    points = [c if isinstance(c, dict) else {"area": "", "point": c} for p in problems for c in p.data["checklist"]]
+    points = [c for p in problems for c in p.points(d["language"])]
     out = {
         "summary": str(raw.get("summary", "")),
         "ratings": ratings,
