@@ -1,0 +1,312 @@
+{
+ "id": "watering-the-strip",
+ "round": "test",
+ "level": 1,
+ "classic": true,
+ "title": "Watering the strip",
+ "about": "Find the smallest number of sprinklers that keeps a long strip of ground wet.",
+ "topics": [
+  "Algorithms",
+  "Performance"
+ ],
+ "entry": {
+  "python": "fewest",
+  "java_class": "WateringTheStrip",
+  "java_method": "fewest"
+ },
+ "limit_ms": {
+  "python": 3000,
+  "java": 1500,
+  "cpp": 500
+ },
+ "starter": {
+  "python": "def fewest(length, sprinklers):\n    pass\n",
+  "java": "import java.util.*;\n\nclass WateringTheStrip {\n    static int fewest(int length, int[][] sprinklers) {\n        return 0;\n    }\n}\n",
+  "cpp": "#include <array>\n#include <vector>\n\nint fewest(int length, const std::vector<std::array<int, 2>>& sprinklers) {\n    return 0;\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Watering the strip",
+   "prompt": "A long, narrow strip of ground must be watered. Sprinklers of different strength are already fixed along it, and each can be on or off. Write `fewest(length, sprinklers)`, which returns the smallest number of sprinklers that must be on to water the whole strip.\n\nThe strip runs from 0 to `length`, in millimetres. Each sprinkler is `[position, reach]`. When it is on, it waters everything from `position - reach` to `position + reach`, including both ends. Water that falls outside the strip does no harm.\n\nEvery point of the strip must be watered, not only the whole millimetres. If one sprinkler waters up to 40 and another one from 40, there is no gap between them. If the second one starts at 41, there is a gap.\n\nReturn -1 if the whole strip stays partly dry even with every sprinkler on.\n\nIn the first example, the sprinkler at 2 waters 0 to 5 and the one at 8 waters 4 to 12, so two are enough. In the second, the ground between 6 and 7 stays dry.\n\nLimits: `length` is from 1 to 2,000,000,000. There are 0 to 200,000 sprinklers, in no particular order. Positions are whole numbers from 0 to `length`, and several sprinklers may have the same position. Reaches are whole numbers from 0 to 2,000,000,000.",
+   "signatures": {
+    "python": "fewest(length, sprinklers) -> int",
+    "java": "static int fewest(int length, int[][] sprinklers)",
+    "cpp": "int fewest(int length, const std::vector<std::array<int, 2>>& sprinklers)"
+   },
+   "examples": [
+    {
+     "args": [
+      10,
+      [
+       [
+        8,
+        4
+       ],
+       [
+        5,
+        2
+       ],
+       [
+        2,
+        3
+       ]
+      ]
+     ],
+     "expected": 2
+    },
+    {
+     "args": [
+      10,
+      [
+       [
+        3,
+        3
+       ],
+       [
+        9,
+        2
+       ]
+      ]
+     ],
+     "expected": -1
+    },
+    {
+     "args": [
+      14,
+      [
+       [
+        7,
+        5
+       ],
+       [
+        2,
+        2
+       ],
+       [
+        12,
+        2
+       ],
+       [
+        3,
+        3
+       ],
+       [
+        10,
+        4
+       ]
+      ]
+     ],
+     "expected": 2
+    },
+    {
+     "args": [
+      9,
+      [
+       [
+        1,
+        2
+       ],
+       [
+        4,
+        2
+       ],
+       [
+        5,
+        2
+       ],
+       [
+        8,
+        1
+       ],
+       [
+        3,
+        1
+       ]
+      ]
+     ],
+     "expected": 3
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      1,
+      []
+     ],
+     "expected": -1
+    },
+    {
+     "args": [
+      1,
+      [
+       [
+        0,
+        1
+       ]
+      ]
+     ],
+     "expected": 1
+    },
+    {
+     "args": [
+      2,
+      [
+       [
+        0,
+        0
+       ],
+       [
+        1,
+        0
+       ],
+       [
+        2,
+        0
+       ]
+      ]
+     ],
+     "expected": -1
+    },
+    {
+     "args": [
+      5,
+      [
+       [
+        4,
+        1
+       ],
+       [
+        5,
+        2
+       ]
+      ]
+     ],
+     "expected": -1
+    },
+    {
+     "args": [
+      5,
+      [
+       [
+        0,
+        1
+       ],
+       [
+        1,
+        2
+       ]
+      ]
+     ],
+     "expected": -1
+    },
+    {
+     "args": [
+      2000000000,
+      [
+       [
+        2000000000,
+        2000000000
+       ]
+      ]
+     ],
+     "expected": 1
+    },
+    {
+     "args": [
+      2000000000,
+      [
+       [
+        1,
+        1
+       ],
+       [
+        2000000000,
+        1999999999
+       ]
+      ]
+     ],
+     "expected": 2
+    },
+    {
+     "args": [
+      2000000000,
+      [
+       [
+        0,
+        1999999999
+       ],
+       [
+        1999999999,
+        0
+       ]
+      ]
+     ],
+     "expected": -1
+    },
+    {
+     "args": [
+      8,
+      [
+       [
+        2,
+        2
+       ],
+       [
+        2,
+        2
+       ],
+       [
+        6,
+        2
+       ],
+       [
+        6,
+        2
+       ]
+      ]
+     ],
+     "expected": 2
+    },
+    {
+     "args": [
+      2000000000,
+      [
+       [
+        0,
+        1500000000
+       ],
+       [
+        1600000000,
+        400000000
+       ]
+      ]
+     ],
+     "expected": 2
+    },
+    {
+     "args": [
+      2000000000,
+      [
+       [
+        1600000000,
+        400000000
+       ],
+       [
+        0,
+        1500000000
+       ]
+      ]
+     ],
+     "expected": 2
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Goes by where each sprinkler's water starts, not by where the sprinkler stands",
+  "Lets two sprinklers meet at a point, and refuses a gap of one millimetre",
+  "Checks the end of the strip as well as the gaps inside it",
+  "Avoids 32-bit overflow when a position and a reach are added in Java and C++",
+  "Does not look through every sprinkler again for each one it turns on"
+ ]
+}

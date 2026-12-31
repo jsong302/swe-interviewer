@@ -1,0 +1,331 @@
+{
+ "id": "best-run-of-days",
+ "round": "test",
+ "level": 1,
+ "title": "Best run of days",
+ "about": "Find the days in a row on which a strategy did best, when one bad day may be excused.",
+ "topics": [
+  "Algorithms",
+  "Performance",
+  "Numbers and rounding"
+ ],
+ "entry": {
+  "python": "best_run",
+  "java_class": "BestRun",
+  "java_method": "bestRun"
+ },
+ "limit_ms": {
+  "python": 1500,
+  "java": 500,
+  "cpp": 500
+ },
+ "starter": {
+  "python": "def best_run(results):\n    pass\n",
+  "java": "import java.util.*;\n\nclass BestRun {\n    static long[] bestRun(int[] results) {\n        return null;\n    }\n}\n",
+  "cpp": "#include <vector>\n\nstd::vector<long long> bestRun(const std::vector<int>& results) {\n    return {};\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Best run of days",
+   "prompt": "A trading firm compares strategies by their best run of days. `results[i]` is what a strategy earned on day `i`, in cents. It is negative on a day with a loss. Write `bestRun(results)`, which finds the best run.\n\nA run is one or more days in a row. At most one day of a run may be left out of its total, because a single bad day can be the fault of a machine. It may be any day of the run. At least one day must count, so a run of only one day always counts that day.\n\nReturn `[total, first, last]`: the highest total that any run can have, and the first and the last day of that run. Days are numbered from 0.\n\nIf several runs have the highest total, return the one with the fewest days from `first` to `last`. A day that is left out is included in this number. If there are still several, return the earliest.\n\nThere is always a best run, even if every day lost money. Only when there are no days at all, return an empty list.\n\nIn the first example, days 0 to 3 earn 900 without the loss on day 1. In the second, every day is a loss, and day 1 alone is the smallest. In the third, the highest total is 400. Days 0 to 3 reach it, but days 3 to 5 and days 5 to 7 are fewer, and days 3 to 5 come first.\n\nLimits: 0 to 200,000 days. Results are whole numbers from -1,000,000,000 to 1,000,000,000.",
+   "signatures": {
+    "python": "best_run(results) -> list[int]",
+    "java": "static long[] bestRun(int[] results)",
+    "cpp": "std::vector<long long> bestRun(const std::vector<int>& results)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       300,
+       -500,
+       400,
+       200,
+       -100
+      ]
+     ],
+     "expected": [
+      900,
+      0,
+      3
+     ]
+    },
+    {
+     "args": [
+      [
+       -400,
+       -150,
+       -900
+      ]
+     ],
+     "expected": [
+      -150,
+      1,
+      1
+     ]
+    },
+    {
+     "args": [
+      [
+       200,
+       -300,
+       0,
+       200,
+       -900,
+       200,
+       -300,
+       200
+      ]
+     ],
+     "expected": [
+      400,
+      3,
+      5
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      []
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       0
+      ]
+     ],
+     "expected": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "args": [
+      [
+       -5
+      ]
+     ],
+     "expected": [
+      -5,
+      0,
+      0
+     ]
+    },
+    {
+     "args": [
+      [
+       0,
+       0,
+       0
+      ]
+     ],
+     "expected": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "args": [
+      [
+       3,
+       -9,
+       -9,
+       3
+      ]
+     ],
+     "expected": [
+      3,
+      0,
+      0
+     ]
+    },
+    {
+     "args": [
+      [
+       2,
+       -5,
+       2
+      ]
+     ],
+     "expected": [
+      4,
+      0,
+      2
+     ]
+    },
+    {
+     "args": [
+      [
+       -1,
+       4,
+       -1
+      ]
+     ],
+     "expected": [
+      4,
+      1,
+      1
+     ]
+    },
+    {
+     "args": [
+      [
+       -3,
+       -3
+      ]
+     ],
+     "expected": [
+      -3,
+      0,
+      0
+     ]
+    },
+    {
+     "args": [
+      [
+       5,
+       -5,
+       5,
+       -5,
+       5
+      ]
+     ],
+     "expected": [
+      10,
+      0,
+      2
+     ]
+    },
+    {
+     "args": [
+      [
+       1000000000,
+       1000000000,
+       -1000000000,
+       1000000000,
+       1000000000
+      ]
+     ],
+     "expected": [
+      4000000000,
+      0,
+      4
+     ]
+    },
+    {
+     "args": [
+      [
+       -1000000000,
+       -1000000000,
+       -1000000000
+      ]
+     ],
+     "expected": [
+      -1000000000,
+      0,
+      0
+     ]
+    },
+    {
+     "args": [
+      [
+       1000000000,
+       1000000000,
+       1000000000
+      ]
+     ],
+     "expected": [
+      3000000000,
+      0,
+      2
+     ]
+    },
+    {
+     "args": [
+      [
+       -1000000000,
+       -1000000000,
+       -1000000000,
+       5,
+       -1000000000
+      ]
+     ],
+     "expected": [
+      5,
+      3,
+      3
+     ]
+    },
+    {
+     "args": [
+      [
+       1000000000,
+       1000000000,
+       1000000000,
+       -1000000000,
+       -1000000000,
+       1000000000,
+       1000000000
+      ]
+     ],
+     "expected": [
+      4000000000,
+      0,
+      6
+     ]
+    },
+    {
+     "args": [
+      [
+       -1000000000,
+       -1000000000,
+       -1000000000,
+       -1000000000,
+       -1000000000,
+       1000000000,
+       1000000000,
+       1000000000,
+       -1
+      ]
+     ],
+     "expected": [
+      3000000000,
+      5,
+      7
+     ]
+    },
+    {
+     "args": [
+      [
+       1,
+       -1,
+       1,
+       -2,
+       -2,
+       1,
+       1
+      ]
+     ],
+     "expected": [
+      2,
+      5,
+      6
+     ]
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Goes through the days once, with a fixed number of values in memory",
+  "Decides day by day which day to leave out, instead of fixing the best run first",
+  "Gives the least bad day when every day lost money",
+  "Keeps the first day of a run together with its total",
+  "Follows the rules for equal totals, also when some days earned exactly 0",
+  "Adds up in 64 bits"
+ ]
+}

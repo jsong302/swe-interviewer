@@ -1,0 +1,1356 @@
+{
+ "id": "middle-response-time",
+ "round": "live",
+ "classic": true,
+ "title": "Middle response time",
+ "about": "Write a class that collects response times and tells at any moment which one is in the middle.",
+ "topics": [
+  "Data structures",
+  "Algorithms",
+  "Performance"
+ ],
+ "entry": {
+  "python": "ResponseTimes",
+  "java_class": "ResponseTimes"
+ },
+ "limit_ms": {
+  "python": 8000,
+  "java": 1000,
+  "cpp": 500
+ },
+ "starter": {
+  "python": "class ResponseTimes:\n    def __init__(self):\n        pass\n\n    def add(self, time):\n        pass\n\n    def middle(self):\n        pass\n",
+  "java": "import java.util.*;\n\nclass ResponseTimes {\n    ResponseTimes() {\n    }\n\n    void add(int time) {\n    }\n\n    Integer middle() {\n        return null;\n    }\n}\n",
+  "cpp": "#include <optional>\n#include <vector>\n\nclass ResponseTimes {\npublic:\n    ResponseTimes() {}\n\n    void add(int time) {\n    }\n\n    std::optional<int> middle() {\n        return std::nullopt;\n    }\n};\n"
+ },
+ "stages": [
+  {
+   "title": "The one in the middle",
+   "prompt": "A team measures how long its service takes to answer each request. A few very slow answers spoil the average, so the team wants to see the time in the middle instead. Write a class `ResponseTimes`. It starts empty.\n\n`add(time)` adds one measured time. Times are whole numbers of microseconds, from 0 to 100,000. The same time may be added more than once, and each one counts.\n\n`middle()` returns the time that stands in the middle when all times are written in order, from the shortest to the longest. If their number is even, two times share the middle. Then return the shorter one. Return null (`None` in Python) if there are no times. The call changes nothing.\n\nFor now, expect at most a few hundred times.",
+   "signatures": {
+    "python": "add(time) -> None; middle() -> int or None",
+    "java": "void add(int time); Integer middle()",
+    "cpp": "void add(int time); std::optional<int> middle()"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        300
+       ]
+      ],
+      [
+       "add",
+       [
+        100
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "add",
+       [
+        200
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "add",
+       [
+        900
+       ]
+      ],
+      [
+       "add",
+       [
+        950
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      100,
+      null,
+      200,
+      null,
+      null,
+      300
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "middle",
+       []
+      ],
+      [
+       "add",
+       [
+        40
+       ]
+      ],
+      [
+       "add",
+       [
+        40
+       ]
+      ],
+      [
+       "add",
+       [
+        10
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "add",
+       [
+        5
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      40,
+      null,
+      10
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        100000
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "add",
+       [
+        0
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "add",
+       [
+        100000
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      100000,
+      null,
+      0,
+      null,
+      100000
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        7
+       ]
+      ],
+      [
+       "add",
+       [
+        7
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      7,
+      7
+     ]
+    }
+   ],
+   "opening": "You have 300 times and one more arrives. What has to happen before you can say which one is in the middle?",
+   "hints": [
+    "Write down four times in any order and find the middle by hand. What did you do first?",
+    "At which place does the answer stand when there are five times? And when there are six?",
+    "You can do the work when a time arrives, or when somebody asks. For this stage, either is good enough."
+   ],
+   "probes": [
+    "Which of your two methods does the work, and would you change that if people asked a thousand times more often than times arrive?",
+    "Why might a team prefer the middle to the average, and what does the middle hide?",
+    "Did you decide what happens with equal times, or did it just work out?"
+   ]
+  },
+  {
+   "title": "A second server",
+   "prompt": "The service has become busy, and a second server joins. It does not send single times, but how often it measured each one. Some measurements also turn out to be wrong.\n\n`addMany(time, count)` adds the same time `count` times. `count` is from 1 to 1,000,000,000.\n\n`remove(time)` takes back one time that is equal to `time` and returns `true`. If there are several equal ones, the others stay. If there is none, it changes nothing and returns `false`.\n\n`add` and `middle` work as before, on the times from both servers together.\n\nExpect up to 100,000 calls that add and 100,000 other calls. They come in any mix, and often every change is followed by a question. A time that is taken back can be anywhere in the order. The number of times in the collection can reach 100,000,000,000,000. The middle moves slowly: one call never moves it past more than 50 different times that are in the collection. It can still jump by many microseconds. Make every call fast.",
+   "signatures": {
+    "python": "addMany(time, count) -> None; remove(time) -> bool",
+    "java": "void addMany(int time, long count); boolean remove(int time)",
+    "cpp": "void addMany(int time, long long count); bool remove(int time)"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        50
+       ]
+      ],
+      [
+       "add",
+       [
+        70
+       ]
+      ],
+      [
+       "add",
+       [
+        60
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "remove",
+       [
+        50
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "remove",
+       [
+        50
+       ]
+      ],
+      [
+       "remove",
+       [
+        60
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      60,
+      true,
+      60,
+      false,
+      true,
+      70
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "addMany",
+       [
+        80,
+        3
+       ]
+      ],
+      [
+       "add",
+       [
+        20
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "addMany",
+       [
+        20,
+        3
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "remove",
+       [
+        20
+       ]
+      ],
+      [
+       "remove",
+       [
+        20
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      80,
+      null,
+      20,
+      true,
+      true,
+      80
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "remove",
+       [
+        5
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "add",
+       [
+        5
+       ]
+      ],
+      [
+       "remove",
+       [
+        5
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "remove",
+       [
+        5
+       ]
+      ],
+      [
+       "add",
+       [
+        6
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      false,
+      null,
+      null,
+      true,
+      null,
+      false,
+      null,
+      6
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1
+       ]
+      ],
+      [
+       "add",
+       [
+        2
+       ]
+      ],
+      [
+       "add",
+       [
+        3
+       ]
+      ],
+      [
+       "add",
+       [
+        4
+       ]
+      ],
+      [
+       "add",
+       [
+        5
+       ]
+      ],
+      [
+       "remove",
+       [
+        1
+       ]
+      ],
+      [
+       "remove",
+       [
+        2
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "remove",
+       [
+        5
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      true,
+      true,
+      4,
+      true,
+      3
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        0
+       ]
+      ],
+      [
+       "add",
+       [
+        100000
+       ]
+      ],
+      [
+       "remove",
+       [
+        100000
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "remove",
+       [
+        0
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      true,
+      0,
+      true,
+      null
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        20
+       ]
+      ],
+      [
+       "add",
+       [
+        20
+       ]
+      ],
+      [
+       "add",
+       [
+        90
+       ]
+      ],
+      [
+       "remove",
+       [
+        20
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "add",
+       [
+        95
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "remove",
+       [
+        95
+       ]
+      ],
+      [
+       "remove",
+       [
+        90
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      true,
+      20,
+      null,
+      90,
+      true,
+      true,
+      20
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "addMany",
+       [
+        100000,
+        1000000000
+       ]
+      ],
+      [
+       "addMany",
+       [
+        0,
+        1000000000
+       ]
+      ],
+      [
+       "addMany",
+       [
+        7,
+        1000000000
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "remove",
+       [
+        0
+       ]
+      ],
+      [
+       "remove",
+       [
+        0
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      7,
+      true,
+      true,
+      7
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "addMany",
+       [
+        7,
+        1000000000
+       ]
+      ],
+      [
+       "addMany",
+       [
+        7,
+        1000000000
+       ]
+      ],
+      [
+       "addMany",
+       [
+        7,
+        1000000000
+       ]
+      ],
+      [
+       "addMany",
+       [
+        7,
+        1000000000
+       ]
+      ],
+      [
+       "addMany",
+       [
+        7,
+        294967296
+       ]
+      ],
+      [
+       "remove",
+       [
+        7
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      true,
+      7
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "addMany",
+       [
+        5,
+        2
+       ]
+      ],
+      [
+       "remove",
+       [
+        5
+       ]
+      ],
+      [
+       "remove",
+       [
+        5
+       ]
+      ],
+      [
+       "remove",
+       [
+        5
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "add",
+       [
+        9
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "remove",
+       [
+        9
+       ]
+      ],
+      [
+       "remove",
+       [
+        9
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      true,
+      true,
+      false,
+      null,
+      null,
+      9,
+      true,
+      false,
+      null
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "addMany",
+       [
+        40,
+        1000000000
+       ]
+      ],
+      [
+       "remove",
+       [
+        41
+       ]
+      ],
+      [
+       "addMany",
+       [
+        41,
+        1000000000
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "add",
+       [
+        50
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "remove",
+       [
+        50
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      false,
+      null,
+      40,
+      null,
+      41,
+      true,
+      40
+     ]
+    }
+   ],
+   "opening": "What does each of your calls cost if one of them can add a billion times at once?",
+   "hints": [
+    "How much of what you keep do you still need when the same time comes a million times?",
+    "Something is added on one side. In which direction can the middle move, and how do you know when it has moved far enough?",
+    "Does a time that is taken back have to disappear at once? What would you have to remember if it did not?",
+    "Look at the range of the times and not only at how many there are. Does the range help you?"
+   ],
+   "probes": [
+    "What is the slowest single call now, and how often can it happen?",
+    "Suppose the promise about the middle did not hold. What input would hurt your version most?",
+    "How would you test `remove` so that you really trust it?"
+   ]
+  },
+  {
+   "title": "Any place in the order",
+   "prompt": "The team now also wants to know what the slowest customers see, so it asks for other places in the order.\n\n`valueAt(position)` returns the time at a place in the order, from the shortest to the longest. The shortest time is at position 1. Equal times stand next to each other, and each has its own position. Return null (`None` in Python) if `position` is less than 1 or greater than the number of times. The call changes nothing.\n\nEverything else stays as it is, with the same numbers of calls and times. The positions can be anywhere in the order, and one question says nothing about the next. Only the middle moves slowly. Make every call fast.",
+   "signatures": {
+    "python": "valueAt(position) -> int or None",
+    "java": "Integer valueAt(long position)",
+    "cpp": "std::optional<int> valueAt(long long position)"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "addMany",
+       [
+        80,
+        3
+       ]
+      ],
+      [
+       "add",
+       [
+        20
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        1
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        2
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        4
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        5
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      20,
+      80,
+      80,
+      null,
+      80
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "addMany",
+       [
+        10,
+        1000000
+       ]
+      ],
+      [
+       "addMany",
+       [
+        500,
+        10
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "valueAt",
+       [
+        1000000
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        1000001
+       ]
+      ],
+      [
+       "remove",
+       [
+        10
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        1000000
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        0
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      10,
+      10,
+      500,
+      true,
+      500,
+      null
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "valueAt",
+       [
+        1
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        0
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "addMany",
+       [
+        100000,
+        1000000000
+       ]
+      ],
+      [
+       "addMany",
+       [
+        0,
+        1000000000
+       ]
+      ],
+      [
+       "addMany",
+       [
+        7,
+        1000000000
+       ]
+      ],
+      [
+       "middle",
+       []
+      ],
+      [
+       "valueAt",
+       [
+        1000000000
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        1000000001
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        2000000001
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        3000000000
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        3000000001
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      7,
+      0,
+      7,
+      100000,
+      100000,
+      null
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "addMany",
+       [
+        5,
+        2
+       ]
+      ],
+      [
+       "remove",
+       [
+        5
+       ]
+      ],
+      [
+       "remove",
+       [
+        5
+       ]
+      ],
+      [
+       "remove",
+       [
+        5
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        1
+       ]
+      ],
+      [
+       "add",
+       [
+        9
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      true,
+      true,
+      false,
+      null,
+      null,
+      9
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "addMany",
+       [
+        3,
+        2
+       ]
+      ],
+      [
+       "addMany",
+       [
+        3,
+        2
+       ]
+      ],
+      [
+       "addMany",
+       [
+        4,
+        1
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        4
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        5
+       ]
+      ],
+      [
+       "middle",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      3,
+      4,
+      3
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        50
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        -1
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        0
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        1
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        -1000000000000000
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      50,
+      null
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "addMany",
+       [
+        7,
+        1000000000
+       ]
+      ],
+      [
+       "addMany",
+       [
+        7,
+        1000000000
+       ]
+      ],
+      [
+       "addMany",
+       [
+        7,
+        1000000000
+       ]
+      ],
+      [
+       "addMany",
+       [
+        7,
+        1000000000
+       ]
+      ],
+      [
+       "addMany",
+       [
+        7,
+        294967296
+       ]
+      ],
+      [
+       "remove",
+       [
+        7
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        4294967295
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        4294967296
+       ]
+      ],
+      [
+       "valueAt",
+       [
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      true,
+      7,
+      null,
+      7
+     ]
+    }
+   ],
+   "opening": "Your design was made for one place in the order. What does it know about all the others?",
+   "hints": [
+    "What do you have to know to answer `valueAt` without looking at each time? Start with a question such as: how many times are below 50,000?",
+    "Suppose you had the number of times in each block of 1,000 microseconds. How would you use it, and what does it cost to keep it right?",
+    "The numbers for blocks of one width help. Would several widths help more?"
+   ],
+   "probes": [
+    "How does the cost of a question depend on the number of times, and how on their range?",
+    "What would you change if times could be any 64-bit number?",
+    "The team accepts answers that are up to 1% off. What could you save?"
+   ]
+  }
+ ],
+ "checklist": [
+  "Says what each call costs before changing the design in stage 2",
+  "Stores a count for each time instead of single copies",
+  "Takes back exactly one of several equal times, and leaves everything alone when there is none",
+  "Uses one rule for the place of the middle, for odd and even numbers",
+  "Notices that times lie in a small range, and says what depends on it",
+  "Finds a position in stage 3 by skipping whole groups of times",
+  "Keeps counts and positions in 64 bits"
+ ]
+}

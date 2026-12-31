@@ -1,0 +1,230 @@
+{
+ "id": "newspaper-column",
+ "round": "test",
+ "level": 1,
+ "classic": true,
+ "title": "Newspaper column",
+ "about": "Set a long text in lines of equal width, the way a printed column looks.",
+ "topics": [
+  "Parsing text",
+  "Algorithms",
+  "Performance"
+ ],
+ "entry": {
+  "python": "layout",
+  "java_class": "NewspaperColumn",
+  "java_method": "layout"
+ },
+ "limit_ms": {
+  "python": 1500,
+  "java": 500,
+  "cpp": 500
+ },
+ "starter": {
+  "python": "def layout(words, width):\n    pass\n",
+  "java": "import java.util.*;\n\nclass NewspaperColumn {\n    static String layout(String[] words, int width) {\n        return \"\";\n    }\n}\n",
+  "cpp": "#include <string>\n#include <vector>\n\nstd::string layout(const std::vector<std::string>& words, int width) {\n    return \"\";\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Newspaper column",
+   "prompt": "Write `layout(words, width)`, which sets a text in lines of `width` characters and returns it as one string.\n\nFill the lines from first to last and keep the words in order. Each line takes as many words as fit, with at least one space between two words.\n\nThen widen the gaps between the words, so that the line is exactly `width` characters long. All gaps in a line should be equally wide. If that is not possible, some gaps get one space more than the others. In lines 1, 3, 5 and so on, these are the gaps furthest to the left. In lines 2, 4, 6 and so on, they are the gaps furthest to the right. Every line counts, whatever is on it.\n\nTwo kinds of line are not widened. The last line has one space between words. A line with only one word is just that word. No line ever ends with a space, so these lines may be shorter than `width`.\n\nPut one newline character (`\\n`) between two lines, and none after the last. With no words, return an empty string.\n\nIn the first example, `width` is 16. Lines 1 and 2 each have three spaces to share between two gaps. Line 1 has its wider gap on the left, and line 2 on the right.\n\nLimits: 0 to 200,000 words. A word has 1 to `width` characters, all of them letters, digits or punctuation from the ASCII set. `width` is from 1 to 1,000. The number of words times `width` is at most 10,000,000.",
+   "signatures": {
+    "python": "layout(words, width) -> str",
+    "java": "static String layout(String[] words, int width)",
+    "cpp": "std::string layout(const std::vector<std::string>& words, int width)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       "the",
+       "quick",
+       "brown",
+       "fox",
+       "jumped",
+       "over",
+       "it",
+       "all",
+       "day"
+      ],
+      16
+     ],
+     "expected": "the  quick brown\nfox jumped  over\nit all day"
+    },
+    {
+     "args": [
+      [
+       "a",
+       "considerable",
+       "sum"
+      ],
+      13
+     ],
+     "expected": "a\nconsiderable\nsum"
+    },
+    {
+     "args": [
+      [
+       "buy",
+       "low,",
+       "sell",
+       "high"
+      ],
+      8
+     ],
+     "expected": "buy low,\nsell\nhigh"
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      [],
+      5
+     ],
+     "expected": ""
+    },
+    {
+     "args": [
+      [
+       "x"
+      ],
+      1
+     ],
+     "expected": "x"
+    },
+    {
+     "args": [
+      [
+       "x",
+       "y"
+      ],
+      1
+     ],
+     "expected": "x\ny"
+    },
+    {
+     "args": [
+      [
+       "a",
+       "b"
+      ],
+      9
+     ],
+     "expected": "a b"
+    },
+    {
+     "args": [
+      [
+       "a",
+       "b",
+       "c",
+       "d",
+       "eeeeeeeeee",
+       "a",
+       "b",
+       "c",
+       "d",
+       "eeeeeeeeee"
+      ],
+      10
+     ],
+     "expected": "a  b  c  d\neeeeeeeeee\na  b  c  d\neeeeeeeeee"
+    },
+    {
+     "args": [
+      [
+       "a",
+       "b",
+       "c",
+       "d",
+       "eeeeeeeee",
+       "a",
+       "b",
+       "c",
+       "d",
+       "eeeeeeeee",
+       "f"
+      ],
+      9
+     ],
+     "expected": "a  b  c d\neeeeeeeee\na  b  c d\neeeeeeeee\nf"
+    },
+    {
+     "args": [
+      [
+       "eeeeeeeee",
+       "a",
+       "b",
+       "c",
+       "d",
+       "eeeeeeeee"
+      ],
+      9
+     ],
+     "expected": "eeeeeeeee\na b  c  d\neeeeeeeee"
+    },
+    {
+     "args": [
+      [
+       "a",
+       "b",
+       "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      1000
+     ],
+     "expected": "a                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      b\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "args": [
+      [
+       "m",
+       "n",
+       "o",
+       "p",
+       "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+       "m",
+       "n",
+       "o",
+       "p"
+      ],
+      1000
+     ],
+     "expected": "m                                                                                                                                                                                                                                                                                                                                            n                                                                                                                                                                                                                                                                                                                                            o                                                                                                                                                                                                                                                                                                                                            p\nyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\nm n o p"
+    },
+    {
+     "args": [
+      [
+       "100%",
+       "%s%d",
+       "$1",
+       "\\n",
+       "\\",
+       "\"yes\"",
+       "it's",
+       "{0}",
+       "<b>",
+       "a_b",
+       "#~`^",
+       "&|*+",
+       "-=/?",
+       "(x)",
+       "[y];",
+       ":@!",
+       "0,9."
+      ],
+      14
+     ],
+     "expected": "100%  %s%d  $1\n\\n   \\   \"yes\"\nit's  {0}  <b>\na_b #~`^  &|*+\n-=/?  (x) [y];\n:@! 0,9."
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Counts one space between words when it decides whether the next word fits",
+  "Gives the spare spaces to the gaps on the correct side, one each",
+  "Handles a line of one word without dividing by zero or adding spaces at the end",
+  "Treats the last line differently, even when it is exactly full or is the only line",
+  "Collects the pieces and joins them once, instead of copying the text so far for every line"
+ ]
+}

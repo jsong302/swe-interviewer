@@ -1,0 +1,322 @@
+{
+ "id": "one-long-journey",
+ "round": "test",
+ "level": 2,
+ "classic": true,
+ "title": "One long journey",
+ "about": "Put a pile of single train tickets into the order in which one trip can use them all.",
+ "topics": [
+  "Algorithms",
+  "Data structures",
+  "Performance"
+ ],
+ "entry": {
+  "python": "journey",
+  "java_class": "OneLongJourney",
+  "java_method": "journey"
+ },
+ "limit_ms": {
+  "python": 2000,
+  "java": 1500,
+  "cpp": 600
+ },
+ "starter": {
+  "python": "def journey(tickets):\n    pass\n",
+  "java": "import java.util.*;\n\nclass OneLongJourney {\n    static List<String> journey(String[][] tickets) {\n        return null;\n    }\n}\n",
+  "cpp": "#include <array>\n#include <string>\n#include <vector>\n\nstd::vector<std::string> journey(const std::vector<std::array<std::string, 2>>& tickets) {\n    return {};\n}\n"
+ },
+ "stages": [
+  {
+   "title": "One long journey",
+   "prompt": "You have a pile of single train tickets and want to use all of them on one journey. Write `journey(tickets)`, which returns the places you pass, in order.\n\nEach ticket `[from, to]` takes you once from one place to another, and not back. The pile is in no particular order and does not say where the journey starts. You may start anywhere. After each ride you go on from the place you have reached. Every ticket must be used exactly once. If the same ticket is in the pile twice, both must be used. You may pass a place many times.\n\nThe result starts with the place where you begin and then has the place you reach with each ticket. So it has one place more than there are tickets.\n\nIf several journeys are possible, return the first in alphabetical order. To compare two journeys, find the first position where they have different places. The journey with the alphabetically earlier place there comes first. Places compare like words in a dictionary, so `lin` comes before `linz`.\n\nReturn an empty list if no journey can use all tickets, or if there are no tickets.\n\nIn the first example, going from `bonn` to `aachen` first would leave you stuck there with two tickets unused.\n\nLimits: 0 to 50,000 tickets. Names have 1 to 10 lowercase letters. The two places on a ticket are always different. Tens of thousands of tickets may start from the same place.",
+   "signatures": {
+    "python": "journey(tickets) -> list[str]",
+    "java": "static List<String> journey(String[][] tickets)",
+    "cpp": "std::vector<std::string> journey(const std::vector<std::array<std::string, 2>>& tickets)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       [
+        "bonn",
+        "aachen"
+       ],
+       [
+        "bonn",
+        "celle"
+       ],
+       [
+        "celle",
+        "bonn"
+       ]
+      ]
+     ],
+     "expected": [
+      "bonn",
+      "celle",
+      "bonn",
+      "aachen"
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "linz",
+        "graz"
+       ],
+       [
+        "graz",
+        "wels"
+       ],
+       [
+        "wels",
+        "linz"
+       ],
+       [
+        "graz",
+        "linz"
+       ],
+       [
+        "linz",
+        "graz"
+       ]
+      ]
+     ],
+     "expected": [
+      "graz",
+      "linz",
+      "graz",
+      "wels",
+      "linz",
+      "graz"
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "york",
+        "leeds"
+       ],
+       [
+        "hull",
+        "york"
+       ],
+       [
+        "york",
+        "hull"
+       ]
+      ]
+     ],
+     "expected": [
+      "york",
+      "hull",
+      "york",
+      "leeds"
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "ghent",
+        "bruges"
+       ],
+       [
+        "ghent",
+        "antwerp"
+       ]
+      ]
+     ],
+     "expected": []
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      []
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       [
+        "b",
+        "a"
+       ]
+      ]
+     ],
+     "expected": [
+      "b",
+      "a"
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "a",
+        "b"
+       ],
+       [
+        "b",
+        "a"
+       ],
+       [
+        "c",
+        "d"
+       ],
+       [
+        "d",
+        "c"
+       ]
+      ]
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       [
+        "b",
+        "a"
+       ],
+       [
+        "c",
+        "d"
+       ],
+       [
+        "d",
+        "c"
+       ]
+      ]
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       [
+        "linz",
+        "lin"
+       ],
+       [
+        "lin",
+        "linz"
+       ],
+       [
+        "linz",
+        "l"
+       ],
+       [
+        "l",
+        "linz"
+       ]
+      ]
+     ],
+     "expected": [
+      "l",
+      "linz",
+      "lin",
+      "linz",
+      "l"
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "a",
+        "b"
+       ],
+       [
+        "a",
+        "b"
+       ],
+       [
+        "a",
+        "b"
+       ],
+       [
+        "b",
+        "a"
+       ],
+       [
+        "b",
+        "a"
+       ]
+      ]
+     ],
+     "expected": [
+      "a",
+      "b",
+      "a",
+      "b",
+      "a",
+      "b"
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "a",
+        "b"
+       ],
+       [
+        "a",
+        "b"
+       ]
+      ]
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       [
+        "a",
+        "b"
+       ],
+       [
+        "c",
+        "d"
+       ]
+      ]
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       [
+        "a",
+        "b"
+       ],
+       [
+        "c",
+        "d"
+       ],
+       [
+        "e",
+        "f"
+       ]
+      ]
+     ],
+     "expected": []
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Works out where the journey has to start, and picks the first place when any would do",
+  "Notices when a tempting early place would leave tickets unused",
+  "Returns an empty list when the tickets fall into separate parts",
+  "Uses a ticket that is in the pile twice exactly twice",
+  "Takes a used ticket away without moving all the others from that place",
+  "Still works when the journey is tens of thousands of rides long"
+ ]
+}

@@ -1,0 +1,1140 @@
+{
+ "id": "messages-by-topic",
+ "round": "live",
+ "title": "Messages by topic",
+ "about": "Write the part that decides which programs get a message, from the topics they asked for.",
+ "topics": [
+  "Data structures",
+  "Parsing text",
+  "Performance"
+ ],
+ "entry": {
+  "python": "MessageRouter",
+  "java_class": "MessageRouter"
+ },
+ "limit_ms": {
+  "python": 2000,
+  "java": 1000,
+  "cpp": 700
+ },
+ "starter": {
+  "python": "class MessageRouter:\n    def __init__(self):\n        pass\n\n    def subscribe(self, program, pattern):\n        pass\n\n    def unsubscribe(self, program, pattern):\n        pass\n\n    def publish(self, topic, message):\n        pass\n",
+  "java": "import java.util.*;\n\nclass MessageRouter {\n    MessageRouter() {\n    }\n\n    void subscribe(String program, String pattern) {\n    }\n\n    boolean unsubscribe(String program, String pattern) {\n        return false;\n    }\n\n    List<String> publish(String topic, String message) {\n        return List.of();\n    }\n}\n",
+  "cpp": "#include <string>\n#include <vector>\n\nclass MessageRouter {\npublic:\n    MessageRouter() {}\n\n    void subscribe(const std::string& program, const std::string& pattern) {\n    }\n\n    bool unsubscribe(const std::string& program, const std::string& pattern) {\n        return false;\n    }\n\n    std::vector<std::string> publish(const std::string& topic, const std::string& message) {\n        return {};\n    }\n};\n"
+ },
+ "stages": [
+  {
+   "title": "Who gets this message?",
+   "prompt": "Our programs send each other messages. Each message has a topic, such as `prices.xy.abc`. A topic is one to eight levels with dots between them. Each level is 1 to 20 of the characters a to z and 0 to 9.\n\nA program asks for messages with a pattern. A pattern looks like a topic, but it may also use two signs:\n\n`*` in place of a level stands for exactly one level with any name. A pattern may use it several times.\n\n`>` is only allowed as the last level. It stands for one or more levels with any names.\n\nSo `prices.*.abc` fits `prices.xy.abc`, but not `prices.abc`. `prices.>` fits `prices.xy` and `prices.xy.abc`, but not `prices`. A pattern without these signs fits only the topic that is equal to it.\n\n`subscribe(program, pattern)` records that a program wants all messages with a fitting topic. If it already has exactly this pattern, nothing changes.\n\n`unsubscribe(program, pattern)` ends that. It returns `true` if the program had exactly this pattern, and `false` otherwise. Its other patterns stay.\n\n`publish(topic, message)` returns the names of all programs that get the message, in alphabetical order (digits come before letters). A program is listed once, even if several of its patterns fit. The message is any text, also an empty one, and does not matter yet.\n\nNames of programs use the same characters as levels. All input is valid, so you need not check it. For now, expect a few hundred calls.",
+   "signatures": {
+    "python": "subscribe(program, pattern) -> None; unsubscribe(program, pattern) -> bool; publish(topic, message) -> list[str]",
+    "java": "void subscribe(String program, String pattern); boolean unsubscribe(String program, String pattern); List<String> publish(String topic, String message)",
+    "cpp": "void subscribe(const std::string& program, const std::string& pattern); bool unsubscribe(const std::string& program, const std::string& pattern); std::vector<std::string> publish(const std::string& topic, const std::string& message)"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "subscribe",
+       [
+        "risk",
+        "prices.*.abc"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "chart",
+        "prices.>"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "log",
+        ">"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "prices.xy.abc",
+        "10"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "prices.xy",
+        "open"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "prices",
+        "x"
+       ]
+      ],
+      [
+       "unsubscribe",
+       [
+        "chart",
+        "prices.*"
+       ]
+      ],
+      [
+       "unsubscribe",
+       [
+        "log",
+        ">"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "prices.xy.def",
+        "11"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       "chart",
+       "log",
+       "risk"
+      ],
+      [
+       "chart",
+       "log"
+      ],
+      [
+       "log"
+      ],
+      false,
+      true,
+      [
+       "chart"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "subscribe",
+       [
+        "algo",
+        "orders.new"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "algo",
+        "orders.*"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "algo",
+        "orders.*"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "orders.new",
+        "a"
+       ]
+      ],
+      [
+       "unsubscribe",
+       [
+        "algo",
+        "orders.*"
+       ]
+      ],
+      [
+       "unsubscribe",
+       [
+        "algo",
+        "orders.*"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "orders.done",
+        "b"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "orders.new",
+        "c"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       "algo"
+      ],
+      true,
+      false,
+      [],
+      [
+       "algo"
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "publish",
+       [
+        "a",
+        "x"
+       ]
+      ],
+      [
+       "unsubscribe",
+       [
+        "p",
+        "a"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "p",
+        "*"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a",
+        "y"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.b",
+        "z"
+       ]
+      ]
+     ],
+     "expected": [
+      [],
+      false,
+      null,
+      [
+       "p"
+      ],
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "subscribe",
+       [
+        "p",
+        "*.*.>"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.b",
+        "1"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.b.c",
+        "2"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.b.c.d.e.f.g.h",
+        "3"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      [],
+      [
+       "p"
+      ],
+      [
+       "p"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "subscribe",
+       [
+        "p2",
+        "ab.c"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "p10",
+        "a.bc"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "ab.c",
+        "1"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.bc",
+        "2"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "p2",
+        "a.*"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.bc",
+        "3"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       "p2"
+      ],
+      [
+       "p10"
+      ],
+      null,
+      [
+       "p10",
+       "p2"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "subscribe",
+       [
+        "pa",
+        "a"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "p1",
+        "a"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "1",
+        "a"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "p",
+        "a"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a",
+        "x"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      [
+       "1",
+       "p",
+       "p1",
+       "pa"
+      ]
+     ]
+    }
+   ],
+   "opening": "How would you decide, by hand, whether `a.*.>` fits the topic `a.b.c.d`?",
+   "hints": [
+    "Split the topic and the pattern into levels. When can you stop comparing?",
+    "List the ways in which two names can fail to fit. One of them is about their lengths.",
+    "Test one pattern against one topic in a small function of its own. The rest of the class then becomes short."
+   ],
+   "probes": [
+    "What would you do with a pattern that breaks the rules, such as `a.>.b`?",
+    "Why does it help the programs that each message arrives only once?",
+    "A program stops without unsubscribing. Who notices, and what should happen?"
+   ]
+  },
+  {
+   "title": "Many subscriptions",
+   "prompt": "The whole firm now uses your class. There are up to 100,000 subscriptions at the same time, with tens of thousands of different patterns. Many of them use `*` or `>`, at any level. Hundreds of thousands of messages a day pass through, and one topic fits only a few of the patterns.\n\nThe results do not change. `publish` must be fast. It must not look at every subscription, and not at every pattern either. Programs subscribe and unsubscribe all day, so these calls must be fast too.\n\nSometimes more than 20,000 programs subscribe to one pattern, and nearly all of them leave again. After that, a message for this pattern must be as fast as if they had never come.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged",
+    "cpp": "unchanged"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "subscribe",
+       [
+        "p1",
+        "prices.m1.*.last"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "p2",
+        "prices.*.s1.last"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "p3",
+        "prices.m1.s1.>"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "p4",
+        "prices.m2.s1.last"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "prices.m1.s1.last",
+        "5"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "prices.m2.s1.last",
+        "6"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "prices.m1.s1.bid",
+        "7"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      [
+       "p1",
+       "p2",
+       "p3"
+      ],
+      [
+       "p2",
+       "p4"
+      ],
+      [
+       "p3"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "subscribe",
+       [
+        "p1",
+        "a.b"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "p2",
+        "a.b.c"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "p3",
+        "a.b.c"
+       ]
+      ],
+      [
+       "unsubscribe",
+       [
+        "p1",
+        "a.b"
+       ]
+      ],
+      [
+       "unsubscribe",
+       [
+        "p2",
+        "a.b.c"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.b.c",
+        "1"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.b",
+        "2"
+       ]
+      ],
+      [
+       "unsubscribe",
+       [
+        "p3",
+        "a.b.c"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.b.c",
+        "3"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      true,
+      true,
+      [
+       "p3"
+      ],
+      [],
+      true,
+      []
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "subscribe",
+       [
+        "p",
+        "a.*.c"
+       ]
+      ],
+      [
+       "subscribe",
+       [
+        "q",
+        "a.b.d"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.b.c",
+        "1"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.b.d",
+        "2"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       "p"
+      ],
+      [
+       "q"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "subscribe",
+       [
+        "p",
+        "a.b.c.d"
+       ]
+      ],
+      [
+       "unsubscribe",
+       [
+        "p",
+        "a.b"
+       ]
+      ],
+      [
+       "unsubscribe",
+       [
+        "q",
+        "a.b.c.d"
+       ]
+      ],
+      [
+       "unsubscribe",
+       [
+        "p",
+        "a.b.c.d.e"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.b.c.d",
+        "1"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      false,
+      false,
+      false,
+      [
+       "p"
+      ]
+     ]
+    }
+   ],
+   "opening": "A message arrives, and 100,000 subscriptions wait. How could you skip most of them without looking at them?",
+   "hints": [
+    "Without the two signs, how would you find the right programs at once?",
+    "Take ten patterns that begin with the same level. How often do you compare that level today?",
+    "At each level of the topic, which levels of a pattern can still fit? There are only a few kinds.",
+    "How many different paths can one topic take through your patterns, at eight levels?"
+   ],
+   "probes": [
+    "Which set of patterns makes one `publish` as slow as possible, and how slow is it?",
+    "A pattern was used once and has no programs any more. What is left of it in memory?",
+    "Another thread subscribes while a message is on its way to the programs. What do you promise?"
+   ]
+  },
+  {
+   "title": "The last message, please",
+   "prompt": "A program that starts in the middle of the day does not want to wait for the next price of every stock. It wants the last known one at once.\n\nAdd `subscribeWithLast(program, pattern)`. It does the same as `subscribe`. It also returns the last message of every topic that fits the pattern and has had at least one message, as a list of `[topic, message]`. An empty message counts like any other. Sort it by topic, in plain text order: a dot comes before digits, and digits before letters.\n\nIt returns this list even if the program already had the pattern. A message counts even if nobody had subscribed when it came.\n\nThere are up to 100,000 different topics, and many programs start all the time. Most of their patterns begin with one or more names and fit only a few topics, such as `prices.xy.abc.*`. A call may look at topics that begin with the same names as the pattern, up to its first sign. It must not look at all the others. The other calls must stay fast.",
+   "signatures": {
+    "python": "subscribeWithLast(program, pattern) -> list[list[str]]",
+    "java": "List<List<String>> subscribeWithLast(String program, String pattern)",
+    "cpp": "std::vector<std::pair<std::string, std::string>> subscribeWithLast(const std::string& program, const std::string& pattern)"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "publish",
+       [
+        "prices.xy.abc",
+        "10"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "prices.xy.def",
+        "20"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "prices.xy.abc",
+        "11"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "prices.zz.abc",
+        "30"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "prices.xy",
+        "open"
+       ]
+      ],
+      [
+       "subscribeWithLast",
+       [
+        "chart",
+        "prices.*.abc"
+       ]
+      ],
+      [
+       "subscribeWithLast",
+       [
+        "risk",
+        "prices.xy.>"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "prices.xy.abc",
+        "12"
+       ]
+      ]
+     ],
+     "expected": [
+      [],
+      [],
+      [],
+      [],
+      [],
+      [
+       [
+        "prices.xy.abc",
+        "11"
+       ],
+       [
+        "prices.zz.abc",
+        "30"
+       ]
+      ],
+      [
+       [
+        "prices.xy.abc",
+        "11"
+       ],
+       [
+        "prices.xy.def",
+        "20"
+       ]
+      ],
+      [
+       "chart",
+       "risk"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "subscribeWithLast",
+       [
+        "log",
+        ">"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "b",
+        "1"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.c",
+        "2"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a",
+        "3"
+       ]
+      ],
+      [
+       "subscribeWithLast",
+       [
+        "log",
+        ">"
+       ]
+      ],
+      [
+       "subscribeWithLast",
+       [
+        "log",
+        "*"
+       ]
+      ],
+      [
+       "unsubscribe",
+       [
+        "log",
+        "*"
+       ]
+      ],
+      [
+       "subscribeWithLast",
+       [
+        "one",
+        "a"
+       ]
+      ]
+     ],
+     "expected": [
+      [],
+      [
+       "log"
+      ],
+      [
+       "log"
+      ],
+      [
+       "log"
+      ],
+      [
+       [
+        "a",
+        "3"
+       ],
+       [
+        "a.c",
+        "2"
+       ],
+       [
+        "b",
+        "1"
+       ]
+      ],
+      [
+       [
+        "a",
+        "3"
+       ],
+       [
+        "b",
+        "1"
+       ]
+      ],
+      true,
+      [
+       [
+        "a",
+        "3"
+       ]
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "publish",
+       [
+        "a1",
+        "1"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.b",
+        "2"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "ab",
+        "3"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.b.c",
+        "4"
+       ]
+      ],
+      [
+       "subscribeWithLast",
+       [
+        "p",
+        ">"
+       ]
+      ],
+      [
+       "subscribeWithLast",
+       [
+        "p",
+        "a.>"
+       ]
+      ],
+      [
+       "subscribeWithLast",
+       [
+        "p",
+        "a"
+       ]
+      ],
+      [
+       "subscribeWithLast",
+       [
+        "p",
+        "*.*"
+       ]
+      ]
+     ],
+     "expected": [
+      [],
+      [],
+      [],
+      [],
+      [
+       [
+        "a.b",
+        "2"
+       ],
+       [
+        "a.b.c",
+        "4"
+       ],
+       [
+        "a1",
+        "1"
+       ],
+       [
+        "ab",
+        "3"
+       ]
+      ],
+      [
+       [
+        "a.b",
+        "2"
+       ],
+       [
+        "a.b.c",
+        "4"
+       ]
+      ],
+      [],
+      [
+       [
+        "a.b",
+        "2"
+       ]
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "publish",
+       [
+        "a.b.c.d.e.f.g.h",
+        "1"
+       ]
+      ],
+      [
+       "subscribeWithLast",
+       [
+        "p",
+        "*.*.*.*.*.*.*.*"
+       ]
+      ],
+      [
+       "subscribeWithLast",
+       [
+        "q",
+        "a.b.c.d.e.f.g.>"
+       ]
+      ],
+      [
+       "subscribeWithLast",
+       [
+        "r",
+        "a.b.c.d.e.f.g.h"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a.b.c.d.e.f.g.h",
+        "2"
+       ]
+      ]
+     ],
+     "expected": [
+      [],
+      [
+       [
+        "a.b.c.d.e.f.g.h",
+        "1"
+       ]
+      ],
+      [
+       [
+        "a.b.c.d.e.f.g.h",
+        "1"
+       ]
+      ],
+      [
+       [
+        "a.b.c.d.e.f.g.h",
+        "1"
+       ]
+      ],
+      [
+       "p",
+       "q",
+       "r"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "publish",
+       [
+        "a",
+        "old"
+       ]
+      ],
+      [
+       "publish",
+       [
+        "a",
+        ""
+       ]
+      ],
+      [
+       "publish",
+       [
+        "b",
+        ""
+       ]
+      ],
+      [
+       "subscribeWithLast",
+       [
+        "p",
+        ">"
+       ]
+      ]
+     ],
+     "expected": [
+      [],
+      [],
+      [],
+      [
+       [
+        "a",
+        ""
+       ],
+       [
+        "b",
+        ""
+       ]
+      ]
+     ]
+    }
+   ],
+   "opening": "Compare this new question with `publish`. What is given now, and what are you looking for?",
+   "hints": [
+    "In `publish` you have one topic and many patterns. What do you have here?",
+    "Your answer to the last stage finds names level by level. Could the same way of storing names help again?",
+    "What does each of the two signs mean when you walk through the topics that you know?",
+    "A topic can end at a level where longer topics go on. How do you know that a message exists for the short one?"
+   ],
+   "probes": [
+    "What does a call with the pattern `>` cost, and would you allow it?",
+    "A program gets the last message and the next one in the wrong order. How could that happen?",
+    "The last message of a topic is three days old. What should a new program be told?",
+    "How would you let a sender remove the last message of a topic?"
+   ]
+  }
+ ],
+ "checklist": [
+  "Tests whether a pattern fits in a function of its own, with small examples of both signs",
+  "Checks that a pattern and a topic of different lengths are handled",
+  "Lists a program once when several of its patterns fit",
+  "Follows both the name and the sign `*` at each level, not only the first that fits",
+  "States the cost of `publish` in levels and matches, not in subscriptions",
+  "Says what happens to stored patterns that nobody uses any more",
+  "Sees that the last question is the first one the other way round, and reuses the way of storing names",
+  "Handles a topic that is also the beginning of longer topics"
+ ]
+}

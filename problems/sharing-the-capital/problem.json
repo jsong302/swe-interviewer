@@ -1,0 +1,426 @@
+{
+ "id": "sharing-the-capital",
+ "round": "test",
+ "level": 2,
+ "title": "Sharing the capital",
+ "about": "Decide how much money each strategy of a firm gets when there is not enough for all.",
+ "topics": [
+  "Algorithms",
+  "Performance"
+ ],
+ "entry": {
+  "python": "share_capital",
+  "java_class": "SharingCapital",
+  "java_method": "shareCapital"
+ },
+ "limit_ms": {
+  "python": 4000,
+  "java": 600,
+  "cpp": 500
+ },
+ "starter": {
+  "python": "def share_capital(capital, strategies):\n    pass\n",
+  "java": "import java.util.*;\n\nclass SharingCapital {\n    static long[] shareCapital(int capital, int[][][] strategies) {\n        return null;\n    }\n}\n",
+  "cpp": "#include <array>\n#include <vector>\n\nstd::vector<long long> shareCapital(int capital, const std::vector<std::vector<std::array<int, 2>>>& strategies) {\n    return {};\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Sharing the capital",
+   "prompt": "A trading firm has a fixed amount of money, `capital`, to share between its strategies. Gains do not grow in proportion to the money, so each strategy was tested at a few sizes. Write `shareCapital(capital, strategies)`, which finds the best way to share.\n\n`strategies[i]` lists the sizes at which strategy `i` can run, each as `[size, gain]`. It then needs `size` units of capital and is expected to gain `gain`. A strategy gets exactly one of its sizes or is left out, and then it needs and gains nothing. The sizes taken must not add up to more than `capital`.\n\nReturn a list. It starts with the highest possible total gain. Then comes one number for each strategy, in order: the position of the chosen size in its own list, from 0, or -1 if it is left out.\n\nIf several choices have the highest gain, the one that uses the least capital wins. If there are still several, the smaller number at the first difference between their lists wins.\n\nIn the second example, several choices gain 90, and the sizes 5 and 4 use the least capital. In the third, -1 is smaller than 0.\n\nLimits: `capital` is from 0 to 2,000. There are 0 to 200 strategies, with 0 to 10 sizes each and at most 1,000 in all. Sizes are from 1 to 2,000 and gains from 1 to 1,000,000,000, all whole numbers. The sizes in a list are in no particular order, and one size may appear any number of times, with equal or different gains.",
+   "signatures": {
+    "python": "share_capital(capital, strategies) -> list[int]",
+    "java": "static long[] shareCapital(int capital, int[][][] strategies)",
+    "cpp": "std::vector<long long> shareCapital(int capital, const std::vector<std::vector<std::array<int, 2>>>& strategies)"
+   },
+   "examples": [
+    {
+     "args": [
+      10,
+      [
+       [
+        [
+         4,
+         50
+        ],
+        [
+         7,
+         80
+        ]
+       ],
+       [
+        [
+         6,
+         60
+        ]
+       ],
+       [
+        [
+         3,
+         20
+        ]
+       ]
+      ]
+     ],
+     "expected": [
+      110,
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "args": [
+      10,
+      [
+       [
+        [
+         6,
+         50
+        ],
+        [
+         5,
+         50
+        ]
+       ],
+       [
+        [
+         5,
+         40
+        ],
+        [
+         4,
+         40
+        ]
+       ]
+      ]
+     ],
+     "expected": [
+      90,
+      1,
+      1
+     ]
+    },
+    {
+     "args": [
+      5,
+      [
+       [
+        [
+         5,
+         30
+        ]
+       ],
+       [
+        [
+         5,
+         30
+        ]
+       ]
+      ]
+     ],
+     "expected": [
+      30,
+      -1,
+      0
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      10,
+      []
+     ],
+     "expected": [
+      0
+     ]
+    },
+    {
+     "args": [
+      0,
+      [
+       [
+        [
+         1,
+         5
+        ]
+       ],
+       [
+        [
+         2,
+         9
+        ]
+       ]
+      ]
+     ],
+     "expected": [
+      0,
+      -1,
+      -1
+     ]
+    },
+    {
+     "args": [
+      4,
+      [
+       [],
+       [
+        [
+         5,
+         100
+        ],
+        [
+         4,
+         3
+        ]
+       ],
+       []
+      ]
+     ],
+     "expected": [
+      3,
+      -1,
+      1,
+      -1
+     ]
+    },
+    {
+     "args": [
+      9,
+      [
+       [
+        [
+         3,
+         7
+        ],
+        [
+         3,
+         7
+        ]
+       ],
+       [
+        [
+         3,
+         7
+        ],
+        [
+         3,
+         7
+        ]
+       ]
+      ]
+     ],
+     "expected": [
+      14,
+      0,
+      0
+     ]
+    },
+    {
+     "args": [
+      6,
+      [
+       [
+        [
+         2,
+         5
+        ],
+        [
+         4,
+         9
+        ]
+       ],
+       [
+        [
+         2,
+         4
+        ],
+        [
+         4,
+         8
+        ]
+       ]
+      ]
+     ],
+     "expected": [
+      13,
+      0,
+      1
+     ]
+    },
+    {
+     "args": [
+      2000,
+      [
+       [
+        [
+         1,
+         1000000000
+        ],
+        [
+         2,
+         1000000000
+        ]
+       ],
+       [
+        [
+         1998,
+         1000000000
+        ]
+       ],
+       [
+        [
+         1,
+         1000000000
+        ]
+       ],
+       [
+        [
+         1,
+         1
+        ]
+       ]
+      ]
+     ],
+     "expected": [
+      3000000000,
+      0,
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "args": [
+      2000,
+      [
+       [
+        [
+         1,
+         1
+        ],
+        [
+         2,
+         1
+        ],
+        [
+         3,
+         1
+        ],
+        [
+         4,
+         1
+        ],
+        [
+         5,
+         1
+        ],
+        [
+         6,
+         1
+        ],
+        [
+         7,
+         1
+        ],
+        [
+         8,
+         1
+        ],
+        [
+         9,
+         1
+        ],
+        [
+         2000,
+         2
+        ]
+       ]
+      ]
+     ],
+     "expected": [
+      2,
+      9
+     ]
+    },
+    {
+     "args": [
+      7,
+      [
+       [
+        [
+         7,
+         1
+        ],
+        [
+         7,
+         1
+        ],
+        [
+         7,
+         3
+        ]
+       ]
+      ]
+     ],
+     "expected": [
+      3,
+      2
+     ]
+    },
+    {
+     "args": [
+      2000,
+      [
+       [
+        [
+         2000,
+         1000000000
+        ]
+       ],
+       [
+        [
+         1999,
+         1000000000
+        ],
+        [
+         1,
+         1
+        ]
+       ]
+      ]
+     ],
+     "expected": [
+      1000000000,
+      -1,
+      0
+     ]
+    },
+    {
+     "args": [
+      2000,
+      [
+       [
+        [
+         2000,
+         1
+        ]
+       ]
+      ]
+     ],
+     "expected": [
+      1,
+      0
+     ]
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Does work for each size and each amount of capital, not for each combination",
+  "Never gives one strategy two of its sizes",
+  "Puts the least capital first among equal gains, and the order of the strategies second",
+  "Rebuilds the choice from what was stored, without copying a list for each amount of capital",
+  "Keeps the totals in 64 bits"
+ ]
+}

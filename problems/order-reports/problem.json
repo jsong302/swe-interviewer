@@ -1,0 +1,1271 @@
+{
+ "id": "order-reports",
+ "round": "live",
+ "title": "Reports from the exchange",
+ "about": "Work out where each of our orders stands from the reports that an exchange sends about it.",
+ "topics": [
+  "Data structures",
+  "Object-oriented design",
+  "Performance"
+ ],
+ "entry": {
+  "python": "OrderReports",
+  "java_class": "OrderReports"
+ },
+ "limit_ms": {
+  "python": 2000,
+  "java": 1000,
+  "cpp": 500
+ },
+ "starter": {
+  "python": "class OrderReports:\n    def __init__(self):\n        pass\n\n    def accepted(self, id, size):\n        pass\n\n    def filled(self, id, trade, size):\n        pass\n\n    def cancelled(self, id):\n        pass\n\n    def status(self, id):\n        pass\n\n    def amounts(self, id):\n        pass\n",
+  "java": "import java.util.*;\n\nclass OrderReports {\n    OrderReports() {\n    }\n\n    void accepted(long id, long size) {\n    }\n\n    void filled(long id, long trade, long size) {\n    }\n\n    void cancelled(long id) {\n    }\n\n    String status(long id) {\n        return \"\";\n    }\n\n    long[] amounts(long id) {\n        return new long[0];\n    }\n}\n",
+  "cpp": "#include <string>\n#include <vector>\n\nclass OrderReports {\npublic:\n    OrderReports() {}\n\n    void accepted(long long id, long long size) {\n    }\n\n    void filled(long long id, long long trade, long long size) {\n    }\n\n    void cancelled(long long id) {\n    }\n\n    std::string status(long long id) {\n        return \"\";\n    }\n\n    std::vector<long long> amounts(long long id) {\n        return {};\n    }\n};\n"
+ },
+ "stages": [
+  {
+   "title": "One report at a time",
+   "prompt": "We send orders to an exchange. The exchange tells us what happens to them in short reports. Write the class that reads the reports and knows where every order stands.\n\n`accepted(id, size)`: the exchange has taken our order `id`. `size` is its whole size.\n\n`filled(id, trade, size)`: `size` shares of the order have traded. `trade` is the number of this trade. No two trades have the same number, not even for different orders.\n\n`cancelled(id)`: the exchange has cancelled what was left of the order.\n\n`status(id)` returns one of these texts:\n\n`\"unknown\"`: no report about this order has arrived.\n\n`\"open\"`: accepted, and nothing has traded.\n\n`\"part filled\"`: some of the size has traded, and the rest can still trade.\n\n`\"filled\"`: the whole size has traded.\n\n`\"cancelled\"`: cancelled before the whole size had traded.\n\n`amounts(id)` returns a list of two numbers: how much of the order has traded so far, and how much can still trade. The second number is 0 unless the status is `\"open\"` or `\"part filled\"`. For an unknown order, both are 0.\n\nFor now, every report arrives exactly once and in the order in which things happened. `accepted` is always first, and nothing follows after an order is filled or cancelled. Ids and trade numbers are whole numbers from 1 to 1,000,000,000, in no special order. The size of an order is from 1 to 1,000,000,000,000. Expect a few hundred calls.",
+   "signatures": {
+    "python": "accepted(id, size) -> None; filled(id, trade, size) -> None; cancelled(id) -> None; status(id) -> str; amounts(id) -> list[int]",
+    "java": "void accepted(long id, long size); void filled(long id, long trade, long size); void cancelled(long id); String status(long id); long[] amounts(long id)",
+    "cpp": "void accepted(long long id, long long size); void filled(long long id, long long trade, long long size); void cancelled(long long id); std::string status(long long id); std::vector<long long> amounts(long long id)"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "accepted",
+       [
+        1,
+        500
+       ]
+      ],
+      [
+       "status",
+       [
+        1
+       ]
+      ],
+      [
+       "filled",
+       [
+        1,
+        71,
+        200
+       ]
+      ],
+      [
+       "status",
+       [
+        1
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1
+       ]
+      ],
+      [
+       "filled",
+       [
+        1,
+        72,
+        300
+       ]
+      ],
+      [
+       "status",
+       [
+        1
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      "open",
+      null,
+      "part filled",
+      [
+       200,
+       300
+      ],
+      null,
+      "filled",
+      [
+       500,
+       0
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "status",
+       [
+        8
+       ]
+      ],
+      [
+       "accepted",
+       [
+        8,
+        100
+       ]
+      ],
+      [
+       "accepted",
+       [
+        9,
+        100
+       ]
+      ],
+      [
+       "filled",
+       [
+        8,
+        5,
+        40
+       ]
+      ],
+      [
+       "cancelled",
+       [
+        8
+       ]
+      ],
+      [
+       "status",
+       [
+        8
+       ]
+      ],
+      [
+       "amounts",
+       [
+        8
+       ]
+      ],
+      [
+       "amounts",
+       [
+        9
+       ]
+      ]
+     ],
+     "expected": [
+      "unknown",
+      null,
+      null,
+      null,
+      null,
+      "cancelled",
+      [
+       40,
+       0
+      ],
+      [
+       0,
+       100
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "accepted",
+       [
+        3,
+        1
+       ]
+      ],
+      [
+       "cancelled",
+       [
+        3
+       ]
+      ],
+      [
+       "status",
+       [
+        3
+       ]
+      ],
+      [
+       "amounts",
+       [
+        3
+       ]
+      ],
+      [
+       "amounts",
+       [
+        4
+       ]
+      ],
+      [
+       "status",
+       [
+        4
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      "cancelled",
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      "unknown"
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "accepted",
+       [
+        1,
+        1000000000000
+       ]
+      ],
+      [
+       "filled",
+       [
+        1,
+        1,
+        999999999999
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1
+       ]
+      ],
+      [
+       "filled",
+       [
+        1,
+        2,
+        1
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1
+       ]
+      ],
+      [
+       "status",
+       [
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       999999999999,
+       1
+      ],
+      null,
+      [
+       1000000000000,
+       0
+      ],
+      "filled"
+     ]
+    }
+   ],
+   "opening": "What do you need to store about one order so that both questions are easy to answer?",
+   "hints": [
+    "Take the first example and write down what you know about the order after each report.",
+    "Is the status something you store, or something you can work out? What are the arguments for each?",
+    "Which numbers would still be right if the texts for the status were renamed tomorrow?"
+   ],
+   "probes": [
+    "What does your class do today if a trade makes an order larger than its size? What should it do?",
+    "Which part of the program would you allow to call these methods, and from which thread?",
+    "How would you compare your picture of the orders with the exchange's at the end of the day?"
+   ]
+  },
+  {
+   "title": "Twice and out of order",
+   "prompt": "The exchange now sends its reports over several connections, and again after every network fault. So a report may arrive any number of times, and reports may arrive in any order. A trade may arrive before the order was accepted, or after it was cancelled.\n\nA repeated report is always exactly the same as the first one, and changes nothing. Two reports with the same `trade` number are the same report. Two trades with different numbers are different trades, even if everything else is equal.\n\nAfter every report, the answers depend only on which reports have arrived, never on their order or on how often they came:\n\nUntil `accepted` has arrived, the status is `\"unknown\"`, whatever else has arrived.\n\nAfter that, if the trades that have arrived add up to the whole size, the status is `\"filled\"`.\n\nIf not, and `cancelled` has arrived, it is `\"cancelled\"`.\n\nIf not, it is `\"part filled\"` or `\"open\"`, as before.\n\nThe first number of `amounts` is always the sum of the trades that have arrived, even when the status is `\"unknown\"` or `\"cancelled\"`. The rule for the second number stays the same.\n\nThe things that really happened still follow the rules of the first stage. Only their reports are mixed up.",
+   "signatures": {
+    "python": "unchanged",
+    "java": "unchanged",
+    "cpp": "unchanged"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "filled",
+       [
+        1,
+        71,
+        200
+       ]
+      ],
+      [
+       "status",
+       [
+        1
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1
+       ]
+      ],
+      [
+       "accepted",
+       [
+        1,
+        500
+       ]
+      ],
+      [
+       "filled",
+       [
+        1,
+        71,
+        200
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1
+       ]
+      ],
+      [
+       "filled",
+       [
+        1,
+        72,
+        200
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      "unknown",
+      [
+       200,
+       0
+      ],
+      null,
+      null,
+      [
+       200,
+       300
+      ],
+      null,
+      [
+       400,
+       100
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "accepted",
+       [
+        4,
+        300
+       ]
+      ],
+      [
+       "cancelled",
+       [
+        4
+       ]
+      ],
+      [
+       "amounts",
+       [
+        4
+       ]
+      ],
+      [
+       "filled",
+       [
+        4,
+        9,
+        100
+       ]
+      ],
+      [
+       "status",
+       [
+        4
+       ]
+      ],
+      [
+       "amounts",
+       [
+        4
+       ]
+      ],
+      [
+       "accepted",
+       [
+        4,
+        300
+       ]
+      ],
+      [
+       "cancelled",
+       [
+        4
+       ]
+      ],
+      [
+       "amounts",
+       [
+        4
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       0,
+       0
+      ],
+      null,
+      "cancelled",
+      [
+       100,
+       0
+      ],
+      null,
+      null,
+      [
+       100,
+       0
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "cancelled",
+       [
+        2
+       ]
+      ],
+      [
+       "status",
+       [
+        2
+       ]
+      ],
+      [
+       "amounts",
+       [
+        2
+       ]
+      ],
+      [
+       "filled",
+       [
+        2,
+        1,
+        5
+       ]
+      ],
+      [
+       "status",
+       [
+        2
+       ]
+      ],
+      [
+       "accepted",
+       [
+        2,
+        8
+       ]
+      ],
+      [
+       "status",
+       [
+        2
+       ]
+      ],
+      [
+       "amounts",
+       [
+        2
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      "unknown",
+      [
+       0,
+       0
+      ],
+      null,
+      "unknown",
+      null,
+      "cancelled",
+      [
+       5,
+       0
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "filled",
+       [
+        1,
+        3,
+        4
+       ]
+      ],
+      [
+       "filled",
+       [
+        1,
+        2,
+        4
+       ]
+      ],
+      [
+       "filled",
+       [
+        1,
+        3,
+        4
+       ]
+      ],
+      [
+       "accepted",
+       [
+        1,
+        8
+       ]
+      ],
+      [
+       "accepted",
+       [
+        1,
+        8
+       ]
+      ],
+      [
+       "status",
+       [
+        1
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      "filled",
+      [
+       8,
+       0
+      ]
+     ]
+    }
+   ],
+   "opening": "Give me two reports whose order matters in your first version. What goes wrong?",
+   "hints": [
+    "Shuffle the reports of one small order on paper. Which facts can you still be sure of at each moment?",
+    "For each kind of report, ask what a second copy of it would do to what you have stored.",
+    "When a report arrives, does your code need to know the status at that moment? What if it did not?"
+   ],
+   "probes": [
+    "What do you keep only to recognise repeated reports, and when could you throw it away?",
+    "A trade arrives for an order that you believe is finished. Who should be told?",
+    "An order has been `\"unknown\"` for a minute, and trades arrive for it. What would you do in production?",
+    "How would you test that the order of the reports really makes no difference?"
+   ]
+  },
+  {
+   "title": "A new id for an old order",
+   "prompt": "Our strategies ask the exchange to replace an order in order to change it. The exchange answers with a new kind of report.\n\n`replaced(oldId, newId, newSize)`: the order known as `oldId` now has the id `newId`, and its whole size is now `newSize`. It is still the same order. `newSize` counts what has already traded too.\n\nAll ids of one order give the same answers. A trade or a cancel with any of them is about this order. Its size is the one that was reported with its newest id. That is the id that no report so far has replaced.\n\nAn order may trade while our request is on its way. So `newSize` may be smaller than what has traded already. The status is then `\"filled\"`, and `amounts` returns the full sum of the trades and 0.\n\nAn order can be replaced many times: 1 by 2, then 2 by 3. Each id is replaced at most once, and `accepted` only ever comes for the first id.\n\nThese reports also arrive repeatedly and in any order. Until a `replaced` report has arrived, its two ids count as two separate orders. An order is `\"unknown\"` until its `accepted` or one of its `replaced` reports has arrived.\n\nA busy strategy replaces the same order all day. One order may have up to 50,000 ids, and there are up to 200,000 calls. Every call must be fast, whichever id it uses.",
+   "signatures": {
+    "python": "replaced(oldId, newId, newSize) -> None",
+    "java": "void replaced(long oldId, long newId, long newSize)",
+    "cpp": "void replaced(long long oldId, long long newId, long long newSize)"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "accepted",
+       [
+        1,
+        500
+       ]
+      ],
+      [
+       "filled",
+       [
+        1,
+        71,
+        200
+       ]
+      ],
+      [
+       "replaced",
+       [
+        1,
+        2,
+        300
+       ]
+      ],
+      [
+       "amounts",
+       [
+        2
+       ]
+      ],
+      [
+       "filled",
+       [
+        1,
+        72,
+        50
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1
+       ]
+      ],
+      [
+       "replaced",
+       [
+        2,
+        3,
+        240
+       ]
+      ],
+      [
+       "status",
+       [
+        1
+       ]
+      ],
+      [
+       "amounts",
+       [
+        2
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       200,
+       100
+      ],
+      null,
+      [
+       250,
+       50
+      ],
+      null,
+      "filled",
+      [
+       250,
+       0
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "filled",
+       [
+        2,
+        9,
+        40
+       ]
+      ],
+      [
+       "status",
+       [
+        2
+       ]
+      ],
+      [
+       "replaced",
+       [
+        2,
+        3,
+        90
+       ]
+      ],
+      [
+       "amounts",
+       [
+        2
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1
+       ]
+      ],
+      [
+       "replaced",
+       [
+        1,
+        2,
+        70
+       ]
+      ],
+      [
+       "accepted",
+       [
+        1,
+        60
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1
+       ]
+      ],
+      [
+       "status",
+       [
+        3
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      "unknown",
+      null,
+      [
+       40,
+       50
+      ],
+      [
+       0,
+       0
+      ],
+      null,
+      null,
+      [
+       40,
+       50
+      ],
+      "part filled"
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "replaced",
+       [
+        1,
+        2,
+        10
+       ]
+      ],
+      [
+       "filled",
+       [
+        1,
+        5,
+        4
+       ]
+      ],
+      [
+       "replaced",
+       [
+        1,
+        2,
+        10
+       ]
+      ],
+      [
+       "amounts",
+       [
+        2
+       ]
+      ],
+      [
+       "cancelled",
+       [
+        1
+       ]
+      ],
+      [
+       "replaced",
+       [
+        2,
+        3,
+        10
+       ]
+      ],
+      [
+       "status",
+       [
+        3
+       ]
+      ],
+      [
+       "amounts",
+       [
+        3
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       4,
+       6
+      ],
+      null,
+      null,
+      "cancelled",
+      [
+       4,
+       0
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "accepted",
+       [
+        1,
+        10
+       ]
+      ],
+      [
+       "cancelled",
+       [
+        3
+       ]
+      ],
+      [
+       "replaced",
+       [
+        2,
+        3,
+        10
+       ]
+      ],
+      [
+       "status",
+       [
+        1
+       ]
+      ],
+      [
+       "replaced",
+       [
+        1,
+        2,
+        20
+       ]
+      ],
+      [
+       "status",
+       [
+        1
+       ]
+      ],
+      [
+       "accepted",
+       [
+        1,
+        10
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      "open",
+      null,
+      "cancelled",
+      null,
+      [
+       0,
+       0
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "replaced",
+       [
+        4,
+        5,
+        6
+       ]
+      ],
+      [
+       "replaced",
+       [
+        3,
+        4,
+        9
+       ]
+      ],
+      [
+       "replaced",
+       [
+        2,
+        3,
+        9
+       ]
+      ],
+      [
+       "replaced",
+       [
+        1,
+        2,
+        9
+       ]
+      ],
+      [
+       "accepted",
+       [
+        1,
+        9
+       ]
+      ],
+      [
+       "filled",
+       [
+        1,
+        1,
+        5
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1
+       ]
+      ],
+      [
+       "filled",
+       [
+        3,
+        2,
+        1
+       ]
+      ],
+      [
+       "amounts",
+       [
+        4
+       ]
+      ],
+      [
+       "status",
+       [
+        5
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+       5,
+       1
+      ],
+      null,
+      [
+       6,
+       0
+      ],
+      "filled"
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "accepted",
+       [
+        1000000000,
+        10
+       ]
+      ],
+      [
+       "filled",
+       [
+        1000000000,
+        1000000000,
+        4
+       ]
+      ],
+      [
+       "replaced",
+       [
+        1000000000,
+        2,
+        7
+       ]
+      ],
+      [
+       "amounts",
+       [
+        2
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1000000000
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       4,
+       3
+      ],
+      [
+       4,
+       3
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "accepted",
+       [
+        1,
+        10
+       ]
+      ],
+      [
+       "filled",
+       [
+        1,
+        7,
+        4
+       ]
+      ],
+      [
+       "replaced",
+       [
+        1,
+        2,
+        4
+       ]
+      ],
+      [
+       "status",
+       [
+        2
+       ]
+      ],
+      [
+       "filled",
+       [
+        1,
+        8,
+        3
+       ]
+      ],
+      [
+       "amounts",
+       [
+        2
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      "filled",
+      null,
+      [
+       7,
+       0
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "accepted",
+       [
+        1,
+        10
+       ]
+      ],
+      [
+       "replaced",
+       [
+        2,
+        3,
+        20
+       ]
+      ],
+      [
+       "cancelled",
+       [
+        1
+       ]
+      ],
+      [
+       "replaced",
+       [
+        1,
+        2,
+        15
+       ]
+      ],
+      [
+       "status",
+       [
+        3
+       ]
+      ],
+      [
+       "amounts",
+       [
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      "cancelled",
+      [
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "opening": "Trades have arrived for id 2, and we have never heard of id 2. What can that mean, and what do you store?",
+   "hints": [
+    "Draw the ids of one order and the reports that connect them. What does the drawing look like if one of these reports is missing?",
+    "Some facts belong to one id, and some belong to the whole order. Which are which?",
+    "Two orders turn out to be one. What has to be put together, and which of the two sizes counts?",
+    "You start from an old id and look for the newest one. What could you remember so that the same search is short next time?"
+   ],
+   "probes": [
+    "What does the first question about a very old id cost, and what does the second one cost?",
+    "Orders end, and new ones arrive all day. When can you forget the ids of an old order?",
+    "We asked for a smaller size and got more than we wanted. Is this a fault, and whose?",
+    "The exchange refuses a replace. What changes in your class?"
+   ]
+  }
+ ],
+ "checklist": [
+  "Works the status out from stored facts instead of moving from one status to the next",
+  "Says what a second copy of each kind of report does",
+  "Handles a trade that arrives before `accepted` and one that arrives after `cancelled`",
+  "Treats equal trades with different numbers as different trades",
+  "Uses the size that came with the newest id, even when an older report arrives later",
+  "Puts the trades and a cancel of both parts together when two ids turn out to be one order",
+  "Explains why more may have traded than the new size, and shows it in the answer",
+  "Keeps calls with old ids fast after many replaces, and explains why",
+  {
+   "point": "Uses 64-bit whole numbers for sizes and sums",
+   "languages": [
+    "java",
+    "cpp"
+   ]
+  }
+ ]
+}

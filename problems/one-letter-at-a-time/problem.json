@@ -1,0 +1,259 @@
+{
+ "id": "one-letter-at-a-time",
+ "round": "test",
+ "level": 2,
+ "classic": true,
+ "title": "One letter at a time",
+ "about": "Turn one word into another in as few steps as possible, through words from a list.",
+ "topics": [
+  "Algorithms",
+  "Data structures",
+  "Performance"
+ ],
+ "entry": {
+  "python": "chain",
+  "java_class": "OneLetterAtATime",
+  "java_method": "chain"
+ },
+ "limit_ms": {
+  "python": 3000,
+  "java": 600,
+  "cpp": 800
+ },
+ "starter": {
+  "python": "def chain(start, end, words):\n    pass\n",
+  "java": "import java.util.*;\n\nclass OneLetterAtATime {\n    static List<String> chain(String start, String end, List<String> words) {\n        return List.of();\n    }\n}\n",
+  "cpp": "#include <string>\n#include <vector>\n\nstd::vector<std::string> chain(const std::string& start, const std::string& end, const std::vector<std::string>& words) {\n    return {};\n}\n"
+ },
+ "stages": [
+  {
+   "title": "One letter at a time",
+   "prompt": "In a word puzzle, you turn one word into another by changing one letter at a time. Write `chain(start, end, words)`, which returns the best chain from `start` to `end`.\n\nA chain is a list of words. Its first word is `start` and its last word is `end`. Each word differs from the one before it in exactly one position. Every word after the first must be in `words`, and that includes `end`. `start` may be in `words` or not.\n\nThe best chain is the one with the fewest words. If several chains have the fewest words, return the one that comes first in alphabetical order: at the first place where two chains differ, the chain with the alphabetically earlier word wins.\n\nReturn an empty list if there is no chain. The best chain may have thousands of words.\n\nIn the first example, three chains have four words. One starts with `damp` after `lamp`, and the other two start with `lame`. The one with `damp` is first in alphabetical order.\n\nLimits: `words` has 0 to 15,000 words, in no particular order and with no word twice. All words, including `start` and `end`, have the same length, from 1 to 8 letters, and use only the letters `a` to `z`. `start` and `end` are different.",
+   "signatures": {
+    "python": "chain(start, end, words) -> list[str]",
+    "java": "static List<String> chain(String start, String end, List<String> words)",
+    "cpp": "std::vector<std::string> chain(const std::string& start, const std::string& end, const std::vector<std::string>& words)"
+   },
+   "examples": [
+    {
+     "args": [
+      "lamp",
+      "dime",
+      [
+       "lime",
+       "dime",
+       "lame",
+       "dame",
+       "damp"
+      ]
+     ],
+     "expected": [
+      "lamp",
+      "damp",
+      "dame",
+      "dime"
+     ]
+    },
+    {
+     "args": [
+      "rod",
+      "sob",
+      [
+       "sod",
+       "sob",
+       "rob"
+      ]
+     ],
+     "expected": [
+      "rod",
+      "rob",
+      "sob"
+     ]
+    },
+    {
+     "args": [
+      "lamp",
+      "lime",
+      [
+       "lame",
+       "damp"
+      ]
+     ],
+     "expected": []
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      "a",
+      "b",
+      []
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      "a",
+      "b",
+      [
+       "b"
+      ]
+     ],
+     "expected": [
+      "a",
+      "b"
+     ]
+    },
+    {
+     "args": [
+      "a",
+      "b",
+      [
+       "a"
+      ]
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      "a",
+      "z",
+      [
+       "z",
+       "a",
+       "m"
+      ]
+     ],
+     "expected": [
+      "a",
+      "z"
+     ]
+    },
+    {
+     "args": [
+      "aa",
+      "bb",
+      [
+       "bb",
+       "cc"
+      ]
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      "aa",
+      "bb",
+      [
+       "aa",
+       "ba",
+       "bb",
+       "ab"
+      ]
+     ],
+     "expected": [
+      "aa",
+      "ab",
+      "bb"
+     ]
+    },
+    {
+     "args": [
+      "zzzzzzzz",
+      "zzzzzzaa",
+      [
+       "zzzzzzaa",
+       "zzzzzzza",
+       "zzzzzzaz"
+      ]
+     ],
+     "expected": [
+      "zzzzzzzz",
+      "zzzzzzaz",
+      "zzzzzzaa"
+     ]
+    },
+    {
+     "args": [
+      "aaaaaaaa",
+      "anxmrlxw",
+      [
+       "anaaaaaa",
+       "anxaaaaa",
+       "anxmaaaa",
+       "anxmraaa",
+       "anxmrlaa",
+       "anxmrlxa",
+       "anxmrlxw"
+      ]
+     ],
+     "expected": [
+      "aaaaaaaa",
+      "anaaaaaa",
+      "anxaaaaa",
+      "anxmaaaa",
+      "anxmraaa",
+      "anxmrlaa",
+      "anxmrlxa",
+      "anxmrlxw"
+     ]
+    },
+    {
+     "args": [
+      "aaaaaaaa",
+      "baaaaaaa",
+      [
+       "baaaaaaa"
+      ]
+     ],
+     "expected": [
+      "aaaaaaaa",
+      "baaaaaaa"
+     ]
+    },
+    {
+     "args": [
+      "aaaaaaaa",
+      "bbaaaaaa",
+      [
+       "bbaaaaaa",
+       "baaaaaaa",
+       "abaaaaaa"
+      ]
+     ],
+     "expected": [
+      "aaaaaaaa",
+      "abaaaaaa",
+      "bbaaaaaa"
+     ]
+    },
+    {
+     "args": [
+      "aaa",
+      "bbb",
+      [
+       "aba",
+       "baa",
+       "bba",
+       "bab",
+       "bbb"
+      ]
+     ],
+     "expected": [
+      "aaa",
+      "aba",
+      "bba",
+      "bbb"
+     ]
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Returns no chain when `end` is not in the list, and does not need `start` to be in it",
+  "Compares whole chains by the first word that differs, not by the order in which words are found",
+  "Does not list every shortest chain in order to choose one",
+  "Finds the words one letter away without comparing each word with all the others",
+  "Never visits a word twice, so loops between words do no harm"
+ ]
+}

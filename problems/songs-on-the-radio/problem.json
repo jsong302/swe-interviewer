@@ -1,0 +1,162 @@
+{
+ "id": "songs-on-the-radio",
+ "round": "test",
+ "level": 1,
+ "classic": true,
+ "title": "Songs on the radio",
+ "about": "Count the parts of a radio station's day that hold a given number of different songs.",
+ "topics": [
+  "Algorithms",
+  "Data structures",
+  "Performance"
+ ],
+ "entry": {
+  "python": "stretches",
+  "java_class": "SongsOnTheRadio",
+  "java_method": "stretches"
+ },
+ "limit_ms": {
+  "python": 3000,
+  "java": 1500,
+  "cpp": 500
+ },
+ "starter": {
+  "python": "def stretches(songs, k):\n    pass\n",
+  "java": "import java.util.*;\n\nclass SongsOnTheRadio {\n    static long stretches(int[] songs, int k) {\n        return 0;\n    }\n}\n",
+  "cpp": "#include <vector>\n\nlong long stretches(const std::vector<int>& songs, int k) {\n    return 0;\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Songs on the radio",
+   "prompt": "A radio station writes down every song it plays. Write `stretches(songs, k)`, which returns how many stretches of the day have exactly `k` different songs.\n\n`songs` lists the song numbers in the order in which they were played. A song that was played several times is in the list several times. Equal numbers mean the same song.\n\nA stretch is one or more entries of the list that directly follow each other. A song played twice in a stretch is still one song. Two stretches count separately if they start or end at different places in the list, even if they hold the same songs.\n\nIn the first example, the stretches with exactly 2 different songs are `[7, 4]`, `[7, 4, 7]`, `[4, 7]` and `[7, 9]`. In the second, every stretch has one song. There are 4 stretches of one entry, 3 of two, 2 of three and 1 of four.\n\nReturn 0 if there is no such stretch.\n\nLimits: `songs` has 0 to 200,000 entries, each a whole number from 1 to 1,000,000,000. `k` is from 1 to 200,000 and may be larger than the number of different songs. The answer can be as large as 20,000,100,000.",
+   "signatures": {
+    "python": "stretches(songs, k) -> int",
+    "java": "static long stretches(int[] songs, int k)",
+    "cpp": "long long stretches(const std::vector<int>& songs, int k)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       7,
+       4,
+       7,
+       9
+      ],
+      2
+     ],
+     "expected": 4
+    },
+    {
+     "args": [
+      [
+       5,
+       5,
+       5,
+       5
+      ],
+      1
+     ],
+     "expected": 10
+    },
+    {
+     "args": [
+      [
+       3,
+       8,
+       8,
+       3,
+       6
+      ],
+      3
+     ],
+     "expected": 3
+    },
+    {
+     "args": [
+      [
+       2,
+       1,
+       2
+      ],
+      3
+     ],
+     "expected": 0
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      [],
+      1
+     ],
+     "expected": 0
+    },
+    {
+     "args": [
+      [
+       1000000000
+      ],
+      1
+     ],
+     "expected": 1
+    },
+    {
+     "args": [
+      [
+       1000000000
+      ],
+      2
+     ],
+     "expected": 0
+    },
+    {
+     "args": [
+      [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      5
+     ],
+     "expected": 1
+    },
+    {
+     "args": [
+      [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      1
+     ],
+     "expected": 5
+    },
+    {
+     "args": [
+      [
+       1,
+       1,
+       2,
+       2,
+       1,
+       1
+      ],
+      2
+     ],
+     "expected": 12
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Counts different songs, not entries, and notices when a song has left a stretch completely",
+  "Counts every stretch that ends at a place, not only the longest or the shortest one",
+  "Uses a 64-bit number for the answer in Java and C++",
+  "Goes through the list a fixed number of times, whatever `k` is"
+ ]
+}

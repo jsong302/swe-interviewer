@@ -1,0 +1,1357 @@
+{
+ "id": "safe-whatever-trades",
+ "round": "live",
+ "title": "Safe whatever trades",
+ "about": "Write the check that lets an order out only if no later trades can break a position limit.",
+ "topics": [
+  "Data structures",
+  "Object-oriented design",
+  "Performance"
+ ],
+ "entry": {
+  "python": "LimitCheck",
+  "java_class": "LimitCheck"
+ },
+ "limit_ms": {
+  "python": 2000,
+  "java": 1000,
+  "cpp": 500
+ },
+ "starter": {
+  "python": "class LimitCheck:\n    def __init__(self, limits, positions):\n        pass\n\n    def send(self, id, symbol, side, size):\n        pass\n\n    def worst(self, name):\n        pass\n",
+  "java": "import java.util.*;\n\nclass LimitCheck {\n    LimitCheck(Map<String, Long> limits, Map<String, Long> positions) {\n    }\n\n    boolean send(long id, String symbol, String side, long size) {\n        return false;\n    }\n\n    long worst(String name) {\n        return 0;\n    }\n}\n",
+  "cpp": "#include <map>\n#include <string>\n#include <vector>\n\nclass LimitCheck {\npublic:\n    LimitCheck(const std::map<std::string, long long>& limits, const std::map<std::string, long long>& positions) {\n    }\n\n    bool send(long long id, const std::string& symbol, const std::string& side, long long size) {\n        return false;\n    }\n\n    long long worst(const std::string& name) {\n        return 0;\n    }\n};\n"
+ },
+ "stages": [
+  {
+   "title": "Before an order leaves",
+   "prompt": "Our position in a symbol is the number of shares we hold. It is negative if we sold more than we had. Each symbol has a limit: the position may not get further from 0 than that, in either direction.\n\nAn open order is one that was sent and may still trade. Any open order may trade completely, in part or not at all, and we never know which. So a new order must be safe whatever trades.\n\nCreate the check with `limits`, which maps every symbol to its limit, and `positions`, which maps symbols to the shares we hold at the start. A symbol that is missing in `positions` starts at 0.\n\n`worst(name)` returns how far from 0 the position in the symbol `name` can get, with the orders that are open now. If it can reach 50 and -70, the answer is 70.\n\n`send(id, symbol, side, size)` asks to send an order. `side` is `\"B\"` for buy or `\"S\"` for sell. Return `false` if the order would make `worst` of its symbol larger, and larger than the limit. The order is then forgotten. Otherwise return `true`, and the order is open.\n\nSo an order that does not make `worst` larger is always accepted, even if we are beyond the limit already. A position may be over its limit at the start.\n\nAll numbers are whole. Limits go from 0 to 100,000,000,000,000,000 (ten to the power 17). Starting positions go up to 1,000,000,000,000 in either direction, and later ones may go further. Sizes and ids go from 1 to 1,000,000,000,000. No two orders have the same id. Expect a few hundred calls.",
+   "signatures": {
+    "python": "LimitCheck(limits, positions); send(id, symbol, side, size) -> bool; worst(name) -> int",
+    "java": "LimitCheck(Map<String, Long> limits, Map<String, Long> positions); boolean send(long id, String symbol, String side, long size); long worst(String name)",
+    "cpp": "LimitCheck(const std::map<std::string, long long>& limits, const std::map<std::string, long long>& positions); bool send(long long id, const std::string& symbol, const std::string& side, long long size); long long worst(const std::string& name)"
+   },
+   "examples": [
+    {
+     "init": [
+      {
+       "ELM": 100
+      },
+      {
+       "ELM": 20
+      }
+     ],
+     "calls": [
+      [
+       "send",
+       [
+        1,
+        "ELM",
+        "B",
+        50
+       ]
+      ],
+      [
+       "worst",
+       [
+        "ELM"
+       ]
+      ],
+      [
+       "send",
+       [
+        2,
+        "ELM",
+        "S",
+        90
+       ]
+      ],
+      [
+       "worst",
+       [
+        "ELM"
+       ]
+      ],
+      [
+       "send",
+       [
+        3,
+        "ELM",
+        "B",
+        40
+       ]
+      ],
+      [
+       "send",
+       [
+        4,
+        "ELM",
+        "B",
+        30
+       ]
+      ],
+      [
+       "worst",
+       [
+        "ELM"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      70,
+      true,
+      70,
+      false,
+      true,
+      100
+     ]
+    },
+    {
+     "init": [
+      {
+       "ASH": 10,
+       "OAK": 10
+      },
+      {
+       "ASH": -15
+      }
+     ],
+     "calls": [
+      [
+       "worst",
+       [
+        "ASH"
+       ]
+      ],
+      [
+       "send",
+       [
+        1,
+        "ASH",
+        "S",
+        1
+       ]
+      ],
+      [
+       "send",
+       [
+        2,
+        "ASH",
+        "B",
+        30
+       ]
+      ],
+      [
+       "send",
+       [
+        3,
+        "ASH",
+        "B",
+        1
+       ]
+      ],
+      [
+       "send",
+       [
+        4,
+        "OAK",
+        "S",
+        11
+       ]
+      ],
+      [
+       "worst",
+       [
+        "OAK"
+       ]
+      ]
+     ],
+     "expected": [
+      15,
+      false,
+      true,
+      false,
+      false,
+      0
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [
+      {
+       "A": 0
+      },
+      {}
+     ],
+     "calls": [
+      [
+       "worst",
+       [
+        "A"
+       ]
+      ],
+      [
+       "send",
+       [
+        1,
+        "A",
+        "B",
+        1
+       ]
+      ],
+      [
+       "send",
+       [
+        2,
+        "A",
+        "S",
+        1
+       ]
+      ],
+      [
+       "worst",
+       [
+        "A"
+       ]
+      ]
+     ],
+     "expected": [
+      0,
+      false,
+      false,
+      0
+     ]
+    },
+    {
+     "init": [
+      {
+       "A": 5
+      },
+      {
+       "A": 5
+      }
+     ],
+     "calls": [
+      [
+       "send",
+       [
+        1,
+        "A",
+        "S",
+        10
+       ]
+      ],
+      [
+       "send",
+       [
+        2,
+        "A",
+        "S",
+        1
+       ]
+      ],
+      [
+       "send",
+       [
+        3,
+        "A",
+        "B",
+        1
+       ]
+      ],
+      [
+       "worst",
+       [
+        "A"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      false,
+      false,
+      5
+     ]
+    },
+    {
+     "init": [
+      {
+       "A": 10000000000000000
+      },
+      {
+       "A": -1000000000000
+      }
+     ],
+     "calls": [
+      [
+       "send",
+       [
+        1,
+        "A",
+        "S",
+        1000000000000
+       ]
+      ],
+      [
+       "send",
+       [
+        2,
+        "A",
+        "S",
+        1000000000000
+       ]
+      ],
+      [
+       "send",
+       [
+        3,
+        "A",
+        "B",
+        1000000000000
+       ]
+      ],
+      [
+       "worst",
+       [
+        "A"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      3000000000000
+     ]
+    },
+    {
+     "init": [
+      {
+       "A": 9
+      },
+      {}
+     ],
+     "calls": [
+      [
+       "send",
+       [
+        4294967297,
+        "A",
+        "B",
+        2
+       ]
+      ],
+      [
+       "send",
+       [
+        1,
+        "A",
+        "S",
+        3
+       ]
+      ],
+      [
+       "send",
+       [
+        1000000000000,
+        "A",
+        "B",
+        8
+       ]
+      ],
+      [
+       "worst",
+       [
+        "A"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      false,
+      3
+     ]
+    }
+   ],
+   "opening": "We hold 20 shares, and orders to buy 50 and to sell 90 are open. Where can our position end up?",
+   "hints": [
+    "Write down every position that is possible with two small open orders. Which of them decide the answer?",
+    "If a buy order and a sell order are open, can you count on both of them trading?",
+    "What do you need to keep for each symbol to answer `worst` without looking at single orders?"
+   ],
+   "probes": [
+    "Why is it wrong to treat an open buy and an open sell of the same size as nothing?",
+    "Your check says no, and the trader says the risk is imaginary. What do you answer?",
+    "Orders for the same symbol come from two threads at the same moment. What can go wrong?"
+   ]
+  },
+  {
+   "title": "Limits for groups",
+   "prompt": "Risk managers also limit groups of symbols, such as all banks or everything we trade.\n\nAdd `addGroup(name, symbols, limit)`. The total of a group is the sum, over its symbols, of the distance of each position from 0. If we hold 300 of one symbol and -200 of another, the total is 500.\n\n`worst(name)` now also takes the name of a group. It returns the largest total that the group can reach, with the orders that are open now.\n\n`send` must now respect the limit of the symbol and of every group that holds it. Return `false` if the order would make any of these `worst` values larger, and larger than its limit. A refused order leaves no trace anywhere.\n\nGroups can be added at any time. Positions and orders that are open at that moment count from the start. A new group may already be over its limit.\n\nA group has at least one symbol. They are all different, and all known from `limits`. No group has the name of a symbol or of another group. Group limits have the same bounds as before.\n\nThere are now up to 20,000 symbols and 20,000 groups. One group may hold all symbols, but a symbol is in at most 10 groups. Up to 100,000 orders are open at a time. `send` and `worst` must be fast. `addGroup` may take time for the symbols in the group.",
+   "signatures": {
+    "python": "addGroup(name, symbols, limit) -> None",
+    "java": "void addGroup(String name, List<String> symbols, long limit)",
+    "cpp": "void addGroup(const std::string& name, const std::vector<std::string>& symbols, long long limit)"
+   },
+   "examples": [
+    {
+     "init": [
+      {
+       "ELM": 100,
+       "OAK": 100
+      },
+      {
+       "ELM": 30,
+       "OAK": -40
+      }
+     ],
+     "calls": [
+      [
+       "addGroup",
+       [
+        "TREES",
+        [
+         "ELM",
+         "OAK"
+        ],
+        120
+       ]
+      ],
+      [
+       "worst",
+       [
+        "TREES"
+       ]
+      ],
+      [
+       "send",
+       [
+        1,
+        "ELM",
+        "B",
+        50
+       ]
+      ],
+      [
+       "send",
+       [
+        2,
+        "OAK",
+        "S",
+        1
+       ]
+      ],
+      [
+       "send",
+       [
+        3,
+        "OAK",
+        "B",
+        60
+       ]
+      ],
+      [
+       "worst",
+       [
+        "TREES"
+       ]
+      ],
+      [
+       "worst",
+       [
+        "OAK"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      70,
+      true,
+      false,
+      true,
+      120,
+      40
+     ]
+    },
+    {
+     "init": [
+      {
+       "ASH": 50,
+       "ELM": 50,
+       "OAK": 50
+      },
+      {}
+     ],
+     "calls": [
+      [
+       "send",
+       [
+        1,
+        "ASH",
+        "B",
+        20
+       ]
+      ],
+      [
+       "addGroup",
+       [
+        "HARD",
+        [
+         "ASH",
+         "OAK"
+        ],
+        40
+       ]
+      ],
+      [
+       "addGroup",
+       [
+        "ALL",
+        [
+         "OAK",
+         "ELM",
+         "ASH"
+        ],
+        45
+       ]
+      ],
+      [
+       "worst",
+       [
+        "HARD"
+       ]
+      ],
+      [
+       "send",
+       [
+        2,
+        "ELM",
+        "S",
+        30
+       ]
+      ],
+      [
+       "send",
+       [
+        3,
+        "OAK",
+        "S",
+        20
+       ]
+      ],
+      [
+       "send",
+       [
+        4,
+        "ELM",
+        "S",
+        10
+       ]
+      ],
+      [
+       "worst",
+       [
+        "ALL"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      null,
+      null,
+      20,
+      false,
+      true,
+      false,
+      40
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [
+      {
+       "A": 10,
+       "B": 10
+      },
+      {
+       "A": 5
+      }
+     ],
+     "calls": [
+      [
+       "send",
+       [
+        1,
+        "B",
+        "S",
+        7
+       ]
+      ],
+      [
+       "addGroup",
+       [
+        "G",
+        [
+         "A",
+         "B"
+        ],
+        4
+       ]
+      ],
+      [
+       "worst",
+       [
+        "G"
+       ]
+      ],
+      [
+       "send",
+       [
+        2,
+        "A",
+        "S",
+        10
+       ]
+      ],
+      [
+       "send",
+       [
+        3,
+        "A",
+        "S",
+        11
+       ]
+      ],
+      [
+       "send",
+       [
+        4,
+        "B",
+        "B",
+        8
+       ]
+      ],
+      [
+       "worst",
+       [
+        "G"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      null,
+      12,
+      true,
+      false,
+      false,
+      12
+     ]
+    },
+    {
+     "init": [
+      {
+       "A": 9,
+       "B": 9
+      },
+      {}
+     ],
+     "calls": [
+      [
+       "addGroup",
+       [
+        "G",
+        [
+         "A"
+        ],
+        9
+       ]
+      ],
+      [
+       "addGroup",
+       [
+        "H",
+        [
+         "A",
+         "B"
+        ],
+        5
+       ]
+      ],
+      [
+       "send",
+       [
+        1,
+        "A",
+        "B",
+        6
+       ]
+      ],
+      [
+       "worst",
+       [
+        "G"
+       ]
+      ],
+      [
+       "worst",
+       [
+        "H"
+       ]
+      ],
+      [
+       "send",
+       [
+        2,
+        "A",
+        "B",
+        5
+       ]
+      ],
+      [
+       "worst",
+       [
+        "G"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      false,
+      0,
+      0,
+      true,
+      5
+     ]
+    }
+   ],
+   "opening": "One order in one symbol arrives. Which of the numbers you keep can change, and by how much?",
+   "hints": [
+    "Can what trades in one symbol change what can trade in another? What does this say about the worst case of a group?",
+    "Your group holds 20,000 symbols and one new order arrives. How many of the terms of the sum are different?",
+    "Compare the change in `worst` of the symbol with the change in `worst` of a group that holds it.",
+    "Do all the checks before you change anything. Then a refused order leaves nothing to clean up."
+   ],
+   "probes": [
+    "How is the limit of a single symbol different from the limit of a group in your code?",
+    "Another desk wants the group total to be the sum of the signed positions instead. What changes?",
+    "After a day of updates, how do you know that your totals are still right?",
+    "What does it cost to add a group that holds all symbols in the middle of the day?"
+   ]
+  },
+  {
+   "title": "While orders are open",
+   "prompt": "Now the day goes on while orders are open. Add three methods.\n\n`fill(id, size)`: `size` shares of the order have traded. Our position changes by that amount, and the rest of the order stays open. An order can trade in several steps. An open order never trades more than is left of it.\n\n`cancel(id)`: whatever is left of the order can no longer trade.\n\n`fill` and `cancel` do nothing if the order is not open now: because `send` refused it, because it was cancelled, or because all of it has traded.\n\n`setLimit(name, limit)` changes the limit of a symbol or a group. The new limit may be lower than `worst` is now. Open orders stay open, and nothing else happens. From now on, `send` uses the new limit, with the same rule as before. An order that makes no `worst` value larger is still accepted.\n\nThe amounts of the last stage still apply. There are at most 200,000 calls in total, also counting those for finished orders. All three methods are called as often as `send` and must be as fast.",
+   "signatures": {
+    "python": "fill(id, size) -> None; cancel(id) -> None; setLimit(name, limit) -> None",
+    "java": "void fill(long id, long size); void cancel(long id); void setLimit(String name, long limit)",
+    "cpp": "void fill(long long id, long long size); void cancel(long long id); void setLimit(const std::string& name, long long limit)"
+   },
+   "examples": [
+    {
+     "init": [
+      {
+       "ELM": 100
+      },
+      {}
+     ],
+     "calls": [
+      [
+       "send",
+       [
+        1,
+        "ELM",
+        "B",
+        80
+       ]
+      ],
+      [
+       "send",
+       [
+        2,
+        "ELM",
+        "S",
+        100
+       ]
+      ],
+      [
+       "worst",
+       [
+        "ELM"
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        50
+       ]
+      ],
+      [
+       "worst",
+       [
+        "ELM"
+       ]
+      ],
+      [
+       "send",
+       [
+        3,
+        "ELM",
+        "S",
+        50
+       ]
+      ],
+      [
+       "fill",
+       [
+        2,
+        100
+       ]
+      ],
+      [
+       "worst",
+       [
+        "ELM"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "worst",
+       [
+        "ELM"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      100,
+      null,
+      80,
+      true,
+      null,
+      100,
+      null,
+      100
+     ]
+    },
+    {
+     "init": [
+      {
+       "ASH": 50,
+       "OAK": 50
+      },
+      {
+       "OAK": 10
+      }
+     ],
+     "calls": [
+      [
+       "addGroup",
+       [
+        "TREES",
+        [
+         "ASH",
+         "OAK"
+        ],
+        60
+       ]
+      ],
+      [
+       "send",
+       [
+        1,
+        "ASH",
+        "S",
+        40
+       ]
+      ],
+      [
+       "setLimit",
+       [
+        "TREES",
+        30
+       ]
+      ],
+      [
+       "worst",
+       [
+        "TREES"
+       ]
+      ],
+      [
+       "send",
+       [
+        2,
+        "OAK",
+        "B",
+        1
+       ]
+      ],
+      [
+       "send",
+       [
+        3,
+        "OAK",
+        "S",
+        20
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "send",
+       [
+        4,
+        "OAK",
+        "B",
+        15
+       ]
+      ],
+      [
+       "worst",
+       [
+        "TREES"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      true,
+      null,
+      50,
+      false,
+      true,
+      null,
+      null,
+      true,
+      25
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [
+      {
+       "A": 10
+      },
+      {}
+     ],
+     "calls": [
+      [
+       "send",
+       [
+        1,
+        "A",
+        "B",
+        11
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        5
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "worst",
+       [
+        "A"
+       ]
+      ],
+      [
+       "send",
+       [
+        2,
+        "A",
+        "B",
+        6
+       ]
+      ],
+      [
+       "fill",
+       [
+        2,
+        2
+       ]
+      ],
+      [
+       "cancel",
+       [
+        2
+       ]
+      ],
+      [
+       "fill",
+       [
+        2,
+        4
+       ]
+      ],
+      [
+       "worst",
+       [
+        "A"
+       ]
+      ]
+     ],
+     "expected": [
+      false,
+      null,
+      null,
+      0,
+      true,
+      null,
+      null,
+      null,
+      2
+     ]
+    },
+    {
+     "init": [
+      {
+       "A": 10
+      },
+      {
+       "A": -8
+      }
+     ],
+     "calls": [
+      [
+       "send",
+       [
+        1,
+        "A",
+        "B",
+        8
+       ]
+      ],
+      [
+       "worst",
+       [
+        "A"
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        3
+       ]
+      ],
+      [
+       "worst",
+       [
+        "A"
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        5
+       ]
+      ],
+      [
+       "worst",
+       [
+        "A"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "worst",
+       [
+        "A"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      8,
+      null,
+      5,
+      null,
+      0,
+      null,
+      0
+     ]
+    },
+    {
+     "init": [
+      {
+       "A": 10,
+       "B": 10
+      },
+      {}
+     ],
+     "calls": [
+      [
+       "addGroup",
+       [
+        "G",
+        [
+         "A",
+         "B"
+        ],
+        10
+       ]
+      ],
+      [
+       "send",
+       [
+        1,
+        "A",
+        "B",
+        10
+       ]
+      ],
+      [
+       "send",
+       [
+        2,
+        "A",
+        "S",
+        10
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        10
+       ]
+      ],
+      [
+       "worst",
+       [
+        "G"
+       ]
+      ],
+      [
+       "send",
+       [
+        3,
+        "B",
+        "S",
+        1
+       ]
+      ],
+      [
+       "fill",
+       [
+        2,
+        10
+       ]
+      ],
+      [
+       "worst",
+       [
+        "G"
+       ]
+      ],
+      [
+       "send",
+       [
+        4,
+        "B",
+        "S",
+        10
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      true,
+      true,
+      null,
+      10,
+      false,
+      null,
+      0,
+      true
+     ]
+    },
+    {
+     "init": [
+      {
+       "A": 10
+      },
+      {
+       "A": -10
+      }
+     ],
+     "calls": [
+      [
+       "send",
+       [
+        1,
+        "A",
+        "B",
+        4
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        4
+       ]
+      ],
+      [
+       "fill",
+       [
+        1,
+        1
+       ]
+      ],
+      [
+       "worst",
+       [
+        "A"
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "worst",
+       [
+        "A"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      null,
+      null,
+      6,
+      null,
+      6
+     ]
+    },
+    {
+     "init": [
+      {
+       "A": 3000000000000
+      },
+      {
+       "A": 1000000000000
+      }
+     ],
+     "calls": [
+      [
+       "send",
+       [
+        4294967297,
+        "A",
+        "B",
+        1000000000000
+       ]
+      ],
+      [
+       "send",
+       [
+        1,
+        "A",
+        "S",
+        1
+       ]
+      ],
+      [
+       "fill",
+       [
+        4294967297,
+        1000000000000
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "worst",
+       [
+        "A"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      null,
+      null,
+      2000000000000
+     ]
+    }
+   ],
+   "opening": "A buy order trades completely. Which of the positions that were possible before are still possible now?",
+   "hints": [
+    "Follow one order that trades in two steps and is then cancelled. Write down everything you keep after each call.",
+    "A fill does two things to one symbol at the same moment. Try to treat it as one change and not as two.",
+    "You already have a way to carry a change of one symbol into its groups. Can the new methods use it too?"
+   ],
+   "probes": [
+    "Can a trade ever make `worst` larger? Convince me.",
+    "A limit is cut below `worst`. Which open orders would you cancel first, and who decides?",
+    "A cancel request is on its way to the exchange. When may you stop counting the order?",
+    "A strategy asks for the largest size that it could buy now. How would you answer?"
+   ]
+  }
+ ],
+ "checklist": [
+  "Gives the highest and the lowest possible position, and says that everything in between is not needed",
+  "Does not let open buys and open sells cancel each other out",
+  "Keeps the check of the order apart from recording it, so that a refusal changes nothing",
+  "Explains why the worst cases of the symbols in a group can simply be added",
+  "Updates a group by the change in one symbol instead of adding up the group again",
+  "Handles an order that is allowed because it makes nothing worse",
+  "Uses one path for every change to a symbol, including trades and cancels",
+  "Follows an order that trades in part and is then cancelled",
+  {
+   "point": "Uses 64-bit whole numbers, and checks that a group total still fits",
+   "languages": [
+    "java",
+    "cpp"
+   ]
+  }
+ ]
+}

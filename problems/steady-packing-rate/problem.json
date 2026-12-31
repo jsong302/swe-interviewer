@@ -1,0 +1,240 @@
+{
+ "id": "steady-packing-rate",
+ "round": "test",
+ "level": 1,
+ "classic": true,
+ "title": "Steady packing rate",
+ "about": "Set a machine as slow as possible and still finish every batch in time.",
+ "topics": [
+  "Algorithms",
+  "Performance",
+  "Numbers and rounding"
+ ],
+ "entry": {
+  "python": "lowest_rate",
+  "java_class": "SteadyPackingRate",
+  "java_method": "lowestRate"
+ },
+ "limit_ms": {
+  "python": 3000,
+  "java": 500,
+  "cpp": 500
+ },
+ "starter": {
+  "python": "def lowest_rate(sizes, arrivals, deadline):\n    pass\n",
+  "java": "import java.util.*;\n\nclass SteadyPackingRate {\n    static int lowestRate(int[] sizes, long[] arrivals, long deadline) {\n        return 0;\n    }\n}\n",
+  "cpp": "#include <vector>\n\nint lowestRate(const std::vector<int>& sizes, const std::vector<long long>& arrivals, long long deadline) {\n    return 0;\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Steady packing rate",
+   "prompt": "A machine packs parts, one batch after another. Before it starts, you set its rate: the most parts it can pack in one minute. The rate is a whole number, at least 1, and cannot be changed later. A slower machine wears out less. Write `lowest_rate(sizes, arrivals, deadline)` (`lowestRate` in Java and C++), which returns the lowest rate that finishes every batch in time.\n\nBatch `i` has `sizes[i]` parts and arrives after `arrivals[i]` minutes have passed. The machine takes the batches in the order of the list. It cannot start a batch before it arrives, so it may have to wait.\n\nIn any one minute the machine works on one batch only. If fewer parts are left in the batch than the rate allows, the rest of that minute is lost. The next batch starts in the next minute at the earliest.\n\nEvery batch must be finished when `deadline` minutes have passed. Finishing exactly then is in time. Return -1 if no rate is high enough.\n\nIn the first example, a rate of 4 needs 2 minutes for the first batch and 1 for the second. The machine then waits until 4 minutes have passed, and needs 2 more minutes. That is 6, which is too late. A rate of 5 finishes after 5 minutes.\n\nLimits: there are 1 to 50,000 batches, and `sizes` and `arrivals` have the same length. Sizes are from 1 to 2,000,000,000. Arrivals are from 0 to 1,000,000,000,000 and never decrease along the list. `deadline` is from 1 to 1,000,000,000,000.",
+   "signatures": {
+    "python": "lowest_rate(sizes, arrivals, deadline) -> int",
+    "java": "static int lowestRate(int[] sizes, long[] arrivals, long deadline)",
+    "cpp": "int lowestRate(const std::vector<int>& sizes, const std::vector<long long>& arrivals, long long deadline)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       7,
+       3,
+       5
+      ],
+      [
+       0,
+       0,
+       4
+      ],
+      5
+     ],
+     "expected": 5
+    },
+    {
+     "args": [
+      [
+       9,
+       9,
+       9
+      ],
+      [
+       0,
+       0,
+       0
+      ],
+      4
+     ],
+     "expected": 9
+    },
+    {
+     "args": [
+      [
+       4,
+       4
+      ],
+      [
+       0,
+       6
+      ],
+      6
+     ],
+     "expected": -1
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      [
+       1
+      ],
+      [
+       0
+      ],
+      1
+     ],
+     "expected": 1
+    },
+    {
+     "args": [
+      [
+       1
+      ],
+      [
+       5
+      ],
+      5
+     ],
+     "expected": -1
+    },
+    {
+     "args": [
+      [
+       6
+      ],
+      [
+       2
+      ],
+      4
+     ],
+     "expected": 3
+    },
+    {
+     "args": [
+      [
+       2000000000
+      ],
+      [
+       0
+      ],
+      1
+     ],
+     "expected": 2000000000
+    },
+    {
+     "args": [
+      [
+       2000000000,
+       2000000000
+      ],
+      [
+       0,
+       0
+      ],
+      1
+     ],
+     "expected": -1
+    },
+    {
+     "args": [
+      [
+       2000000000,
+       2000000000,
+       2000000000
+      ],
+      [
+       0,
+       0,
+       0
+      ],
+      6000000000
+     ],
+     "expected": 1
+    },
+    {
+     "args": [
+      [
+       2000000000,
+       2000000000,
+       2000000000
+      ],
+      [
+       0,
+       0,
+       0
+      ],
+      5999999999
+     ],
+     "expected": 2
+    },
+    {
+     "args": [
+      [
+       1999999999,
+       2000000000
+      ],
+      [
+       0,
+       1
+      ],
+      2
+     ],
+     "expected": 2000000000
+    },
+    {
+     "args": [
+      [
+       1
+      ],
+      [
+       1000000000000
+      ],
+      1000000000000
+     ],
+     "expected": -1
+    },
+    {
+     "args": [
+      [
+       1
+      ],
+      [
+       10000
+      ],
+      10001
+     ],
+     "expected": 1
+    },
+    {
+     "args": [
+      [
+       16777217
+      ],
+      [
+       0
+      ],
+      1
+     ],
+     "expected": 16777217
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Rounds each batch up to whole minutes, instead of dividing the total number of parts by the time",
+  "Waits for a batch that has not arrived, and does not count that time as work",
+  "Tells apart a deadline that no rate can meet and one that only the highest useful rate meets",
+  "Tries few rates, however large the batches are",
+  "Keeps minutes in 64 bits, and does not overflow when rounding up or when choosing the next rate"
+ ]
+}

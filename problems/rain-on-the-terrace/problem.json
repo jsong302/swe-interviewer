@@ -1,0 +1,424 @@
+{
+ "id": "rain-on-the-terrace",
+ "round": "test",
+ "level": 2,
+ "classic": true,
+ "title": "Rain on the terrace",
+ "about": "Work out how much rain water stays on an uneven terrace.",
+ "topics": [
+  "Algorithms",
+  "Data structures",
+  "Performance"
+ ],
+ "entry": {
+  "python": "held_water",
+  "java_class": "RainOnTheTerrace",
+  "java_method": "heldWater"
+ },
+ "limit_ms": {
+  "python": 4000,
+  "java": 1000,
+  "cpp": 500
+ },
+ "starter": {
+  "python": "def held_water(heights, drains):\n    pass\n",
+  "java": "import java.util.*;\n\nclass RainOnTheTerrace {\n    static long heldWater(int[][] heights, int[][] drains) {\n        return 0;\n    }\n}\n",
+  "cpp": "#include <array>\n#include <vector>\n\nlong long heldWater(const std::vector<std::vector<int>>& heights, const std::vector<std::array<int, 2>>& drains) {\n    return 0;\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Rain on the terrace",
+   "prompt": "A terrace is a grid of square tiles, each at its own height. It rains for so long that more rain changes nothing. Write `held_water(heights, drains)` (`heldWater` in Java and C++), which returns how much water then stands on the terrace.\n\n`heights[r][c]` is the height of the tile in row `r` and column `c`. Water flows from a tile to any of the four tiles that share a side with it, whenever the water there stands lower. It never flows across a corner. Water that flows over the outer edge of the terrace is lost. Everything outside is lower than every tile.\n\nEach row of `drains` is `[r, c]`, a tile with a drain. All water that reaches this tile is lost, so none ever stands on it. The drain does not change the height of the tile.\n\nOne unit of water covers one tile to a depth of 1. Return the total number of units.\n\nIn the first example, water in the middle rises to 4 and then runs out over the tile of height 4. It is 3 deep on one tile and 2 deep on the other. The second example has a drain on the tile of height 2, so the water next to it rises only to 2.\n\nLimits: 1 to 400 rows and 1 to 400 columns, and every row has the same length. Heights are whole numbers from 0 to 1,000,000,000. There may be no drains. Every drain is inside the grid, possibly on its edge, and no drain is listed twice.",
+   "signatures": {
+    "python": "held_water(heights, drains) -> int",
+    "java": "static long heldWater(int[][] heights, int[][] drains)",
+    "cpp": "long long heldWater(const std::vector<std::vector<int>>& heights, const std::vector<std::array<int, 2>>& drains)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       [
+        5,
+        5,
+        5,
+        5
+       ],
+       [
+        5,
+        1,
+        2,
+        5
+       ],
+       [
+        5,
+        5,
+        4,
+        5
+       ]
+      ],
+      []
+     ],
+     "expected": 5
+    },
+    {
+     "args": [
+      [
+       [
+        5,
+        5,
+        5,
+        5
+       ],
+       [
+        5,
+        1,
+        2,
+        5
+       ],
+       [
+        5,
+        5,
+        4,
+        5
+       ]
+      ],
+      [
+       [
+        1,
+        2
+       ]
+      ]
+     ],
+     "expected": 1
+    },
+    {
+     "args": [
+      [
+       [
+        3,
+        3,
+        3
+       ],
+       [
+        3,
+        0,
+        3
+       ],
+       [
+        3,
+        3,
+        0
+       ]
+      ],
+      []
+     ],
+     "expected": 3
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      [
+       [
+        7
+       ]
+      ],
+      []
+     ],
+     "expected": 0
+    },
+    {
+     "args": [
+      [
+       [
+        7
+       ]
+      ],
+      [
+       [
+        0,
+        0
+       ]
+      ]
+     ],
+     "expected": 0
+    },
+    {
+     "args": [
+      [
+       [
+        3,
+        0,
+        3,
+        0,
+        3
+       ]
+      ],
+      []
+     ],
+     "expected": 0
+    },
+    {
+     "args": [
+      [
+       [
+        0,
+        9
+       ],
+       [
+        9,
+        0
+       ]
+      ],
+      []
+     ],
+     "expected": 0
+    },
+    {
+     "args": [
+      [
+       [
+        1000000000,
+        1000000000,
+        1000000000,
+        1000000000,
+        1000000000
+       ],
+       [
+        1000000000,
+        0,
+        0,
+        0,
+        1000000000
+       ],
+       [
+        1000000000,
+        0,
+        0,
+        0,
+        1000000000
+       ],
+       [
+        1000000000,
+        0,
+        0,
+        0,
+        1000000000
+       ],
+       [
+        1000000000,
+        1000000000,
+        1000000000,
+        1000000000,
+        1000000000
+       ]
+      ],
+      []
+     ],
+     "expected": 9000000000
+    },
+    {
+     "args": [
+      [
+       [
+        1000000000,
+        1000000000,
+        1000000000,
+        1000000000,
+        1000000000
+       ],
+       [
+        1000000000,
+        0,
+        0,
+        0,
+        1000000000
+       ],
+       [
+        1000000000,
+        0,
+        0,
+        0,
+        1000000000
+       ],
+       [
+        1000000000,
+        0,
+        0,
+        0,
+        1000000000
+       ],
+       [
+        1000000000,
+        1000000000,
+        1000000000,
+        1000000000,
+        1000000000
+       ]
+      ],
+      [
+       [
+        2,
+        2
+       ]
+      ]
+     ],
+     "expected": 0
+    },
+    {
+     "args": [
+      [
+       [
+        9,
+        9,
+        9,
+        9,
+        9
+       ],
+       [
+        9,
+        1,
+        6,
+        1,
+        9
+       ],
+       [
+        9,
+        9,
+        9,
+        1,
+        9
+       ],
+       [
+        9,
+        1,
+        1,
+        1,
+        9
+       ],
+       [
+        9,
+        3,
+        9,
+        9,
+        9
+       ]
+      ],
+      []
+     ],
+     "expected": 15
+    },
+    {
+     "args": [
+      [
+       [
+        4,
+        4,
+        4
+       ],
+       [
+        4,
+        0,
+        4
+       ],
+       [
+        4,
+        4,
+        4
+       ]
+      ],
+      [
+       [
+        0,
+        1
+       ]
+      ]
+     ],
+     "expected": 4
+    },
+    {
+     "args": [
+      [
+       [
+        9,
+        9,
+        9
+       ],
+       [
+        9,
+        0,
+        9
+       ],
+       [
+        9,
+        0,
+        9
+       ],
+       [
+        9,
+        9,
+        9
+       ]
+      ],
+      []
+     ],
+     "expected": 18
+    },
+    {
+     "args": [
+      [
+       [
+        9,
+        9,
+        9,
+        9,
+        9
+       ],
+       [
+        9,
+        0,
+        0,
+        0,
+        9
+       ],
+       [
+        9,
+        9,
+        9,
+        9,
+        9
+       ]
+      ],
+      []
+     ],
+     "expected": 27
+    },
+    {
+     "args": [
+      [
+       [
+        3
+       ],
+       [
+        0
+       ],
+       [
+        3
+       ]
+      ],
+      []
+     ],
+     "expected": 0
+    }
+   ]
+  }
+ ],
+ "checklist": [
+  "Finds the water level from the lowest way out, not from the highest tile in each of four directions",
+  "Carries the water level along a route, not only the height of the last tile",
+  "Lets a drain lower the water around it, and keeps water that lies below the height of the drain",
+  "Settles each tile once, even when the way out is long and winding",
+  "Adds the total up in 64 bits"
+ ]
+}
