@@ -88,7 +88,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -102,4 +102,4 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - run: python run.py check --shard ${{ matrix.shard }}/3
+      - run: python run.py check --shard ${{ matrix.shard }}/5
