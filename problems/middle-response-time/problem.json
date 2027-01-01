@@ -15,8 +15,8 @@
  },
  "limit_ms": {
   "python": 8000,
-  "java": 1000,
-  "cpp": 500
+  "java": 700,
+  "cpp": 300
  },
  "starter": {
   "python": "class ResponseTimes:\n    def __init__(self):\n        pass\n\n    def add(self, time):\n        pass\n\n    def middle(self):\n        pass\n",

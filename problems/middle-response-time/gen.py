@@ -52,14 +52,17 @@ def large(stage, rng):
         total = 16_002
     for _ in range(45_000):
         add()
-    for _ in range(20_000):
+    for i in range(20_000):
         remove()
         if stage == 2:
             calls.append(["middle", []])
             add()
             calls.append(["middle", []])
         else:
-            calls += [["valueAt", [rng.randint(1, total)]] for _ in range(3)]
+            # From one end of the order to the other and back, so that no walk from the last answer is short.
+            edge = total // 50
+            calls += [["valueAt", [rng.randint(1, edge)]], ["valueAt", [total - rng.randint(0, edge)]]]
+            calls.append(["valueAt", [rng.randint(1, edge if i % 2 else total)]])
     if stage == 3:
         calls.append(["middle", []])
     return {"init": [], "calls": calls}
