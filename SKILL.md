@@ -1,6 +1,6 @@
 ---
 name: swe-interviewer
-description: Opens a mock software engineering interview in the user's browser, with an editor, hidden tests, an interviewer and a scored review. Use when the user wants a mock interview, interview practice, a timed coding test, a system design or code review drill, questions about Java, Python or C++, practice with an AI-assisted coding round, or gives a question they want to be interviewed on.
+description: Opens a mock software engineering interview in the user's browser, with an editor, hidden tests, an interviewer and a scored review. Use when the user wants a mock interview, interview practice, a timed coding test, a system design or code review drill, questions about Java, Python or C++, a discussion about building software, practice with an AI-assisted coding round, or gives a question they want to be interviewed on.
 ---
 
 # swe-interviewer
