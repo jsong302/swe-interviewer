@@ -84,6 +84,8 @@ keeps the work, as closing the tab does.
 3. **A Discussion round,** see below. The owner moved it forward on 2027-01-01.
 4. **16 more:** 6 debug and review, 6 system design, 4 AI-assisted.
 
+All four batches were built by 2027-01-01: 172 questions in all.
+
 Well-known questions may come from any public list, with or without a licence. They are told in our own words, with our own tests and
 answers. Text and code are copied only where the licence allows it, and then credited.
 
