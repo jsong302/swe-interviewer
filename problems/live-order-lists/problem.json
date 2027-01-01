@@ -1,0 +1,36 @@
+{
+ "id": "live-order-lists",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "explain",
+ "title": "Live order lists",
+ "classic": true,
+ "about": "Judge how a busy service stores its live orders, and say what each of its steps costs.",
+ "topics": [
+  "Python",
+  "Data structures",
+  "Performance"
+ ],
+ "prompt": "This class holds the live orders of a trading service. It works, but it gets slower during the day. In the afternoon there are 100,000 open orders, a million order ids in `seen`, and 3,000 different prices in `prices`. Several thousand calls arrive every second, spread over all the methods.\n\nGo through the six attributes. For each one, say what the methods do with it and what that costs as it grows. Which built-in or standard library container would you use instead, what would each step cost then, and why? Is there an attribute that you would leave as it is?\n\nOrder ids are whole numbers, and no two orders are equal. You may change how the methods work, but not what they return.",
+ "opening": "Start with `cancel`. What does Python do, step by step, to cancel an order in the middle of 100,000?",
+ "hints": [
+  "For each attribute, write down the questions that the methods ask it: is this in there, which is first, which is smallest, which lie between two values?",
+  "A list keeps its entries in sequence, without gaps. What must happen to the others when one leaves the front?",
+  "`next_to_expire` needs only the smallest entry. Does everything else have to be in order for that?"
+ ],
+ "probes": [
+  "What does a lookup by id cost in the worst case, and what would have to go wrong for that to happen?",
+  "An order is cancelled an hour before it expires. What happens to its entry in `expiries` in your version?",
+  "Putting a new value into the middle of a sorted list still moves many entries. Why can that be good enough for the prices?",
+  "How would you show which of these lines costs the most in the running service?"
+ ],
+ "checklist": [
+  "Says that searching a list by value looks at the entries one by one, and finds both open orders and ids seen before by hash, for example with a dict and a set, or with one dict for both",
+  "Says that `pop(0)` moves every remaining entry, and uses a deque for the messages to send",
+  "Uses `heapq` for the expiry times, with a cost that grows with the logarithm of the size, and says that the list is then not fully sorted",
+  "Keeps the prices in a sorted list with `bisect`, and says that finding is fast while inserting still moves entries",
+  "Leaves `fills` as a list, because adding at the end is cheap on average"
+ ]
+}

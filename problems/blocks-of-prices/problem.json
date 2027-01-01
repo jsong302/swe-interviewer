@@ -1,0 +1,613 @@
+{
+ "id": "blocks-of-prices",
+ "round": "language",
+ "kind": "code",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Blocks of prices",
+ "about": "Complete a small class that looks after a block of prices in memory taken from a pool.",
+ "classic": true,
+ "topics": [
+  "C++",
+  "Object-oriented design",
+  "Performance"
+ ],
+ "entry": {
+  "java_class": "BlockTest"
+ },
+ "starter": {
+  "cpp": "#include <algorithm>\n#include <deque>\n#include <set>\n#include <utility>\n#include <vector>\n\n// Given: the memory pool. Leave this part as it is.\nclass Memory {\npublic:\n    // Room for `count` prices. For a count of 0 it returns a null pointer.\n    int* take(int count) {\n        if (count == 0) return nullptr;\n        int* prices = all_.emplace_back(count).data();\n        out_.insert(prices);\n        ++takes_;\n        return prices;\n    }\n    // A null pointer is ignored. Giving the same memory back twice is a fault.\n    void giveBack(int* prices) {\n        if (prices != nullptr && out_.erase(prices) == 0) ++faults_;\n    }\n    int takes() const { return takes_; }\n    int out() const { return static_cast<int>(out_.size()); }\n    int faults() const { return faults_; }\n\nprivate:\n    std::deque<std::vector<int>> all_;\n    std::set<int*> out_;  // not given back yet\n    int takes_ = 0;\n    int faults_ = 0;\n};\n\n// Yours to complete.\nclass PriceBlock {\npublic:\n    PriceBlock(Memory& memory, const std::vector<int>& prices)\n        : memory_(&memory),\n          size_(static_cast<int>(prices.size())),\n          prices_(memory.take(size_)) {\n        std::copy(prices.begin(), prices.end(), prices_);\n    }\n\n    int size() const { return size_; }\n    int at(int place) const { return prices_[place]; }\n    void set(int place, int price) { prices_[place] = price; }\n\nprivate:\n    Memory* memory_;\n    int size_;\n    int* prices_;\n};\n\n// Given: the tests call this class. It starts with one block for each list of prices.\nclass BlockTest {\npublic:\n    explicit BlockTest(const std::vector<std::vector<int>>& lists) {\n        blocks_.reserve(32);\n        for (const std::vector<int>& prices : lists) blocks_.emplace_back(memory_, prices);\n    }\n    void set(int block, int place, int price) { blocks_.at(block).set(place, price); }\n\n    void copyNew(int from) { blocks_.push_back(std::as_const(blocks_.at(from))); }\n    void copyOver(int from, int to) { blocks_.at(to) = std::as_const(blocks_.at(from)); }\n\n    void moveNew(int from) { moving([&] { blocks_.push_back(std::move(blocks_.at(from))); }); }\n    void moveOver(int from, int to) { moving([&] { blocks_.at(to) = std::move(blocks_.at(from)); }); }\n    void grow() { moving([&] { blocks_.reserve(blocks_.capacity() + 1); }); }\n\n    std::vector<std::vector<int>> prices() const {\n        std::vector<std::vector<int>> all;\n        for (const PriceBlock& block : blocks_) {\n            std::vector<int>& list = all.emplace_back();\n            for (int place = 0; place < block.size(); ++place) list.push_back(block.at(place));\n        }\n        return all;\n    }\n    // Destroys all blocks. Then: memory not given back, memory given back twice, memory taken by moves.\n    std::vector<int> finish() {\n        blocks_.clear();\n        return {memory_.out(), memory_.faults(), takenByMoves_};\n    }\n\nprivate:\n    template <class Step> void moving(Step step) {\n        const int before = memory_.takes();\n        step();\n        takenByMoves_ += memory_.takes() - before;\n    }\n\n    Memory memory_;\n    std::vector<PriceBlock> blocks_;\n    int takenByMoves_ = 0;\n};\n"
+ },
+ "stages": [
+  {
+   "title": "Blocks of prices",
+   "prompt": "A strategy keeps its recent prices in blocks. Each `PriceBlock` takes raw memory for its prices from a memory pool. The class is not complete: it never gives memory back, and two blocks can end up sharing the same prices.\n\nComplete `PriceBlock`, and keep the raw pointer: use no container or smart pointer inside the class. These rules must hold:\n\nEvery piece of memory goes back to the pool exactly once, with `memory_->giveBack(prices_)`, at the latest when all blocks are destroyed.\n\nA copy has the same prices in memory of its own. A later change to one of the two does not change the other.\n\nA move takes no new memory from the pool, and leaves the source with a size of 0. This also holds when a full `std::vector<PriceBlock>` carries its blocks over to a larger place.\n\nCopying or moving a block onto itself changes none of its prices.\n\nA block has 0 to 100 prices, from 1 to 1,000,000. There are at most 30 blocks.\n\nThe pool, and the class `BlockTest` that the tests call, are given in the code. `copyNew` and `moveNew` make a new block at the end of the list from block `from`. `copyOver` and `moveOver` replace block `to`. `grow` makes the list carry its blocks over. `prices` lists the prices in every block. `finish` destroys all blocks, and returns three numbers: the pieces of memory that never came back, those given back twice, and those taken by moves. All three should be 0.",
+   "signatures": {
+    "cpp": "class PriceBlock {\n    PriceBlock(Memory& memory, const std::vector<int>& prices);\n    int size() const;\n    int at(int place) const;\n    void set(int place, int price);\n    // and whatever else the rules need\n};\n\n// Given in BlockTest:\nvoid set(int block, int place, int price)\nvoid copyNew(int from)\nvoid copyOver(int from, int to)\nvoid moveNew(int from)\nvoid moveOver(int from, int to)\nvoid grow()\nstd::vector<std::vector<int>> prices() const\nstd::vector<int> finish()"
+   },
+   "examples": [
+    {
+     "init": [
+      [
+       [
+        10,
+        20
+       ],
+       [
+        30
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "copyNew",
+       [
+        0
+       ]
+      ],
+      [
+       "set",
+       [
+        0,
+        1,
+        25
+       ]
+      ],
+      [
+       "prices",
+       []
+      ],
+      [
+       "finish",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       [
+        10,
+        25
+       ],
+       [
+        30
+       ],
+       [
+        10,
+        20
+       ]
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       [
+        10,
+        20
+       ],
+       [
+        30
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "moveOver",
+       [
+        0,
+        1
+       ]
+      ],
+      [
+       "prices",
+       []
+      ],
+      [
+       "finish",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      [
+       [],
+       [
+        10,
+        20
+       ]
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       [
+        10
+       ],
+       [
+        30
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "grow",
+       []
+      ],
+      [
+       "prices",
+       []
+      ],
+      [
+       "finish",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      [
+       [
+        10
+       ],
+       [
+        30
+       ]
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [
+      [
+       [
+        10,
+        20
+       ],
+       [
+        30
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "copyOver",
+       [
+        0,
+        1
+       ]
+      ],
+      [
+       "set",
+       [
+        1,
+        0,
+        11
+       ]
+      ],
+      [
+       "prices",
+       []
+      ],
+      [
+       "finish",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       [
+        10,
+        20
+       ],
+       [
+        11,
+        20
+       ]
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       [
+        10,
+        20
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "copyOver",
+       [
+        0,
+        0
+       ]
+      ],
+      [
+       "prices",
+       []
+      ],
+      [
+       "moveOver",
+       [
+        0,
+        0
+       ]
+      ],
+      [
+       "prices",
+       []
+      ],
+      [
+       "finish",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      [
+       [
+        10,
+        20
+       ]
+      ],
+      null,
+      [
+       [
+        10,
+        20
+       ]
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       [
+        10,
+        20
+       ],
+       [
+        30
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "moveNew",
+       [
+        0
+       ]
+      ],
+      [
+       "prices",
+       []
+      ],
+      [
+       "finish",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      [
+       [],
+       [
+        30
+       ],
+       [
+        10,
+        20
+       ]
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       [],
+       [
+        7
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "copyNew",
+       [
+        0
+       ]
+      ],
+      [
+       "moveOver",
+       [
+        0,
+        1
+       ]
+      ],
+      [
+       "copyOver",
+       [
+        1,
+        0
+       ]
+      ],
+      [
+       "prices",
+       []
+      ],
+      [
+       "finish",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       [],
+       [],
+       []
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       [
+        5,
+        6
+       ],
+       [
+        7,
+        8,
+        9
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "moveNew",
+       [
+        0
+       ]
+      ],
+      [
+       "copyNew",
+       [
+        0
+       ]
+      ],
+      [
+       "copyOver",
+       [
+        1,
+        0
+       ]
+      ],
+      [
+       "set",
+       [
+        1,
+        2,
+        4
+       ]
+      ],
+      [
+       "prices",
+       []
+      ],
+      [
+       "finish",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      [
+       [
+        7,
+        8,
+        9
+       ],
+       [
+        7,
+        8,
+        4
+       ],
+       [
+        5,
+        6
+       ],
+       []
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       [
+        5
+       ],
+       [
+        6
+       ],
+       [
+        7,
+        8
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "grow",
+       []
+      ],
+      [
+       "copyOver",
+       [
+        2,
+        0
+       ]
+      ],
+      [
+       "grow",
+       []
+      ],
+      [
+       "prices",
+       []
+      ],
+      [
+       "finish",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       [
+        7,
+        8
+       ],
+       [
+        6
+       ],
+       [
+        7,
+        8
+       ]
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       [
+        5
+       ],
+       [
+        6
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "moveOver",
+       [
+        0,
+        1
+       ]
+      ],
+      [
+       "moveOver",
+       [
+        1,
+        0
+       ]
+      ],
+      [
+       "prices",
+       []
+      ],
+      [
+       "finish",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       [
+        5
+       ],
+       []
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "opening": "Before you write anything: which functions does the compiler provide for this class today, and what does each of them do?",
+ "hints": [
+  "Take two blocks and copy one over the other, using the class as it is. Draw where each pointer leads.",
+  "After a block has been moved, its destructor still runs one day. What must it find?",
+  "When a full vector carries its elements over, it has a choice of how to do it. What does it ask about your class first?"
+ ],
+ "probes": [
+  "Suppose taking memory throws an exception in the middle of a copy. What state are your two blocks in?",
+  "If the raw pointer were not required, how would you write this class?",
+  "What does it cost to move your block, and how does that depend on its size?",
+  "How would you find code that copies blocks by accident?"
+ ],
+ "checklist": [
+  "Says that the compiler copies only the pointer, so two blocks share one piece of memory",
+  "Writes the destructor, the copying and the moving, each for new blocks and for blocks that are replaced, and says why they belong together",
+  "Leaves the source of a move with size 0 and with nothing to give back",
+  "Gives the old memory back when a block is replaced, and handles a block that is copied or moved onto itself",
+  "Marks the move constructor `noexcept`, and says that the usual libraries would otherwise copy the blocks when a vector grows"
+ ]
+}

@@ -1,0 +1,34 @@
+{
+ "id": "prices-and-shares",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "predict",
+ "title": "Prices and shares",
+ "about": "Work out what a small order program prints when several of its parts use the same names.",
+ "topics": [
+  "Python",
+  "Debugging"
+ ],
+ "prompt": "This program works with a few order sizes and prices. Several parts of it use the same names. What does it print?",
+ "opening": "Start with the class. When does its body run, and what is `size` on each of its lines?",
+ "hints": [
+  "For every name, ask where it is assigned. A function decides once, for its whole body, whether a name is its own.",
+  "Functions and comprehensions look outwards for a name. Do they look into the body of a class?",
+  "What happens to the name after `as` when the `except` block ends?"
+ ],
+ "probes": [
+  "How would `parts` get the `size` of the class instead?",
+  "What would happen without the line `nonlocal seen`?",
+  "How would you keep the exception for later use in `share`?",
+  "Why might Python remove the name of a caught exception at all?"
+ ],
+ "checklist": [
+  "Says that the range of `parts` is worked out in the class, but `size * n` skips the class and uses the global value",
+  "Says that a method does not see names of the class body without `self` or the class name",
+  "Keeps the variables of the comprehension and of `note` apart from those outside, while the `for` loop leaves `price` behind",
+  "Says that the name after `as` is deleted when the `except` block ends, and that the earlier value of that name does not come back"
+ ],
+ "output": "[0, 10, 20] 13\n([7, 8], 2, 3) 10\n(20, 'none')\nUnboundLocalError"
+}

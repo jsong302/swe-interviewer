@@ -1,0 +1,36 @@
+{
+ "id": "sessions-orders-limits",
+ "round": "language",
+ "kind": "explain",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Sessions, orders and limits",
+ "about": "Explain growing memory and a rare crash in a gateway that keeps sessions, orders and limits.",
+ "classic": true,
+ "topics": [
+  "C++",
+  "Concurrency",
+  "Object-oriented design"
+ ],
+ "prompt": "This gateway keeps a `Session` for each client that is logged in, with the orders of that client. When a client logs out, the order thread lets go of its pointer to the session. Only the order thread touches sessions and orders.\n\nTwo things are reported. Memory grows with every client that has orders accepted and then logs out, until the restart at night. And every few weeks the program crashes in `accept`, close to the moment when the risk desk sends a new limit.\n\nExplain both, and say what you would change. Then say which kind of pointer you would choose for each link between these objects, and what each kind costs.",
+ "opening": "A client logs in, has one order accepted and logs out. Who still points to what at that moment?",
+ "hints": [
+  "Draw the objects and the pointers between them, after the order thread has let go of the session. What would have to happen first before the session is destroyed?",
+  "Several threads may share one object through shared pointers. Is that the same as several threads using one shared pointer?",
+  "For each pointer, ask whether it should keep the object alive, or only find it."
+ ],
+ "probes": [
+  "Each call to `accept` takes the session by value. What does that cost, and when would you notice it?",
+  "What does `std::make_shared` do differently from `new`, and can that ever be a disadvantage?",
+  "How would you prove, on a running system, that sessions are not being destroyed?",
+  "Suppose another thread could still hold an order after the client has logged out. What would you change in your answer?"
+ ],
+ "checklist": [
+  "Says that the session and its orders keep each other alive, so the count never reaches zero and neither is destroyed",
+  "Breaks the circle: the session owns its orders, and an order only refers back, with a `std::weak_ptr` or a plain pointer, and says why that is safe",
+  "Explains that the counters of a shared pointer are safe between threads, but that reading and assigning the same `shared_ptr` object at once is a data race",
+  "Protects `limits_` with a mutex or an atomic shared pointer, and keeps a local copy while using the limits",
+  "Compares the costs: a `unique_ptr` is normally as small as a plain pointer, while a `shared_ptr` needs a control block and usually atomic counting for each copy"
+ ]
+}

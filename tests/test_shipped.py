@@ -11,9 +11,9 @@ from swei.problems import KINDS, LANGS, NEW, OPEN, SHIPPED, TOPICS, load_all
 def test_every_round_has_enough_problems_in_every_language():
     found = load_all(SHIPPED)
     assert len(found) == len([p for p in SHIPPED.iterdir() if p.is_dir()])
-    assert Counter(p.round for p in found.values()) == dict.fromkeys(NEW, 6) | {"test": 24, "live": 18, "language": 36, "talk": 36}
+    assert Counter(p.round for p in found.values()) == dict.fromkeys(NEW, 6) | {"test": 24, "live": 18, "language": 60, "talk": 36}
     short = [(p.kind, *p.langs) for p in found.values() if p.round == "language"]
-    assert Counter(short) == {(k, lang): 4 for k in KINDS for lang in LANGS}
+    assert Counter(short) == {(k, lang): n for k, n in zip(KINDS, (7, 6, 7), strict=True) for lang in LANGS}
     for p in found.values():
         assert p.round in ("design", "language") or set(p.langs) == set(LANGS), p.id
         assert not p.data.get("untested"), p.id

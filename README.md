@@ -58,7 +58,7 @@ new terminal, run `python3 run.py stop` and start again, so that the page finds 
 | Language questions | 20 | Six short questions about Java, Python or C++: explain, predict what a program prints, write a function |
 | Discussion | 30 | Four open questions about design, databases, testing and working in a team, with follow-ups. No code. |
 
-There are 24 problems for the timed test, 18 for live coding, six for each of the next three rounds, and twelve language questions for each
+There are 24 problems for the timed test, 18 for live coding, six for each of the next three rounds, twenty language questions for each
 language, and 36 questions for the discussion. About a third of the coding problems are classics that many firms ask, told in our own words;
 the rest are new. In the coding rounds you choose Java, Python or C++. The editor has colours and indentation and, on purpose, nothing else.
 Hints come only when you ask, and they count.

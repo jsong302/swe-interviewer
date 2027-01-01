@@ -1,0 +1,36 @@
+{
+ "id": "live-orders-by-id",
+ "round": "language",
+ "kind": "explain",
+ "languages": [
+  "java"
+ ],
+ "title": "Live orders by id",
+ "about": "Explain how a service finds one order among a million, and when you would store them differently.",
+ "topics": [
+  "Java",
+  "Data structures",
+  "Performance"
+ ],
+ "classic": true,
+ "prompt": "A service keeps its live orders in a `HashMap<Long, Order>`. The key is the order id. One thread looks up an order for every message from the exchange. The same thread adds new orders and removes finished ones. There can be a million live orders.\n\nExplain what the map does when it stores an order, and when it finds that order again. What happens as the number of orders grows? What happens if many ids land in the same place?\n\nThen two wishes arrive. A screen should list the orders by id, starting from any id. And a second thread should look up orders while the first one goes on working. For each wish, say what you would store the orders in, and why.",
+ "opening": "Take one `put` with a new id. Walk me through it from the key to the place where the order ends up.",
+ "hints": [
+  "The map holds an array. How does it get from a `Long` to a position in that array, and how does it know that it found the right key?",
+  "The array has a fixed length. What must the map do when it gets too full, and which call pays for that?",
+  "Compare what a hash map and a sorted tree have to do for one lookup. Which questions can only one of them answer?"
+ ],
+ "probes": [
+  "Most lookups take well under a microsecond, but now and then one `put` takes milliseconds. How would you find out why, and what would you do about it?",
+  "Suppose the key is a class of your own with two fields. What does it need, and what goes wrong if you forget part of it?",
+  "Yesterday the map held a million orders, and now it holds ten. What do you expect of its memory, and of a loop over all its orders?",
+  "Two threads use the map that you chose. One checks that an id is missing and then adds it. Is that safe?"
+ ],
+ "checklist": [
+  "Goes from `hashCode` to a position in an array, and then compares keys with `equals` in that place",
+  "Says that the array roughly doubles when the map is about three quarters full by default, that one `put` then pays for moving the entries, and that a good starting size avoids it",
+  "Explains that keys in the same place form a list, which today's JDK turns into a balanced tree when it gets long, so lookups become slower but not hopeless",
+  "Chooses a sorted map for the screen and says that one lookup or change takes time that grows with log n, and a list of k orders takes k more steps, or sorts a copy if the screen asks rarely",
+  "Says that `HashMap` is unsafe when one thread changes it while another uses it, and chooses a concurrent map, one lock for every access, or a single thread that owns the map"
+ ]
+}

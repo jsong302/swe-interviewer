@@ -1,0 +1,36 @@
+{
+ "id": "picking-large-orders",
+ "round": "language",
+ "kind": "predict",
+ "languages": [
+  "java"
+ ],
+ "title": "Picking large orders",
+ "about": "Work out what a program prints when it picks orders from a list and notes each step.",
+ "topics": [
+  "Java",
+  "Data structures",
+  "Debugging"
+ ],
+ "prompt": "The program picks large orders from a list, given as numbers of lots. Two steps note each order that they see in a log. `show` prints a value and the log, and then empties the log. The program runs on an ordinary JDK, version 17 or later. What does it print?",
+ "opening": "Look at the statement that builds `large`. What has happened when it is finished?",
+ "hints": [
+  "Which call in each chain asks for a result? What has run before it?",
+  "Does the first step treat all orders before the second step starts? Follow one single order.",
+  "One of the steps in the second chain cannot pass on anything before it has seen everything. Which one?"
+ ],
+ "probes": [
+  "What would happen if the program asked `large` for a second result?",
+  "Suppose the list has ten million orders. What does each of the two chains keep in memory?",
+  "A colleague counts the orders by adding to a variable inside `filter`. Why would you not rely on that?",
+  "When would you write a plain loop instead?"
+ ],
+ "checklist": [
+  "Says that building a stream runs none of its steps; only the last call, which asks for a result, does",
+  "Sees that the order added after `stream()` is still included, because the list is read only when the work starts",
+  "Follows each order through the steps before the next one starts, except at `sorted`, which must see every order first",
+  "Stops at the limit, or at the first match, so later orders are not noted",
+  "Separates what the Stream API promises, which is the results, from what JDKs do in practice, which is the order of the noted steps"
+ ],
+ "output": "waiting []\n[80, 60] [f15, f40, m40, f5, f30, m30]\n20 [m15, m40, m5, m30, m20, f5, f15, f20]"
+}

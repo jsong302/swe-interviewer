@@ -1,0 +1,36 @@
+{
+ "id": "order-session-start",
+ "round": "language",
+ "kind": "predict",
+ "languages": [
+  "java"
+ ],
+ "title": "An order session starts",
+ "about": "Work out what a program prints when it creates two sessions and notes each step.",
+ "topics": [
+  "Java",
+  "Object-oriented design"
+ ],
+ "classic": true,
+ "prompt": "A session is a connection to an exchange, and an order session is a special kind of it. The program notes some steps in a log while it creates two order sessions. `show` prints a value and the log, and then empties the log. What does it print?",
+ "opening": "Before you go through the lines, which parts of these two classes run only once, and which run for every object?",
+ "hints": [
+  "Which uses of a class make Java run its static parts? Does the first line of `main` need more than a number that the compiler already knows?",
+  "Write down the order for one object: what of the parent runs, and what of the child, before the body of the child's constructor?",
+  "When the constructor of `Session` calls `state`, whose version runs, and which fields have their values by then?"
+ ],
+ "probes": [
+  "How would you change the two classes so that `state` can never see an unfinished object?",
+  "What changes in the output if `MOST` is declared as `Integer` instead of `int`?",
+  "What do other threads, and later users of the class, see if a static part throws an exception?",
+  "Somebody starts a thread, or registers `this` as a listener, in the constructor of `Session`. What is the danger?"
+ ],
+ "checklist": [
+  "Says that reading `MOST` does not run the static parts of `OrderSession`, because it is a constant that the compiler puts in place",
+  "Runs the static parts once, the parent before the child, at the first `new`",
+  "For each object, runs the parent's fields and constructor completely before the fields of the child",
+  "Says that the call in the parent's constructor reaches the child's `state`, which sees `null` and 0",
+  "Names the lesson: a constructor should not call a method that a subclass can replace"
+ ],
+ "output": "50 []\nEQ 10 3 [a, b, c, null 0 3, d, EQ 10 3]\nFX 10 3 [c, null 0 3, d, FX 10 3]"
+}

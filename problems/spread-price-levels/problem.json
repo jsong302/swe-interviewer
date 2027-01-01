@@ -1,0 +1,287 @@
+{
+ "id": "spread-price-levels",
+ "round": "language",
+ "kind": "code",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Spread price levels",
+ "about": "Repair the step that puts each price of a spread into a level of a price ladder.",
+ "topics": [
+  "C++",
+  "Numbers and rounding",
+  "Debugging"
+ ],
+ "entry": {
+  "java_class": "Ladder",
+  "java_method": "places"
+ },
+ "starter": {
+  "cpp": "#include <vector>\n\nstruct Place {\n    int level;\n    int above;  // how far the price is above the lowest price of its level\n};\n\nPlace placeOf(int price, int width) {\n    return {price / width, price % width};\n}\n\n// The tests call this function. It gives the level and the distance for each price.\nstd::vector<std::vector<int>> places(const std::vector<int>& prices, int width) {\n    std::vector<std::vector<int>> all;\n    for (int price : prices) {\n        const Place place = placeOf(price, width);\n        all.push_back({place.level, place.above});\n    }\n    return all;\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Spread price levels",
+   "prompt": "A spread is the difference between two prices, so its price can be below zero. Prices here are whole cents.\n\nA price ladder shows the market in levels that are all `width` cents wide. Level 0 begins at price 0. Level 1 begins at `width`, level 2 at twice `width`, and so on. Level -1 begins at `-width`, and ends just below 0. Every level contains its lowest price, and the next level begins where it ends. With a width of 5, level 0 holds the prices 0 to 4, and level -1 holds the prices -5 to -1.\n\nTraders report that the ladder is right for shares, but that it shows too much volume at level 0 for some spreads.\n\nRepair `placeOf`. It returns two numbers for a price: its level, and how many cents the price is above the lowest price of that level. That distance is always from 0 to `width - 1`.\n\nPrices are from -1,000,000,000 to 1,000,000,000. The width is from 1 to 1,000,000,000.\n\nThe tests call `places`, which is given in the code. It returns the two numbers for each price, in the order of the prices.",
+   "signatures": {
+    "cpp": "Place placeOf(int price, int width);\n\n// Given:\nstd::vector<std::vector<int>> places(const std::vector<int>& prices, int width)"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       0,
+       4,
+       5,
+       12
+      ],
+      5
+     ],
+     "expected": [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       4
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       2,
+       2
+      ]
+     ]
+    },
+    {
+     "args": [
+      [
+       2,
+       -2,
+       -7
+      ],
+      5
+     ],
+     "expected": [
+      [
+       0,
+       2
+      ],
+      [
+       -1,
+       3
+      ],
+      [
+       -2,
+       3
+      ]
+     ]
+    },
+    {
+     "args": [
+      [
+       -5,
+       -10
+      ],
+      5
+     ],
+     "expected": [
+      [
+       -1,
+       0
+      ],
+      [
+       -2,
+       0
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      [
+       -1,
+       0,
+       1
+      ],
+      1
+     ],
+     "expected": [
+      [
+       -1,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ]
+     ]
+    },
+    {
+     "args": [
+      [
+       -1,
+       -999999999,
+       -1000000000,
+       1000000000
+      ],
+      1000000000
+     ],
+     "expected": [
+      [
+       -1,
+       999999999
+      ],
+      [
+       -1,
+       1
+      ],
+      [
+       -1,
+       0
+      ],
+      [
+       1,
+       0
+      ]
+     ]
+    },
+    {
+     "args": [
+      [
+       -1000000000,
+       1000000000,
+       -999999999
+      ],
+      7
+     ],
+     "expected": [
+      [
+       -142857143,
+       1
+      ],
+      [
+       142857142,
+       6
+      ],
+      [
+       -142857143,
+       2
+      ]
+     ]
+    },
+    {
+     "args": [
+      [
+       -1000000000,
+       999999999
+      ],
+      1
+     ],
+     "expected": [
+      [
+       -1000000000,
+       0
+      ],
+      [
+       999999999,
+       0
+      ]
+     ]
+    },
+    {
+     "args": [
+      [
+       -25,
+       -24,
+       -26,
+       -50,
+       -49
+      ],
+      25
+     ],
+     "expected": [
+      [
+       -1,
+       0
+      ],
+      [
+       -1,
+       1
+      ],
+      [
+       -2,
+       24
+      ],
+      [
+       -2,
+       0
+      ],
+      [
+       -2,
+       1
+      ]
+     ]
+    },
+    {
+     "args": [
+      [],
+      10
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       49,
+       48,
+       -49
+      ],
+      49
+     ],
+     "expected": [
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       48
+      ],
+      [
+       -1,
+       0
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "opening": "With a width of 5, which prices does the code put in level 0 today?",
+ "hints": [
+  "Write down the level of every price from -6 to 6 with a width of 5, once by hand and once as the code does it.",
+  "In which direction does the division round in each half of your table?",
+  "What does the remainder tell you about the price, and when is the level already right?"
+ ],
+ "probes": [
+  "Another program sends prices as decimals. What would you do before this step, and what can go wrong there?",
+  "Somebody suggests to add a large multiple of the width to each price first. When does that work?",
+  "What would happen if the width were an `unsigned int`?",
+  "Which prices would you put in a unit test, so that this fault cannot return?"
+ ],
+ "checklist": [
+  "Says that division of whole numbers in C++ rounds towards zero, so the levels on both sides of zero fall together",
+  "Says that the remainder takes the sign of the price, so the distance can be below zero",
+  "Goes one level down only when the remainder is below zero, so that a price at the start of a level stays right",
+  "Keeps level and distance in agreement: level times width plus distance gives the price",
+  "Tests prices just below zero and exact multiples of the width below zero"
+ ]
+}

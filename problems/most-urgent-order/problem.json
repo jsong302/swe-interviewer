@@ -1,0 +1,345 @@
+{
+ "id": "most-urgent-order",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "code",
+ "title": "Most urgent order",
+ "about": "Repair the queue that decides which waiting order is sent to the exchange next.",
+ "topics": [
+  "Python",
+  "Debugging",
+  "Data structures"
+ ],
+ "opening": "Follow one order through this class. What goes into the heap for it, and how does `take` choose?",
+ "hints": [
+  "Tuples are compared from left to right. When does Python get as far as the third part?",
+  "Follow the second part of the entries by hand: put, put, take, put. Which two entries get the same number?",
+  "What could you give to each order on arrival that no other order has, and that always grows?"
+ ],
+ "probes": [
+  "Ten thousand orders are waiting. What does each call cost in your version?",
+  "A waiting order is cancelled. How would you take it out, and what does that cost?",
+  "Several threads put orders into this queue. What would you change?",
+  "An order that is not urgent may wait for ever on a busy day. What could you do?"
+ ],
+ "checklist": [
+  "Explains the error: if urgency and second part are equal, Python tries to order two different dictionaries, and cannot",
+  "Explains that the length of the heap falls after a `take`, so a later order can get the same number as an earlier one, or a smaller one",
+  "Keeps equally urgent orders in the sequence of `put` without comparing orders, for example with a number that only grows, or with one queue for each urgency",
+  "Says why the arrival time is not enough: two orders may have the same one, and an order may come back later",
+  "Keeps both calls fast with many orders waiting, and does not search or sort all of them each time"
+ ],
+ "entry": {
+  "python": "run"
+ },
+ "starter": {
+  "python": "import heapq\n\n\nclass Waiting:\n    \"\"\"Orders that wait to be sent, the most urgent first.\"\"\"\n\n    def __init__(self):\n        self.heap = []\n\n    def put(self, order):\n        heapq.heappush(self.heap, (-order[\"urgency\"], len(self.heap), order))\n\n    def take(self):\n        if not self.heap:\n            return None\n        return heapq.heappop(self.heap)[-1]\n\n\n# The code below connects your work to the tests. Leave it as it is.\ndef run(actions):\n    waiting, taken, last, orders, copies = Waiting(), [], None, [], []\n    for name, *values in actions + [[\"take the rest\"]] * len(actions):\n        if name == \"put\":\n            orders.append(dict(zip((\"id\", \"urgency\", \"time\"), values)))\n            copies.append(orders[-1].copy())\n            waiting.put(orders[-1])\n        elif name == \"put back\":\n            waiting.put(last)\n        else:\n            last = waiting.take()\n            if last is not None:\n                orders.append(last)\n            if last is not None or name == \"take\":\n                taken.append(last and last[\"id\"])\n        if any(order not in copies for order in orders):\n            return [\"the queue changed an order\"]\n    return taken\n"
+ },
+ "stages": [
+  {
+   "title": "Most urgent order",
+   "prompt": "Orders wait in a queue until they may be sent to the exchange. An order is a dictionary with an `id`, an `urgency` and a `time`. The urgency is a whole number from 1 to 1,000,000, and a higher number is more urgent. Every order has its own id. `time` is when the order reached our system, in milliseconds, and several orders often have the same one.\n\nThe queue usually works for days. Then it stops with `TypeError: '<' not supported between instances of 'dict' and 'dict'`. Traders also report that an order is sometimes overtaken by a later one that is no more urgent.\n\nRepair `Waiting` so that it keeps these rules:\n\n`take` removes the most urgent order and returns it. If several are equally urgent, it takes the one that was put into the queue first. If the queue is empty, it returns `None`.\n\n`put` and `take` may come in any sequence. An order that was taken can be put back later. It keeps its `time`, but it then counts as newly put, behind all equally urgent orders.\n\nThe queue does not change the orders.\n\nThe tests call `run(actions)` in the starter code. `[\"put\", id, urgency, time]` puts an order, `[\"take\"]` takes one, and `[\"put back\"]` puts back the order that was taken last. It comes at most once after each `take`, and only if that `take` gave an order. At the end `run` takes all the orders that are left. It returns the ids in the sequence in which they were taken, and `null` (`None` in Python) for a `take` that found nothing. If an order is changed, or does not come back complete, `run` returns only a message that says so.",
+   "signatures": {
+    "python": "class Waiting: put(order), take()\nrun(actions) -> list"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       [
+        "put",
+        "a",
+        1,
+        100
+       ],
+       [
+        "put",
+        "b",
+        3,
+        100
+       ],
+       [
+        "put",
+        "c",
+        1,
+        105
+       ],
+       [
+        "take"
+       ]
+      ]
+     ],
+     "expected": [
+      "b",
+      "a",
+      "c"
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "put",
+        "a",
+        2,
+        100
+       ],
+       [
+        "put",
+        "b",
+        1,
+        100
+       ],
+       [
+        "take"
+       ],
+       [
+        "put",
+        "c",
+        1,
+        101
+       ]
+      ]
+     ],
+     "expected": [
+      "a",
+      "b",
+      "c"
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "put",
+        "a",
+        3,
+        100
+       ],
+       [
+        "put",
+        "b",
+        3,
+        100
+       ],
+       [
+        "put",
+        "c",
+        1,
+        102
+       ],
+       [
+        "take"
+       ],
+       [
+        "take"
+       ],
+       [
+        "put",
+        "d",
+        1,
+        107
+       ],
+       [
+        "take"
+       ]
+      ]
+     ],
+     "expected": [
+      "a",
+      "b",
+      "c",
+      "d"
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      []
+     ],
+     "expected": []
+    },
+    {
+     "args": [
+      [
+       [
+        "take"
+       ],
+       [
+        "put",
+        "a",
+        1,
+        100
+       ],
+       [
+        "take"
+       ],
+       [
+        "take"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      "a",
+      null
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "put",
+        "a",
+        1,
+        100
+       ],
+       [
+        "put",
+        "b",
+        1,
+        100
+       ],
+       [
+        "put",
+        "c",
+        1,
+        100
+       ],
+       [
+        "put",
+        "d",
+        1,
+        100
+       ],
+       [
+        "put",
+        "e",
+        1,
+        100
+       ]
+      ]
+     ],
+     "expected": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e"
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "put",
+        "a",
+        4,
+        100
+       ],
+       [
+        "put",
+        "b",
+        1000000,
+        100
+       ],
+       [
+        "put",
+        "c",
+        999999,
+        101
+       ],
+       [
+        "put",
+        "d",
+        5,
+        101
+       ]
+      ]
+     ],
+     "expected": [
+      "b",
+      "c",
+      "d",
+      "a"
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "put",
+        "a",
+        1,
+        100
+       ],
+       [
+        "put",
+        "b",
+        1,
+        103
+       ],
+       [
+        "take"
+       ],
+       [
+        "put back"
+       ]
+      ]
+     ],
+     "expected": [
+      "a",
+      "b",
+      "a"
+     ]
+    },
+    {
+     "args": [
+      [
+       [
+        "put",
+        "a",
+        2,
+        100
+       ],
+       [
+        "put",
+        "b",
+        2,
+        101
+       ],
+       [
+        "put",
+        "c",
+        2,
+        102
+       ],
+       [
+        "take"
+       ],
+       [
+        "put back"
+       ],
+       [
+        "put",
+        "d",
+        2,
+        102
+       ]
+      ]
+     ],
+     "expected": [
+      "a",
+      "b",
+      "c",
+      "a",
+      "d"
+     ]
+    }
+   ]
+  }
+ ]
+}

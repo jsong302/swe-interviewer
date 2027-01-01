@@ -1,0 +1,35 @@
+{
+ "id": "slow-limit-checks",
+ "round": "language",
+ "kind": "explain",
+ "languages": [
+  "java"
+ ],
+ "title": "Slow limit checks",
+ "about": "Explain why one slow service holds up parts of a program that never use it.",
+ "topics": [
+  "Java",
+  "Concurrency",
+  "Performance"
+ ],
+ "prompt": "This program checks each order against the client's limit, which a risk service keeps, and then sends the order to the exchange. Elsewhere in the program, a timer starts a heartbeat each second. A heartbeat is a short message that tells the exchange we are still there. A risk screen adds up large arrays of numbers.\n\nEvery call in `Remote` blocks its thread until the answer is there. Ordinary threads call this code. Both machines below run OpenJDK 17 with default settings.\n\nProduction has 16 processors. When the risk service needs two seconds for an answer instead of 3 milliseconds, heartbeats go out many seconds late and the exchange drops the connection. The risk screen gets much slower too. The processors are almost idle. On a test machine with two processors, the same slow answers never delayed a heartbeat.\n\nWhich thread runs each step of the code? Explain what was seen, on both machines. What would you change? And would a move to Java 21 and virtual threads solve it?",
+ "opening": "Nobody in this code says which thread does the work. So start there: who runs the call to `limit`?",
+ "hints": [
+  "`supplyAsync`, `runAsync` and `parallel` were all called without naming a place to run. What do they use then, and how large is it on 16 processors?",
+  "What does a thread of that place do while it waits two seconds for the network?",
+  "The two machines have the same code and the same Java version. Which decision does the library make from the number of processors?"
+ ],
+ "probes": [
+  "Somebody adds `orTimeout` of 100 milliseconds to the chain. What gets better, and what stays as bad as before?",
+  "Which thread runs the step that sends the order? Is it always the same one?",
+  "You give the slow calls their own place to run. How large is it, and what should happen when it is full?",
+  "How would you have found this from the running program, without reading the code?"
+ ],
+ "checklist": [
+  "Says that all three parts share the common pool, which by default aims at one thread fewer than there are processors, here 15",
+  "Explains that a thread waiting for the network is still taken and that the pool need not replace it, so short tasks sit in the queue while the processors are idle",
+  "Explains the test machine: with one or two processors and default settings, Java up to 24 starts a new thread for each such task instead of using the common pool",
+  "Gives the blocking calls their own executor with a limit, and keeps waiting out of steps that have no executor of their own",
+  "Says that virtual threads make waiting cheap only where the code uses them, and that they limit nothing and do not speed up calculations"
+ ]
+}

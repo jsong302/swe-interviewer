@@ -1,0 +1,377 @@
+{
+ "id": "book-for-the-screen",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "code",
+ "title": "Book for the screen",
+ "classic": true,
+ "about": "Repair an order book whose pictures for the traders' screens do not stay as they were.",
+ "topics": [
+  "Python",
+  "Debugging",
+  "Data structures"
+ ],
+ "opening": "Walk me through `snapshot`. What does it build, from the outside in?",
+ "hints": [
+  "Count the layers from `sides` down to a single size. How many of them does `snapshot` create anew?",
+  "Which objects does `trade` change, and which does `cancel` change? Is each of them separate in the snapshot?"
+ ],
+ "probes": [
+  "The book has 20,000 orders and the screens want ten snapshots a second. What does yours cost, and how would you make it cheaper?",
+  "Suppose another thread changes the book while the snapshot is being made. What can go wrong?",
+  "How would the class look if nobody ever needed to copy an order?",
+  "`orders` and `sides` refer to the same order. Is that a fault too?"
+ ],
+ "checklist": [
+  "Says that `dict(levels)` makes a new dictionary that still refers to the same lists and the same orders",
+  "Makes new dictionaries, new lists and new orders, by hand or with `copy.deepcopy`",
+  "Leaves the sharing between `orders` and `sides` alone, because `trade` depends on it",
+  "Says what a full copy costs, and names a cheaper way and what it asks of the screens, such as orders that never change or only the best prices"
+ ],
+ "entry": {
+  "python": "run"
+ },
+ "starter": {
+  "python": "class Book:\n    \"\"\"All open orders, by side and price, in the order of their arrival.\"\"\"\n\n    def __init__(self):\n        self.sides = {\"buy\": {}, \"sell\": {}}\n        self.orders = {}\n\n    def add(self, order_id, side, price, size):\n        order = {\"id\": order_id, \"size\": size}\n        self.orders[order_id] = side, price, order\n        self.sides[side].setdefault(price, []).append(order)\n\n    def trade(self, order_id, size):\n        self.orders[order_id][2][\"size\"] -= size\n\n    def cancel(self, order_id):\n        side, price, order = self.orders.pop(order_id)\n        self.sides[side][price].remove(order)\n        if not self.sides[side][price]:\n            del self.sides[side][price]\n\n    def snapshot(self):\n        return {side: dict(levels) for side, levels in self.sides.items()}\n\n\n# The code below connects your work to the tests. Leave it as it is.\ndef lines(sides):\n    return [\n        f\"{side} {price}: \" + \", \".join(f\"{order['id']}={order['size']}\" for order in sides[side][price])\n        for side in (\"buy\", \"sell\")\n        for price in sorted(sides[side])\n    ]\n\n\ndef run(actions):\n    book, taken = Book(), []\n    for name, *args in actions:\n        if name == \"snapshot\":\n            taken.append(book.snapshot())\n        elif name == \"mark\":\n            for levels in taken[-1].values() if taken else ():\n                for orders in levels.values():\n                    for order in orders:\n                        order[\"size\"] = 0\n                    orders.append({\"id\": \"old\", \"size\": 0})\n        elif name == \"add\":\n            book.add(*args)\n        elif name == \"trade\":\n            book.trade(*args)\n        else:\n            book.cancel(*args)\n    return {\"snapshots\": [lines(sides) for sides in taken], \"book\": lines(book.sides)}\n"
+ },
+ "stages": [
+  {
+   "title": "Book for the screen",
+   "prompt": "An order book holds the open orders of one product. For each side and price it keeps a list of orders, the oldest first. `snapshot` gives a picture of the whole book to a trader's screen. The screen keeps it for a while, and may change it for its own purposes.\n\nTraders report that old pictures change after they were taken. The risk team reports that sizes in the book itself are sometimes wrong, although all trades were correct.\n\nRepair the class so that it keeps these rules:\n\nA snapshot shows the book exactly as it was when it was taken, whatever happens to the book later.\n\nWhatever a screen does to its snapshot has no effect on the book or on any other snapshot.\n\nA snapshot has the same form as today: a dictionary from side to a dictionary from price to a list of orders, and each order is a dictionary with `id` and `size`.\n\nThe tests call `run(actions)` in the starter code. Ids are unique, and `trade` and `cancel` only name open orders. A trade is always smaller than what is left of the order. `[\"snapshot\"]` takes a snapshot. `[\"mark\"]` stands for a screen that marks the newest snapshot as old: it sets every size to 0, and then adds an order with the id `old` and the size 0 at the end of every list. It does nothing if there is none yet. `run` returns all snapshots and the book as they look at the very end, with one line of text for each price: first the buy side, then the sell side, each from the lowest price to the highest.",
+   "signatures": {
+    "python": "class Book: add(order_id, side, price, size), trade(order_id, size), cancel(order_id), snapshot()\nrun(actions) -> dict"
+   },
+   "examples": [
+    {
+     "args": [
+      [
+       [
+        "add",
+        "a",
+        "buy",
+        99,
+        5
+       ],
+       [
+        "snapshot"
+       ],
+       [
+        "trade",
+        "a",
+        2
+       ]
+      ]
+     ],
+     "expected": {
+      "snapshots": [
+       [
+        "buy 99: a=5"
+       ]
+      ],
+      "book": [
+       "buy 99: a=3"
+      ]
+     }
+    },
+    {
+     "args": [
+      [
+       [
+        "add",
+        "a",
+        "buy",
+        99,
+        5
+       ],
+       [
+        "add",
+        "b",
+        "sell",
+        101,
+        4
+       ],
+       [
+        "snapshot"
+       ],
+       [
+        "add",
+        "c",
+        "sell",
+        102,
+        3
+       ]
+      ]
+     ],
+     "expected": {
+      "snapshots": [
+       [
+        "buy 99: a=5",
+        "sell 101: b=4"
+       ]
+      ],
+      "book": [
+       "buy 99: a=5",
+       "sell 101: b=4",
+       "sell 102: c=3"
+      ]
+     }
+    },
+    {
+     "args": [
+      [
+       [
+        "add",
+        "a",
+        "sell",
+        101,
+        7
+       ],
+       [
+        "snapshot"
+       ],
+       [
+        "mark"
+       ],
+       [
+        "add",
+        "b",
+        "sell",
+        101,
+        2
+       ]
+      ]
+     ],
+     "expected": {
+      "snapshots": [
+       [
+        "sell 101: a=0, old=0"
+       ]
+      ],
+      "book": [
+       "sell 101: a=7, b=2"
+      ]
+     }
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      [
+       [
+        "snapshot"
+       ],
+       [
+        "add",
+        "a",
+        "buy",
+        99,
+        5
+       ]
+      ]
+     ],
+     "expected": {
+      "snapshots": [
+       []
+      ],
+      "book": [
+       "buy 99: a=5"
+      ]
+     }
+    },
+    {
+     "args": [
+      [
+       [
+        "add",
+        "z",
+        "buy",
+        99,
+        5
+       ],
+       [
+        "add",
+        "a",
+        "buy",
+        99,
+        2
+       ],
+       [
+        "snapshot"
+       ]
+      ]
+     ],
+     "expected": {
+      "snapshots": [
+       [
+        "buy 99: z=5, a=2"
+       ]
+      ],
+      "book": [
+       "buy 99: z=5, a=2"
+      ]
+     }
+    },
+    {
+     "args": [
+      [
+       [
+        "add",
+        "a",
+        "buy",
+        99,
+        5
+       ],
+       [
+        "snapshot"
+       ],
+       [
+        "snapshot"
+       ],
+       [
+        "mark"
+       ]
+      ]
+     ],
+     "expected": {
+      "snapshots": [
+       [
+        "buy 99: a=5"
+       ],
+       [
+        "buy 99: a=0, old=0"
+       ]
+      ],
+      "book": [
+       "buy 99: a=5"
+      ]
+     }
+    },
+    {
+     "args": [
+      [
+       [
+        "add",
+        "a",
+        "buy",
+        99,
+        5
+       ],
+       [
+        "add",
+        "b",
+        "buy",
+        99,
+        6
+       ],
+       [
+        "snapshot"
+       ],
+       [
+        "cancel",
+        "a"
+       ],
+       [
+        "snapshot"
+       ],
+       [
+        "trade",
+        "b",
+        1
+       ]
+      ]
+     ],
+     "expected": {
+      "snapshots": [
+       [
+        "buy 99: a=5, b=6"
+       ],
+       [
+        "buy 99: b=6"
+       ]
+      ],
+      "book": [
+       "buy 99: b=5"
+      ]
+     }
+    },
+    {
+     "args": [
+      [
+       [
+        "add",
+        "a",
+        "sell",
+        102,
+        9
+       ],
+       [
+        "trade",
+        "a",
+        2
+       ],
+       [
+        "trade",
+        "a",
+        3
+       ],
+       [
+        "snapshot"
+       ],
+       [
+        "cancel",
+        "a"
+       ]
+      ]
+     ],
+     "expected": {
+      "snapshots": [
+       [
+        "sell 102: a=4"
+       ]
+      ],
+      "book": []
+     }
+    },
+    {
+     "args": [
+      [
+       [
+        "mark"
+       ],
+       [
+        "add",
+        "a",
+        "sell",
+        102,
+        9
+       ],
+       [
+        "snapshot"
+       ],
+       [
+        "mark"
+       ],
+       [
+        "trade",
+        "a",
+        4
+       ]
+      ]
+     ],
+     "expected": {
+      "snapshots": [
+       [
+        "sell 102: a=0, old=0"
+       ]
+      ],
+      "book": [
+       "sell 102: a=5"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

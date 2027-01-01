@@ -1,0 +1,541 @@
+{
+ "id": "waiting-buy-orders",
+ "round": "language",
+ "kind": "code",
+ "languages": [
+  "java"
+ ],
+ "title": "Waiting buy orders",
+ "about": "Repair a class that lists the buy orders of one stock in the order in which they are served.",
+ "topics": [
+  "Java",
+  "Data structures",
+  "Debugging"
+ ],
+ "opening": "You add one order, and later you look for it. How does this collection decide where it is?",
+ "hints": [
+  "Write down what the comparison returns for orders 1 and 2 in the first example. What does the collection conclude from that?",
+  "`add` of the collection returns something, and the code ignores it. What would it tell you here?",
+  "Suppose the price of an order changes while the order is in the collection. Who moves it to its new place?"
+ ],
+ "probes": [
+  "In the starter code, what could a cancel do to somebody else's order?",
+  "How would you design `Order` so that nobody can misuse it in this collection?",
+  "What does each of your methods cost with 100,000 orders? Real order books often use another structure. Why?",
+  "How would you notice in production that orders are missing?"
+ ],
+ "checklist": [
+  "Explains why the old code loses orders: its set takes two orders for the same one when the comparison returns 0",
+  "Explains why the old list is wrong after a new price: an order inside the set does not move by itself",
+  "Uses all three rules to order the list and loses no order, in whatever design",
+  "Finds an order by its id after any change, and says what each method costs in the chosen design",
+  "Tests two orders with the same price and time, and a new price followed by a cancel"
+ ],
+ "entry": {
+  "java_class": "WaitingBuyOrders"
+ },
+ "starter": {
+  "java": "import java.util.*;\n\n/** The buy orders that wait for a seller, in the order in which they are served. */\nclass WaitingBuyOrders {\n    private static final class Order {\n        final int id;\n        int price;\n        int time;\n\n        Order(int id, int price, int time) {\n            this.id = id;\n            this.price = price;\n            this.time = time;\n        }\n    }\n\n    private final Map<Integer, Order> byId = new HashMap<>();\n    private final TreeSet<Order> orders = new TreeSet<>(Comparator\n            .comparingInt((Order order) -> order.price).reversed()\n            .thenComparingInt(order -> order.time));\n\n    void add(int id, int price, int time) {\n        Order order = new Order(id, price, time);\n        byId.put(id, order);\n        orders.add(order);\n    }\n\n    boolean cancel(int id) {\n        Order order = byId.remove(id);\n        return order != null && orders.remove(order);\n    }\n\n    boolean reprice(int id, int price, int time) {\n        Order order = byId.get(id);\n        if (order == null) return false;\n        order.price = price;\n        order.time = time;\n        return true;\n    }\n\n    List<Integer> ids() {\n        List<Integer> out = new ArrayList<>();\n        for (Order order : orders) out.add(order.id);\n        return out;\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Waiting buy orders",
+   "prompt": "This class holds the buy orders of one stock that wait for a seller. They are served in this order: the highest price first. If prices are equal, the earlier time first. If times are equal too, the lower id first.\n\n`add(id, price, time)` adds an order. Each id is added only once, ever. `cancel(id)` takes the order away and returns `true`, or returns `false` if no such order is waiting. `reprice(id, price, time)` gives a waiting order a new price and a new time and returns `true`, or returns `false` if no such order is waiting. `ids()` returns the ids of all waiting orders in the order in which they are served.\n\nPrices are in cents, and times are in milliseconds since midnight. All numbers are positive `int` values, and several orders can have the same price and time.\n\nClients complain that their orders are missing from the list, although nobody cancelled them. Others say that an order is served at the wrong moment after its price was changed. Repair the class. You may change everything inside it, but keep the four methods.",
+   "signatures": {
+    "java": "void add(int id, int price, int time); boolean cancel(int id); boolean reprice(int id, int price, int time); List<Integer> ids()"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        500,
+        10
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        500,
+        10
+       ]
+      ],
+      [
+       "add",
+       [
+        3,
+        510,
+        20
+       ]
+      ],
+      [
+       "ids",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       3,
+       1,
+       2
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        500,
+        10
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        490,
+        11
+       ]
+      ],
+      [
+       "reprice",
+       [
+        2,
+        505,
+        12
+       ]
+      ],
+      [
+       "ids",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      true,
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        500,
+        10
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "ids",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      true,
+      false,
+      []
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "ids",
+       []
+      ],
+      [
+       "cancel",
+       [
+        4
+       ]
+      ],
+      [
+       "reprice",
+       [
+        4,
+        1,
+        1
+       ]
+      ],
+      [
+       "ids",
+       []
+      ]
+     ],
+     "expected": [
+      [],
+      false,
+      false,
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        7,
+        500,
+        10
+       ]
+      ],
+      [
+       "add",
+       [
+        5,
+        500,
+        10
+       ]
+      ],
+      [
+       "cancel",
+       [
+        5
+       ]
+      ],
+      [
+       "ids",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      true,
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        500,
+        10
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        490,
+        10
+       ]
+      ],
+      [
+       "add",
+       [
+        3,
+        480,
+        10
+       ]
+      ],
+      [
+       "reprice",
+       [
+        1,
+        470,
+        11
+       ]
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "ids",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      true,
+      true,
+      [
+       2,
+       3
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        500,
+        10
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        490,
+        10
+       ]
+      ],
+      [
+       "reprice",
+       [
+        2,
+        500,
+        10
+       ]
+      ],
+      [
+       "ids",
+       []
+      ],
+      [
+       "cancel",
+       [
+        1
+       ]
+      ],
+      [
+       "ids",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      true,
+      [
+       1,
+       2
+      ],
+      true,
+      [
+       2
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1,
+        500,
+        30
+       ]
+      ],
+      [
+       "add",
+       [
+        2,
+        500,
+        20
+       ]
+      ],
+      [
+       "reprice",
+       [
+        1,
+        500,
+        10
+       ]
+      ],
+      [
+       "ids",
+       []
+      ],
+      [
+       "reprice",
+       [
+        1,
+        500,
+        10
+       ]
+      ],
+      [
+       "ids",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      true,
+      [
+       1,
+       2
+      ],
+      true,
+      [
+       1,
+       2
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        1000,
+        500,
+        10
+       ]
+      ],
+      [
+       "add",
+       [
+        999,
+        500,
+        10
+       ]
+      ],
+      [
+       "add",
+       [
+        1001,
+        500,
+        9
+       ]
+      ],
+      [
+       "ids",
+       []
+      ],
+      [
+       "reprice",
+       [
+        1000,
+        510,
+        12
+       ]
+      ],
+      [
+       "ids",
+       []
+      ],
+      [
+       "cancel",
+       [
+        1000
+       ]
+      ],
+      [
+       "ids",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       1001,
+       999,
+       1000
+      ],
+      true,
+      [
+       1000,
+       1001,
+       999
+      ],
+      true,
+      [
+       1001,
+       999
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        2147483647,
+        500,
+        36000000
+       ]
+      ],
+      [
+       "add",
+       [
+        1,
+        500,
+        36000000
+       ]
+      ],
+      [
+       "ids",
+       []
+      ],
+      [
+       "cancel",
+       [
+        2147483647
+       ]
+      ],
+      [
+       "ids",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       1,
+       2147483647
+      ],
+      true,
+      [
+       1
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

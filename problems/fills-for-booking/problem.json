@@ -1,0 +1,36 @@
+{
+ "id": "fills-for-booking",
+ "round": "language",
+ "kind": "explain",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Fills for the booking threads",
+ "about": "Explain why threads that book trades sometimes crash, and why one of them may never finish.",
+ "classic": true,
+ "topics": [
+  "C++",
+  "Concurrency",
+  "Debugging"
+ ],
+ "prompt": "The trading thread calls `push` for each fill, which is a completed trade. Two booking threads call `next` in a loop, and book each fill that they get. An empty answer tells them to end. At the close, the trading thread calls `stop` once, after its last `push`, and then joins both booking threads.\n\nTwo things are reported, and both are rare. Sometimes the program crashes in `next`. And on some evenings the program never ends, because one booking thread is still waiting in `next`, although `stop` was called.\n\nExplain how each can happen, step by step. Then say what you would change.",
+ "opening": "A booking thread calls `next` while the queue is empty. What happens, line by line, until it returns?",
+ "hints": [
+  "A booking thread has just been woken. Between that moment and the next line of its code, what may the other threads have done?",
+  "Take the `if` in `next` slowly. Is there a moment after the check, and before the thread is really waiting?",
+  "Which lines hold the mutex in `push`, and which lines hold it in `stop`?"
+ ],
+ "probes": [
+  "Would it help to wait for at most 100 milliseconds at a time?",
+  "May `push` notify while it still holds the mutex? What are the costs of each order?",
+  "Three fills are still in the queue when `stop` is called. What happens to them, and what should happen?",
+  "How would you test your change, if the fault shows up once in a month?"
+ ],
+ "checklist": [
+  "Says that a woken thread cannot assume anything: the wait may end without a notification, or the other booking thread may have taken the fill first",
+  "Names the result: `front` on an empty queue, which is undefined behaviour",
+  "Checks the condition again after every wake-up, with a loop or with the form of `wait` that takes a condition",
+  "Explains the lost notification: `stop` sets the flag and notifies between the check in `next` and the moment the thread waits",
+  "Makes sure that a stop cannot slip in between the check and the wait, for example by taking the mutex in `stop`, and says why an atomic flag alone is not enough"
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "id": "risk-check-workers",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "explain",
+ "title": "Risk check workers",
+ "about": "Explain why a program with worker processes runs on one machine and fails on another.",
+ "topics": [
+  "Python",
+  "Concurrency",
+  "Debugging"
+ ],
+ "prompt": "This program checks the risk of every trading desk, each desk in a process of its own. `limits.json` holds one limit per desk.\n\nIt has run every night for a year, on Linux with Python 3.12. About once a month, one worker never finishes, and the last thing in its stack is `with journal_lock`. Then a colleague starts it on a Mac, also with Python 3.12, and every worker fails at once with a `KeyError`. The same happens on the Linux machine after an upgrade to Python 3.14.\n\nExplain both faults. What does a new worker have of the things that `main` prepared: the limits, the lock, the journal and the thread? Why does it depend on the system and the Python version? Then say how you would write the program so that it behaves the same everywhere.\n\nA colleague also wants to open one database connection in `main` and use it in all the workers. What do you say?",
+ "opening": "Take the night when it works. When `check_desk` starts in the worker, where does the content of `limits` come from?",
+ "hints": [
+  "There is more than one way to make a new process. It can begin as a copy of the old one, or it can begin empty. What is in `limits` in each case?",
+  "In which process does the thread that writes `alive` run? If it was busy at the moment when the worker was made, what does the worker see?",
+  "What can you give a worker so that it needs nothing from `main` except its arguments?"
+ ],
+ "probes": [
+  "You need the old behaviour back tonight. What is the smallest change, and which of the two faults would stay?",
+  "Suppose the limits were a table of 4 GB. What changes for each way to start a worker?",
+  "What happens if you pass the lock to `Process` as an argument?",
+  "What would happen if somebody removed the last `if` and just called `main()`?"
+ ],
+ "checklist": [
+  "Says that a forked worker starts as a copy of the parent's memory, while with spawn or forkserver it has the program only as loaded, without what `main` did, so `limits` is empty and `journal` is `None`",
+  "Names the defaults: fork on Linux up to 3.13 and forkserver from 3.14, and spawn on macOS and Windows",
+  "Explains the hang: only the thread that forks exists in the child, but a lock that another thread held is copied as locked, and nobody there can release it",
+  "Chooses the start method explicitly, passes each worker what it needs, and says how lines from several processes reach the journal safely, such as one writing process or a lock made for processes",
+  "Refuses to share one database connection, because several processes would mix their messages on it, and opens one in each worker"
+ ]
+}

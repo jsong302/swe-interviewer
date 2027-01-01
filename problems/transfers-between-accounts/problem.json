@@ -1,0 +1,36 @@
+{
+ "id": "transfers-between-accounts",
+ "round": "language",
+ "kind": "explain",
+ "languages": [
+  "java"
+ ],
+ "title": "Transfers between accounts",
+ "about": "Explain why a service that moves money between accounts stops a few times a year.",
+ "topics": [
+  "Java",
+  "Concurrency",
+  "Debugging"
+ ],
+ "classic": true,
+ "prompt": "This code moves money between the accounts of a trading firm. Many threads call `move` at the same time. `TransferLog` is written by another team.\n\nOther code takes both locks to read two accounts together. One rule must stay: that code never sees money that has left one account and has not reached the other. You may change the way of locking, and then you change that code too.\n\nA fixed number of threads handles all transfers, and a few accounts take part in most of them. A few times a year, two or three transfers never finish. Within minutes the whole service takes no more transfers, although the processor is almost idle. Only a restart helps.\n\nWhat happens, and how would you prove it? How would you change the code?",
+ "opening": "Describe what one thread holds, and what it may wait for, at each line of `move`.",
+ "hints": [
+  "Suppose for a moment that the log returns at once. Which two calls can stop each other?",
+  "What could every thread agree on, so that the two calls meet at the same first step?",
+  "Look at everything that runs while both locks are held. Do you know what all of it does?"
+ ],
+ "probes": [
+  "Only two transfers are stuck at first. Why does the whole service stop a few minutes later?",
+  "Tomorrow a transfer may touch five accounts at once. Does your change still work?",
+  "What happens in your version when both accounts are the same one?",
+  "A colleague wants one lock for all accounts. When is that good enough, and how would you find out?"
+ ],
+ "checklist": [
+  "Gives an exact case in which each thread holds a lock that the next one needs, for example one transfer from A to B and one from B to A",
+  "Proves it with a thread dump, which names the threads, the locks and the lines",
+  "Takes the locks in one fixed order that does not depend on the direction, for example by account number",
+  "Calls the log after the locks are released, because code of somebody else may wait for a lock or for the network",
+  "Names another way and its price, such as `tryLock` with a time limit and a new attempt, or one thread that does all transfers"
+ ]
+}

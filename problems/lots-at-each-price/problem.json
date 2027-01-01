@@ -1,0 +1,495 @@
+{
+ "id": "lots-at-each-price",
+ "round": "language",
+ "kind": "code",
+ "languages": [
+  "java"
+ ],
+ "title": "Lots at each price",
+ "about": "Repair a class that adds up the lots waiting at each price when prices arrive as text.",
+ "topics": [
+  "Java",
+  "Numbers and rounding",
+  "Data structures"
+ ],
+ "opening": "Two messages arrive with the same price, written differently. What does this class do with each of them?",
+ "hints": [
+  "What does a `BigDecimal` remember besides its value? Print two that were made from different texts.",
+  "The map decides with `equals` and `hashCode`. The sort decides with `compareTo`. Do they always agree for these keys?",
+  "Once the lookup works, try a price such as `200` and read the report closely."
+ ],
+ "probes": [
+  "Which other collections would treat these keys differently from the one in the starter code?",
+  "A colleague wants to use `double` for the prices. What would you answer?",
+  "This runs for every message of a busy feed. What would you store instead, and where would you convert it?",
+  "How would this fault show up on a trading desk, and which check would find it early?"
+ ],
+ "checklist": [
+  "Finds that `equals` of `BigDecimal` also compares the scale, which here comes from the number of decimals in the text, while `compareTo` compares only the value",
+  "Brings every price to one form before it is stored and before it is looked up, or uses a map that is ordered by `compareTo`",
+  "Does not round: prices that differ in the last decimal stay apart",
+  "Writes each price as the text asks, and checks a whole number such as 200",
+  "Mentions prices as whole numbers of a smallest unit as the faster choice"
+ ],
+ "entry": {
+  "java_class": "LotsAtEachPrice"
+ },
+ "starter": {
+  "java": "import java.math.BigDecimal;\nimport java.util.*;\n\n/** Adds up the lots that wait at each price. */\nclass LotsAtEachPrice {\n    private final Map<BigDecimal, Long> waiting = new HashMap<>();\n\n    void add(String price, long lots) {\n        waiting.merge(new BigDecimal(price), lots, Long::sum);\n    }\n\n    long at(String price) {\n        return waiting.getOrDefault(new BigDecimal(price), 0L);\n    }\n\n    /** One line for each price, from the lowest to the highest. */\n    List<String> report() {\n        List<BigDecimal> prices = new ArrayList<>(waiting.keySet());\n        Collections.sort(prices);\n        List<String> lines = new ArrayList<>();\n        for (BigDecimal price : prices) {\n            lines.add(price + \" \" + waiting.get(price));\n        }\n        return lines;\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "Lots at each price",
+   "prompt": "Several feeds tell us how many lots (units of trading) wait at each price of one product. This class adds them up.\n\n`add(price, lots)` adds lots at a price. `at(price)` returns all lots added at that price so far, or 0 if there were none. `report()` returns one line for each price that was added, from the lowest price to the highest, such as `\"101.5 40\"`.\n\nPrices arrive as text: an optional minus sign, one to nine digits, and then perhaps a decimal point with one to six more digits. Not every feed writes the same number of decimals. `101.5`, `101.50` and `101.500` are the same price, and so are `200` and `200.0`. Zero never has a minus sign, and no price starts with an extra 0. `lots` is positive, and every sum fits in a `long`.\n\nIn the report, a price is written in the shortest usual way: no zeros at the end of the decimals, and no decimal point if nothing follows it. So these prices appear as `101.5` and `200`.\n\nUsers say that `at` sometimes returns too few lots, and that the report has two lines for one price. Repair the class. Keep the three methods.",
+   "signatures": {
+    "java": "void add(String price, long lots); long at(String price); List<String> report()"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "101.5",
+        40
+       ]
+      ],
+      [
+       "add",
+       [
+        "101.50",
+        2
+       ]
+      ],
+      [
+       "at",
+       [
+        "101.5"
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      42,
+      [
+       "101.5 42"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "99.75",
+        7
+       ]
+      ],
+      [
+       "add",
+       [
+        "98.5",
+        3
+       ]
+      ],
+      [
+       "at",
+       [
+        "99.75"
+       ]
+      ],
+      [
+       "at",
+       [
+        "99"
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      7,
+      0,
+      [
+       "98.5 3",
+       "99.75 7"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "200.0",
+        1
+       ]
+      ],
+      [
+       "add",
+       [
+        "200",
+        4
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       "200 5"
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      [
+       "report",
+       []
+      ],
+      [
+       "at",
+       [
+        "0"
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      [],
+      0,
+      []
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "0.00",
+        2
+       ]
+      ],
+      [
+       "add",
+       [
+        "0",
+        3
+       ]
+      ],
+      [
+       "at",
+       [
+        "0.0"
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      5,
+      [
+       "0 5"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "-0.5",
+        2
+       ]
+      ],
+      [
+       "add",
+       [
+        "-10.0",
+        3
+       ]
+      ],
+      [
+       "add",
+       [
+        "-0.50",
+        1
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       "-10 3",
+       "-0.5 3"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "1.000001",
+        2
+       ]
+      ],
+      [
+       "add",
+       [
+        "1.000002",
+        3
+       ]
+      ],
+      [
+       "add",
+       [
+        "1",
+        4
+       ]
+      ],
+      [
+       "at",
+       [
+        "1.000000"
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      4,
+      [
+       "1 4",
+       "1.000001 2",
+       "1.000002 3"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "100",
+        1
+       ]
+      ],
+      [
+       "add",
+       [
+        "10",
+        2
+       ]
+      ],
+      [
+       "add",
+       [
+        "1",
+        3
+       ]
+      ],
+      [
+       "at",
+       [
+        "10.0"
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      2,
+      [
+       "1 3",
+       "10 2",
+       "100 1"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "999999999.999999",
+        5000000000
+       ]
+      ],
+      [
+       "add",
+       [
+        "999999999.999998",
+        1
+       ]
+      ],
+      [
+       "add",
+       [
+        "999999999.999999",
+        5000000000
+       ]
+      ],
+      [
+       "report",
+       []
+      ],
+      [
+       "at",
+       [
+        "999999999.999999"
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       "999999999.999998 1",
+       "999999999.999999 10000000000"
+      ],
+      10000000000,
+      [
+       "999999999.999998 1",
+       "999999999.999999 10000000000"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "5",
+        2
+       ]
+      ],
+      [
+       "report",
+       []
+      ],
+      [
+       "add",
+       [
+        "5.0",
+        3
+       ]
+      ],
+      [
+       "at",
+       [
+        "5.00"
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      [
+       "5 2"
+      ],
+      null,
+      5,
+      [
+       "5 5"
+      ]
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "add",
+       [
+        "0",
+        1
+       ]
+      ],
+      [
+       "add",
+       [
+        "4294.967296",
+        2
+       ]
+      ],
+      [
+       "at",
+       [
+        "0"
+       ]
+      ],
+      [
+       "report",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      1,
+      [
+       "0 1",
+       "4294.967296 2"
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}
