@@ -1,5 +1,6 @@
 """The discussion: four open questions about building software, and no code."""
 
+import itertools
 import json
 
 import pytest
@@ -91,6 +92,49 @@ def test_the_verdict_counts_what_was_said(s):
         return review.verdict(s.d, {"checklist": points, "ratings": []})
 
     assert [report(x) for x in ("yes", "partly", "no")] == [3, 1, 0]
+
+
+def test_the_order_of_the_questions_does_not_change_the_verdict(s):
+    def report(shares):
+        points = [
+            {"of": p.id, "area": "", "point": str(i), "seen": "yes" if i + 1 <= n else "partly" if i < n else "no"}
+            for p, n in zip(FOUR, shares, strict=True)
+            for i in range(5)
+        ]
+        s.d["finals"] = [{"problem": p.id, "kind": p.kind, "ok": False} for p in FOUR]
+        return review.verdict(s.d, {"checklist": points, "ratings": []})
+
+    for shares, want in (((3, 3.5, 2, 3.5), 2), ((4, 3.5, 3.5, 4), 3)):
+        assert {report(x) for x in itertools.permutations(shares)} == {want}
+
+
+def test_an_answer_after_going_back_belongs_to_the_question_on_screen(s):
+    go(s, 1)
+    go(s, 0)
+    go(s, 1)
+    go(s, 0)
+    s.act({"type": "message", "text": "I would let them decide."})
+    lines = [m["text"] for m in s.d["chat"]]
+    assert sum(x.startswith("Back to question") for x in lines) == 1 and lines.index("I would let them decide.") > 0
+    assert lines[lines.index("I would let them decide.") - 1] == f"Back to question 1 of 4: {FOUR[0].data['title']}"
+    end(s)
+    assert [a["mine"] for a in s.answers()] == ["I would let them decide.", ""]
+
+
+def test_no_question_opens_in_the_second_after_the_time_is_up(s):
+    s.d["elapsed"] = s.d["minutes"] * 60 + 0.2
+    with pytest.raises(Refused):
+        go(s, 2)
+    assert s.d["over"] and s.d["opened"] == [0]
+
+
+def test_what_is_left_open_counts_once_and_only_for_the_opened_subjects(monkeypatch):
+    s = Session.start("talk", "python", FOUR, None)
+    end(s)
+    s.d["report"]["checklist"] = [{"of": FOUR[0].id, "point": "Names a cost"}] * 2
+    s.act({"type": "self_review", "marks": [False, False]})
+    due = store.due("talk")
+    assert [m["topic"] for m in due] == ["Names a cost"] and due[0]["topics"] == sorted(FOUR[0].topics)
 
 
 def test_an_agent_cannot_be_asked_for_a_new_one(agent):

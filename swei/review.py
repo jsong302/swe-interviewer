@@ -3,6 +3,7 @@ opinions count only when they quote the candidate."""
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from typing import Any
@@ -185,7 +186,7 @@ def verdict(d: dict[str, Any], rep: dict[str, Any]) -> int | None:
         v = 3 if fixed and sum(must) == len(must) and share >= 0.7 else 2 if fixed and share >= 0.5 else 1 if fixed or share >= 0.5 else 0
         v += min(0, adjust)
     elif d["round"] in MANY:
-        share = sum(had := _shares(d, rep)) / len(had)
+        share = round(math.fsum(had := _shares(d, rep)) / len(had), 9)  # the order of the questions must not matter
         v = 3 if share >= 0.75 else 2 if share >= 0.6 else 1 if share >= 0.35 else 0
         v += min(0, adjust)
     else:

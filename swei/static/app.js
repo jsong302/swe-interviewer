@@ -163,7 +163,7 @@ async function goHome(first) {
   draw();
 }
 async function begin(more = {}) {
-  const off = [...document.querySelectorAll("main button:enabled")], slow = setTimeout(() => toast("Getting the tests ready."), 700);
+  const off = [...document.querySelectorAll("main button:enabled")], slow = setTimeout(() => toast(noCode(more.round || set.round) ? "Getting the questions ready." : "Getting the tests ready."), 700);
   off.forEach(b => { b.disabled = true; }); // one press starts one interview
   let v;
   try { v = await call("/api/start", {round: set.round, language: set.language, minutes: set.minutes, problems: set.problems, tab: TAB, ...more}); }
@@ -826,8 +826,9 @@ function debrief() {
   const again = v.canReview && btn("Get the AI review now", () => send("retry_review"), "link");
   ui.warn.replaceChildren(v.state === "reviewing" ? h("p", {class: "warn", role: "status"}, "Getting your review. This can take a minute or two.")
     : v.trouble ? h("p", {class: "warn"}, v.trouble, " ", again || btn("Try the review again", () => send("retry_review"), "link"))
-    : v.report.judged === false ? h("p", {class: "warn"}, "Tutoring needs an AI agent. ", again || "This session is saved, so you can open it again and ask for the review once an agent is available.") : "");
-  ui.box.disabled = v.state !== "done"; ui.box.parentElement.hidden = v.report?.judged === false;
+    : v.report.judged === false ? h("p", {class: "warn"}, "Tutoring needs an AI agent. ", again || "This session is saved, so you can open it again and ask for the review once an agent is available.")
+    : v.alone ? h("p", {class: "warn"}, "Tutoring needs an AI agent, and none is available now.") : "");
+  ui.box.disabled = v.state !== "done"; ui.box.parentElement.hidden = v.report?.judged === false || v.alone;
   drawChat(v.tutor || [], v.replying, "Tutor is replying.");
 }
 const took = ms => ms < 10 ? "under 10 ms" : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
@@ -889,7 +890,7 @@ const pair = (mine, model) => h("div", {class: "pair"}, h("div", {}, h("h3", {},
 const answers = tryTo(async () => {
   const all = await call("/api/answers");
   ui.answer.replaceChildren(...all.map(a => h("section", {class: "ans"}, h("h2", {}, `Model answer: ${a.title}`), !a.verified && h("p", {class: "warn"}, "Unverified. This answer never passed our checks."), ...(v.round === "design" ? [pair(["Your notes", h("pre", {}, a.mine)], ["Model design", rich(a.text.replace(/^\s*#\s.*\n/, ""))])]
-    : a.kind === "explain" || a.kind === "predict" ? [a.shown && h("pre", {}, a.shown), rich(a.text.replace(/^\s*#\s.*\n/, "")), a.kind === "predict" && pair(["You said", h("pre", {}, a.mine || "Nothing.")], ["It prints", h("pre", {}, a.output)])]
+    : a.kind === "explain" || a.kind === "predict" ? [a.shown && h("pre", {}, a.shown), a.kind === "explain" && a.mine && [h("h3", {}, "You said"), h("div", {class: "q said"}, a.mine), !/^\s*#/.test(a.text) && h("h3", {}, "A model answer")], rich(a.text.replace(/^\s*#\s.*\n/, "")), a.kind === "predict" && pair(["You said", h("pre", {}, a.mine || "Nothing.")], ["It prints", h("pre", {}, a.output)])]
     : [rich(a.text.replace(/^\s*#\s.*\n/, "")), v.round === "assist" ? pair(["What you changed", a.mine ? diffText(a.mine) : h("p", {class: "mut"}, "Nothing.")], ["What the model changes", diffText(a.code)]) : pair([v.finals.some(f => f.earlier) ? "Your code that counted" : "Your code", h("pre", {}, a.mine)], ["Model code", h("pre", {}, a.code)])]), a.fixed && [h("h3", {}, "The change, corrected"), h("pre", {}, a.fixed)])));
   ui.show.disabled = true; ui.answer.scrollIntoView({block: "start"});
 });

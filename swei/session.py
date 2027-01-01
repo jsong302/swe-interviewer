@@ -214,7 +214,8 @@ class Session:
             self.changed.notify_all()
 
     def _say(self, who: str, text: str, kind: str = "") -> None:
-        self.d["chat"].append({"who": who, "text": text, "at": round(self.elapsed(), 1), "kind": kind})
+        of = {"of": self.problem.id} if self.d["round"] in MANY else {}  # which question it belongs to
+        self.d["chat"].append({"who": who, "text": text, "at": round(self.elapsed(), 1), "kind": kind} | of)
         self._touch()
 
     def _live(self, *, saving: bool = False) -> None:
@@ -447,6 +448,8 @@ class Session:
                 raise Refused("This interview has ended.")
             if self.d["round"] not in ("test", *MANY) or a.get("index") not in range(len(self.problems)):
                 raise Refused("That problem does not exist.")
+            if not self.d["over"] and self.elapsed() >= self.d["minutes"] * 60:
+                self._time_up()
             if self.d["over"] and self.d["round"] in MANY and a["index"] not in self.d["opened"]:
                 raise Refused("The time is up, so this question stays closed.")
             if self.d["round"] in MANY and a["index"] != self.d["current"]:
@@ -454,10 +457,15 @@ class Session:
                     raise Refused("Your last run has not finished yet.")
                 self._progress()
                 self._cancel()
+            back = self.d["round"] in MANY and a["index"] in self.d["opened"] and a["index"] != self.d["current"]
             self.d["current"] = a["index"]
             if self.d["round"] in MANY and a["index"] not in self.d["opened"]:
                 self.d["opened"].append(a["index"])
                 self._opening()
+            elif back and not self.d["over"]:  # otherwise what comes next reads as an answer to another question
+                if self.d["chat"][-1]["kind"] == "back":
+                    self.d["chat"].pop()
+                self._say("system", f"Back to question {a['index'] + 1} of {len(self.problems)}: {self.problem.data['title']}", "back")
             self._touch()
 
     def _begin(self, what: str) -> tuple[Problem, int, str | dict[str, str]]:
@@ -1036,8 +1044,8 @@ class Session:
                 self.save()
                 return
             names = [p["point"] for p in points] + [x["title"] for x in issues]
-            open_ = [t for t, m in zip(names, marks) if m is not True]
-            topics = sorted({t for p in self.problems for t in p.topics})
+            open_ = list(dict.fromkeys(t for t, m in zip(names, marks) if m is not True))  # two questions can share a point
+            topics = sorted({t for p in self._reached() for t in p.topics})
             done = {t.casefold() for t in names if t not in open_}  # also when an older session left it open
             store.record_misses(
                 self.d["id"], self.d["round"], topics, open_, [m["id"] for m in store.due(self.d["round"]) if m["topic"].casefold() in done]
@@ -1125,7 +1133,7 @@ class Session:
         with self.lock:
             if rep["judged"]:  # otherwise what the candidate ticked stays
                 self.d["self"] = None
-                topics = sorted({t for p in self.problems for t in p.topics})
+                topics = sorted({t for p in self._reached() for t in p.topics})
                 store.record_misses(self.d["id"], self.d["round"], topics, [m["topic"] for m in rep["misses"]], rep["fixed"])
             self.d["report"], self.d["state"], self.busy, self.trouble = rep, "done", "", trouble
             self._touch()
@@ -1304,6 +1312,8 @@ class Session:
                 if p.round == "design"
                 else diff_files(self.d["given"], self.d["code"])
                 if p.round == "assist"
+                else "\n\n".join(m["text"] for m in self.d["chat"] if m["who"] == "you" and m.get("of") == p.id)
+                if p.kind == "explain"
                 else self._counted(p),
             }
             if p.round == "review":

@@ -484,7 +484,16 @@ with sync_playwright() as pw:
         shot("talk-debrief")
         click("Show model answer")
         expect(pg.locator(".ans")).to_have_count(3)
+        expect(pg.locator(".ans .said")).to_have_text(
+            [f"For question {i + 1} I would first ask who has to live with it." for i in range(3)]
+        )
         shot("talk-answers")
+        agents.pick = lambda *a, **k: None  # the agent is gone when they come back to read it again
+        app.use(None)
+        pg.reload()
+        pg.get_by_role("button", name="Open", exact=True).first.click()
+        expect(pg.get_by_text("none is available now")).to_be_visible()
+        assert not pg.get_by_label("Your answer").is_visible()
 
     elif round_ == "offline":
         expect(pg.get_by_text("No AI agent was found")).to_be_visible()
