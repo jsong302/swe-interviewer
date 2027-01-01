@@ -1,0 +1,42 @@
+import java.util.HashMap;
+import java.util.Map;
+
+/** The cash, the shares and the costs of the strategy. */
+class Account {
+    private final Map<String, Long> shares = new HashMap<>();
+    private final Map<String, Long> prices = new HashMap<>();
+    private long cash;
+    private long costs;
+
+    Account(long cash) {
+        this.cash = cash;
+    }
+
+    void trade(String symbol, Side side, long quantity, long price, long fee) {
+        shares.merge(symbol, side.sign * quantity, Long::sum);
+        cash -= side.sign * quantity * price + fee;
+        costs += fee;
+    }
+
+    /** Sets the price at which the shares of a symbol are valued. */
+    void mark(String symbol, long price) {
+        prices.put(symbol, price);
+    }
+
+    long shares(String symbol) {
+        return shares.getOrDefault(symbol, 0L);
+    }
+
+    long cash() {
+        return cash;
+    }
+
+    long costs() {
+        return costs;
+    }
+
+    /** What all shares are worth. */
+    long value() {
+        return shares.entrySet().stream().mapToLong(held -> held.getValue() * prices.get(held.getKey())).sum();
+    }
+}
