@@ -9,7 +9,8 @@ if (key.startsWith("once.")) { // an address that works one time, exchanged for 
 sessionStorage.setItem("swei", key);
 const app = document.getElementById("app");
 const NAMES = {java: "Java", python: "Python", cpp: "C++"};
-const ABOUT = {live: "One problem in three stages, with an interviewer.", test: "Two problems, a clock and nobody to ask.", review: "Fix a bug, then review a change.", design: "Talk through a design and keep notes.", assist: "Direct an AI assistant through three tasks in a small codebase.", language: "Six short questions: explain, predict what a program prints, and write a function."};
+const ABOUT = {live: "One problem in three stages, with an interviewer.", test: "Two problems, a clock and nobody to ask.", review: "Fix a bug, then review a change.", design: "Talk through a design and keep notes.", assist: "Direct an AI assistant through three tasks in a small codebase.", language: "Six short questions: explain, predict what a program prints, and write a function.", talk: "Four open questions about building software, with follow-ups. No code."};
+const noCode = round => round === "design" || round === "talk", many = round => round === "language" || round === "talk";
 
 const OFFLINE = {
   live: "You can still do this round: hidden tests, hints and follow-up questions written in advance. You review the talking part yourself.",
@@ -18,9 +19,10 @@ const OFFLINE = {
   design: "You can still do this round with questions written in advance. You review it yourself against the model answer.",
   assist: "You can still do the three tasks by hand, without the assistant. You review the rest yourself.",
   language: "You can still do this round. Your code and your predictions are checked, and you review your explanations yourself.",
+  talk: "You can still do this round with follow-up questions written in advance. You review it yourself against the model answers.",
 };
 
-const ICONS = {live: "M9 7l-5 5 5 5M15 7l5 5-5 5", test: "M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 9v4l3 2M9 2h6", review: "M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12M15 15l6 6M8 10l2 2 3-4", design: "M4 3h6v6H4zM14 15h6v6h-6zM7 9v9h7", assist: "M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z", language: "M4 5h16v11H10l-5 4v-4H4zM9 9h6M9 12h4"};
+const ICONS = {live: "M9 7l-5 5 5 5M15 7l5 5-5 5", test: "M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 9v4l3 2M9 2h6", review: "M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12M15 15l6 6M8 10l2 2 3-4", design: "M4 3h6v6H4zM14 15h6v6h-6zM7 9v9h7", assist: "M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z", language: "M4 5h16v11H10l-5 4v-4H4zM9 9h6M9 12h4", talk: "M3 4h12v8H8l-3 3v-3H3zM18 9h3v8h-2v3l-3-3h-5v-2"};
 const icon = round => { const e = h("span", {}); e.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[round]}"/></svg>`; return e.firstChild; };
 
 // Small helpers -----------------------------------------------------------------------------
@@ -214,13 +216,13 @@ const draw = () => place === "bank" ? drawBank() : drawHome();
 const again = h => { home = h; if (checkNote.isConnected) draw(); }; // an interview may have started meanwhile
 function drawHome() {
   const r = home.rounds.find(x => x.key === set.round), minutes = set.minutes || r.minutes;
-  const change = o => { Object.assign(set, o); if (o.language) keep({language: o.language}); if (o.round) { set.problems = []; set.minutes = null; if (o.round === "language" && set.how === "generate") set.how = "auto"; } drawHome(); };
+  const change = o => { Object.assign(set, o); if (o.language) keep({language: o.language}); if (o.round) { set.problems = []; set.minutes = null; if (many(o.round) && set.how === "generate") set.how = "auto"; } drawHome(); };
   const go = {
     auto: () => begin(),
     generate: () => prepareScreen({kind: "generate", round: set.round, language: set.language, topic: genTopic}),
   };
   const mine = home.library.filter(p => p.round === set.round);
-  const left = home.problems.filter(p => p.round === set.round && !p.seen && (p.round === "design" || p.languages.includes(set.language))).length;
+  const left = home.problems.filter(p => p.round === set.round && !p.seen && (noCode(p.round) || p.languages.includes(set.language))).length;
   if (home.agent && checked?.key !== home.agent.key) checkAgent();
   if (!home.agent) checkNote.replaceChildren();
   show(
@@ -232,11 +234,11 @@ function drawHome() {
         !home.agent && h("p", {class: "warn", style: "margin-top:18px"}, `No AI agent was found on this computer. ${OFFLINE[set.round]}`),
         h("div", {class: "picks", role: "radiogroup", "aria-label": "Round"}, home.rounds.map(x => h("button", {type: "button", class: `pick r-${x.key}`, role: "radio", "aria-checked": String(x.key === set.round), onclick: () => change({round: x.key})}, icon(x.key), h("b", {}, x.name), h("span", {class: "mut"}, `${x.key === set.round ? minutes : x.minutes} min. ${ABOUT[x.key]}`)))),
         h("div", {class: "row"},
-          set.round !== "design" && h("div", {}, h("h3", {}, "Language"), seg("Language", languages(), set.language, v => change({language: v}))),
-          set.round !== "language" && h("div", {}, h("h3", {}, "Problem"), seg("Problem", [["auto", "Choose for me"], ["generate", "Generate new", !home.agent], ["search", "Search online", !home.agent?.search], ["paste", "Paste my own", !home.agent]], set.how, v => v === "search" ? findScreen() : v === "paste" ? pasteScreen() : change({how: v})))),
-        (!home.java || !home.cpp) && h("p", {class: "mut", style: "margin-top:12px"}, [!home.java && "Java is off because no JDK 17 or newer was found.", !home.cpp && "C++ is off because no C++20 compiler was found.", !home.java && !home.cpp && "New questions, found or pasted, need one of the two as well, because each is tested in two languages."].filter(Boolean).join(" ")),
+          !noCode(set.round) && h("div", {}, h("h3", {}, "Language"), seg("Language", languages(), set.language, v => change({language: v}))),
+          !many(set.round) && h("div", {}, h("h3", {}, "Problem"), seg("Problem", [["auto", "Choose for me"], ["generate", "Generate new", !home.agent], ["search", "Search online", !home.agent?.search], ["paste", "Paste my own", !home.agent]], set.how, v => v === "search" ? findScreen() : v === "paste" ? pasteScreen() : change({how: v})))),
+        !noCode(set.round) && (!home.java || !home.cpp) && h("p", {class: "mut", style: "margin-top:12px"}, [!home.java && "Java is off because no JDK 17 or newer was found.", !home.cpp && "C++ is off because no C++20 compiler was found.", !home.java && !home.cpp && "New questions, found or pasted, need one of the two as well, because each is tested in two languages."].filter(Boolean).join(" ")),
         set.how === "generate" && h("p", {style: "margin-top:16px;max-width:420px"}, h("label", {}, "Topic (or leave blank)", h("input", {value: genTopic, maxLength: 200, oninput: e => genTopic = e.target.value}))),
-        h("p", {class: "mut", style: "margin-top:26px;max-width:70ch"}, set.round === "test" ? "Each run shows which tests pass. Half of them are locked, and you can read those after the test." : set.round === "assist" && !home.agent ? "Without an assistant you change the files yourself. The tasks, the tests and the hints are the same." : set.round === "assist" ? "The assistant sees only the files you share, and you accept or reject each change it proposes. The interviewer watches how you check them." : set.round === "language" ? "You can go through the questions in any order. The interviewer asks about your answers, and hints come only when you ask." : set.round === "design" ? "The clock pauses while the interviewer replies. Every hint you ask for is recorded." : "You can run your code, but there is no autocomplete. Hints come only when you ask, and each one is recorded."),
+        h("p", {class: "mut", style: "margin-top:26px;max-width:70ch"}, set.round === "test" ? "Each run shows which tests pass. Half of them are locked, and you can read those after the test." : set.round === "assist" && !home.agent ? "Without an assistant you change the files yourself. The tasks, the tests and the hints are the same." : set.round === "assist" ? "The assistant sees only the files you share, and you accept or reject each change it proposes. The interviewer watches how you check them." : set.round === "language" ? "You can go through the questions in any order. The interviewer asks about your answers, and hints come only when you ask." : set.round === "talk" ? "You can go through the questions in any order. There is rarely one right answer: say what you would do, why, and what it costs. Nothing needs code." : set.round === "design" ? "The clock pauses while the interviewer replies. Every hint you ask for is recorded." : "You can run your code, but there is no autocomplete. Hints come only when you ask, and each one is recorded."),
         set.how === "auto" && left === 0 && h("p", {class: "mut"}, "You have seen every problem in this round. The one you saw longest ago comes first."),
         h("div", {style: "margin-top:8px"}, btn(set.how === "generate" ? "Write a new problem" : `Start ${minutes}-minute ${set.round === "test" ? "test" : "interview"}`, tryTo(go[set.how]), "go big"))),
       h("div", {class: "pad", style: "padding-inline:28px"},
@@ -269,7 +271,7 @@ function drawBank() {
   if (home.agent && checked?.key !== home.agent.key) checkAgent();
   if (!home.agent) checkNote.replaceChildren();
   const SORT = {title: p => p.title, round: p => order(p.round), topic: p => p.topics[0] || "", time: p => roundOf(p.round).minutes, last: p => !p.last ? 3 : p.last.good === false ? 0 : p.last.good ? 2 : 1};
-  const fits = p => (!bank.kind || (bank.kind === "classic") === p.classic) && (!bank.round || p.round === bank.round) && (!bank.topic || p.topics.includes(bank.topic)) && (!bank.language || p.round === "design" || p.languages.includes(bank.language))
+  const fits = p => (!bank.kind || (bank.kind === "classic") === p.classic) && (!bank.round || p.round === bank.round) && (!bank.topic || p.topics.includes(bank.topic)) && (!bank.language || noCode(p.round) || p.languages.includes(bank.language))
     && (!bank.done || (bank.done === "bad" ? p.last?.good === false : (bank.done === "yes") === p.seen)) && bank.text.toLowerCase().split(/\s+/).every(w => [p.title, p.about, ...p.topics].join(" ").toLowerCase().includes(w));
   const count = h("span", {class: "mut", role: "status"}), body = h("tbody", {}), head = h("tr", {}), panel = h("div", {class: "panel"});
   const narrow = matchMedia("(max-width:1080px)");
@@ -279,11 +281,11 @@ function drawBank() {
     details(p);
   };
   const details = p => {
-    const r = roundOf(p.round), start = language => tryTo(async () => { if (p.round !== "design" && language !== set.language) { set.language = language; keep({language}); } await begin({round: p.round, language, problems: [p.id], minutes: null}); });
-    const can = k => p.languages.includes(k) && (k === "python" || home[k]), first = can(set.language) ? set.language : p.languages.find(can), others = {test: "The test adds a second question.", language: "Five other questions about the language come with it."}[p.round];
+    const r = roundOf(p.round), start = language => tryTo(async () => { if (!noCode(p.round) && language !== set.language) { set.language = language; keep({language}); } await begin({round: p.round, language, problems: [p.id], minutes: null}); });
+    const can = k => p.languages.includes(k) && (k === "python" || home[k]), first = can(set.language) ? set.language : p.languages.find(can), others = {test: "The test adds a second question.", language: "Five other questions about the language come with it.", talk: "Three other questions come with it."}[p.round];
     panel.replaceChildren(...[checkNote, h("h1", {}, p.title), h("p", {}, p.about),
-      h("dl", {class: "facts"}, h("dt", {}, "Round"), h("dd", {}, h("span", {class: `tag r-${p.round}`}, r.name)), h("dt", {}, "Time"), h("dd", {}, `${r.minutes} minutes`), h("dt", {}, "Topics"), h("dd", {}, p.topics.join(", ") || "None"), p.classic && [h("dt", {}, "Classic"), h("dd", {}, "A well-known problem that many firms ask")], p.label && [h("dt", {}, "Note"), h("dd", {}, p.label)]),
-      p.round === "design" ? h("div", {}, btn("Start", start(set.language), "go"), h("p", {class: "mut", style: "margin:10px 0 0"}, "This round needs no code."))
+      h("dl", {class: "facts"}, h("dt", {}, "Round"), h("dd", {}, h("span", {class: `tag r-${p.round}`}, r.name)), h("dt", {}, "Time"), h("dd", {}, `${r.minutes} minutes`), h("dt", {}, "Topics"), h("dd", {}, p.topics.join(", ") || "None"), p.classic && [h("dt", {}, "Classic"), h("dd", {}, "A well-known question that many firms ask")], p.label && [h("dt", {}, "Note"), h("dd", {}, p.label)]),
+      noCode(p.round) ? h("div", {}, btn("Start", start(set.language), "go"), h("p", {class: "mut", style: "margin:10px 0 0"}, "This round needs no code."))
         : [h("h2", {}, "Start in"), h("div", {class: "starts"}, Object.entries(NAMES).filter(([k]) => p.languages.includes(k)).map(([k, name]) => btn(name, start(k), k === first ? "go" : "", {disabled: !can(k), "aria-label": `Start in ${name}`}))),
           p.languages.some(k => !can(k)) && h("p", {class: "mut"}, `${p.languages.filter(k => !can(k)).map(k => NAMES[k]).join(" and ")} ${p.languages.filter(k => !can(k)).length > 1 ? "are" : "is"} not installed on this computer.`)],
       others && h("p", {class: "mut", style: "margin:10px 0 0"}, others),
@@ -370,7 +372,7 @@ function pasteScreen() {
       h("main", {class: "paste"},
         h("div", {class: "pad"}, h("h2", {}, h("label", {for: "pasted"}, "Your question")), text,
           h("div", {class: "row", style: "margin-top:20px"},
-            h("div", {}, h("h3", {}, "Round"), seg("Round", home.rounds.filter(r => r.key !== "language").map(r => [r.key, r.name, busy]), set.round, v => { set.round = v; draw(); })),
+            h("div", {}, h("h3", {}, "Round"), seg("Round", home.rounds.filter(r => !many(r.key)).map(r => [r.key, r.name, busy]), set.round, v => { set.round = v; draw(); })),
             set.round !== "design" && h("div", {}, h("h3", {}, "Language"), seg("Language", languages(busy), set.language, v => { set.language = v; draw(); }))),
           h("h3", {style: "margin-top:22px"}, "Practise it"), seg("Practise it", [[false, "As written", busy], [true, "As a fresh variation", busy]], draft.vary, v => { draft.vary = v; draw(); }),
           h("p", {class: "mut", style: "margin-top:20px;max-width:66ch"}, "Your agent's provider receives this question. The saved copy stays on this computer. Do not paste anything you agreed to keep confidential."),
@@ -487,7 +489,7 @@ function tickClock() {
   if (ui.paused) ui.paused.textContent = !v.ticking && !v.over && v.state === "live" ? "Paused" : "";
 }
 const unsent = () => { const n = v.part === 2 && Object.keys(ui.drafts || {}).find(k => ui.drafts[k].trim()); return n ? `Your comment on line ${n} has not been added yet. ` : ""; };
-const unopened = () => { const n = v.round === "language" ? v.problems.length - v.opened.length : 0; return n ? `You have not opened ${n} of the questions. ` : ""; };
+const unopened = () => { const n = many(v.round) ? v.problems.length - v.opened.length : 0; return n ? `You have not opened ${n} of the questions. ` : ""; };
 const keepDrafts = () => sessionStorage.setItem(`swei-comment-${v.id}`, JSON.stringify([ui.open, ui.drafts]));
 const end = tryTo(async () => {
   await ui.adding;
@@ -701,15 +703,15 @@ function drawAssist() {
 function layout() {
   const p = v.problems[v.current], keep = ui.box?.value || "", hadFocus = document.activeElement === ui.box, inEditor = ui.cm?.contains(document.activeElement);
   if (v.state === "reviewing") {
-    show(h("header", {class: `r-${v.round}`}, h("b", {}, "Debrief"), h("span", {class: "mut"}, v.roundName)), h("p", {class: "wait", role: "status"}, v.round === "design" ? "Writing your review. This can take a minute or two." : "Running the hidden tests and writing your review. This can take a minute or two."));
+    show(h("header", {class: `r-${v.round}`}, h("b", {}, "Debrief"), h("span", {class: "mut"}, v.roundName)), h("p", {class: "wait", role: "status"}, noCode(v.round) ? "Writing your review. This can take a minute or two." : "Running the hidden tests and writing your review. This can take a minute or two."));
     clearInterval(clockTimer); dropEditors(); ui.reviewing = true; return;
   }
   const steps = n => h("div", {class: "steps", "aria-hidden": "true"}, Array.from({length: n}, (_, i) => h("i", {class: i < now || done && i === now ? "d" : i === now ? "n" : ""})));
   const now = v.round === "review" ? v.part - 1 : v.stage, done = v.round === "review" ? v.reviewSent : v.finished;
   ui.hints = h("span", {class: "mut"});
-  const label = v.round === "live" ? [steps(v.stages), h("span", {class: "mut"}, `Stage ${v.stage + 1} of ${v.stages}`)] : v.round === "review" ? [steps(2), h("span", {class: "mut"}, `Part ${v.part} of 2: ${v.part === 1 ? "fix the bug" : "review the change"}`)] : v.round === "assist" ? ui.steps = h("span", {class: "mut"}) : v.round === "language" ? h("span", {class: "mut"}, `Question ${v.current + 1} of ${v.problems.length}`) : null;
+  const label = v.round === "live" ? [steps(v.stages), h("span", {class: "mut"}, `Stage ${v.stage + 1} of ${v.stages}`)] : v.round === "review" ? [steps(2), h("span", {class: "mut"}, `Part ${v.part} of 2: ${v.part === 1 ? "fix the bug" : "review the change"}`)] : v.round === "assist" ? ui.steps = h("span", {class: "mut"}) : many(v.round) ? h("span", {class: "mut"}, `Question ${v.current + 1} of ${v.problems.length}`) : null;
   ui.paused = v.round === "design" ? h("span", {class: "mut"}) : null;
-  const head = h("header", {class: `r-${v.round}`}, h("b", {}, v.roundName), v.round !== "design" && h("span", {class: "mut"}, NAMES[v.language]), label,
+  const head = h("header", {class: `r-${v.round}`}, h("b", {}, v.roundName), !noCode(v.round) && h("span", {class: "mut"}, NAMES[v.language]), label,
     h("div", {class: "r"}, v.round === "test" ? h("span", {class: "mut"}, "No interviewer in this round") : ui.hints, ui.paused, ui.clock, btn(v.round === "test" ? "Finish test" : "End interview", end)));
   const hint = () => btn("Ask for a hint", () => send("hint"));
   const skip = tryTo(async () => { if (await confirmBox("Move on without solving this? It counts against you, and you cannot come back.", "Move on")) { await flush(); await act("skip"); } });
@@ -717,7 +719,7 @@ function layout() {
   let body;
   if (v.round === "test") {
     body = h("main", {class: "test"}, h("div", {}, h("div", {class: "seg", role: "tablist", style: "margin-bottom:20px"}, v.problems.map((q, i) => h("button", {type: "button", role: "tab", "aria-selected": String(i === v.current), onclick: tryTo(async () => { await flush(); await act("problem", {index: i}); })}, `Problem ${i + 1}${q.submitted ? ", submitted" : ""}`))), h("h2", {}, p.title), tag, stageText(p.stages[0], 0, false).slice(1)), editorPanel(p));
-  } else if (v.round === "language") {
+  } else if (many(v.round)) {
     const go = i => tryTo(async () => { await flush(); await act("problem", {index: i}); }), read = readPanel(p);
     const next = v.problems.findIndex((_, i) => i > v.current && !v.opened.includes(i)), rest = v.problems.findIndex((_, i) => !v.opened.includes(i)), to = next < 0 ? rest : next;
     ui.tabs = h("div", {class: "seg", role: "tablist", "aria-label": "Questions", style: "margin-bottom:20px"}, v.problems.map((_, i) => h("button", {type: "button", role: "tab", "aria-selected": String(i === v.current), "aria-label": `Question ${i + 1}${v.opened.includes(i) ? "" : ", not opened yet"}`, onclick: go(i)}, String(i + 1))));
@@ -817,7 +819,7 @@ function debrief() {
   if (!ui?.debrief) {
     leave(); ui = {debrief: true, chatSeen: 0};
     ui.left = h("div", {class: "pad"});
-    show(h("header", {class: `r-${v.round}`}, h("b", {}, "Debrief"), h("span", {class: "mut"}, [v.roundName, v.round !== "design" && NAMES[v.language], `${v.minutes} minutes`].filter(Boolean).join(", ")), h("div", {class: "r"}, ui.show = btn("Show model answer", answers), btn("Save and close", tryTo(goHome)))),
+    show(h("header", {class: `r-${v.round}`}, h("b", {}, "Debrief"), h("span", {class: "mut"}, [v.roundName, !noCode(v.round) && NAMES[v.language], `${v.minutes} minutes`].filter(Boolean).join(", ")), h("div", {class: "r"}, ui.show = btn("Show model answer", answers), btn("Save and close", tryTo(goHome)))),
       h("main", {class: "debrief"}, ui.left, h("div", {class: "talk"}, h("h2", {}, "Work through what you missed"), talkPanel(true))));
     drawReport(); poll();
   }
@@ -847,7 +849,7 @@ function drawReport() {
     ui.answer = h("div", {}),
   ].flat(3).filter(Boolean));
 }
-/** The result of a language question without tests. */
+/** The result of a short question without tests. */
 function toldResult(f) {
   if (f.reached === false) return h("div", {}, h("span", {class: "mut"}, "Not opened"));
   if (f.kind === "explain") return h("div", {}, h("span", {class: "mut"}, v.report.judged === false ? "Tick your points below." : "See the points below."));

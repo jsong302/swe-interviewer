@@ -81,13 +81,13 @@ keeps the work, as closing the tab does.
 
 1. **30 coding problems:** 18 for the timed test and 12 for live coding. About half are well-known problems, marked "Classic".
 2. **24 language questions**, eight for each language.
-3. **16 more:** 6 debug and review, 6 system design, 4 AI-assisted.
-4. **A Discussion round,** see below.
+3. **A Discussion round,** see below. The owner moved it forward on 2027-01-01.
+4. **16 more:** 6 debug and review, 6 system design, 4 AI-assisted.
 
 Well-known questions may come from any public list, with or without a licence. They are told in our own words, with our own tests and
 answers. Text and code are copied only where the licence allows it, and then credited.
 
-## Discussion round, added 2026-12-31 by the owner, planned after batch 1
+## Discussion round, added 2026-12-31 by the owner, built 2027-01-01
 
 A seventh round: the interviewer talks through open questions about building software, and asks why. No code. The starting point is the list
 of about 200 questions in `arialdomartini/Back-End-Developer-Interview-Questions` (GPL, so used for ideas and worded by us). Our defaults,
@@ -95,6 +95,6 @@ open to change:
 
 - Topics: design patterns, code design, languages, databases, distributed systems, concurrency, security, testing and delivery, and working
   in a team. Questions that suit senior and trading roles come first. Those about the web, or that only ask for an opinion, are mostly left out.
-- 30 minutes with four questions, each with follow-ups prepared in advance, so that the round also works without an agent.
+- 36 questions to start with. A session lasts 30 minutes and has four, about different subjects where it can, each with follow-ups prepared in advance, so that the round also works without an agent.
 - There is rarely one right answer. The review rates clear reasoning, naming the costs of a choice, a concrete example, and correct facts.
 - Every question has a page that explains the topic, as in the other rounds.

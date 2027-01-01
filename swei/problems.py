@@ -22,10 +22,14 @@ ROUNDS = {
     "design": "System design",
     "assist": "AI-assisted coding",
     "language": "Language questions",
+    "talk": "Discussion",
 }
 KINDS = ("explain", "predict", "code")  # of language questions
-NEW = tuple(r for r in ROUNDS if r != "language")  # rounds that an agent may write a question for
-MINUTES = {"live": 45, "test": 75, "review": 30, "design": 45, "assist": 60, "language": 20}
+MANY = ("language", "talk")  # rounds of several short questions, each opened when the candidate gets to it
+NO_CODE = ("design", "talk")  # rounds without a programming language
+TALKS = 4  # questions in a discussion
+NEW = tuple(r for r in ROUNDS if r not in MANY)  # rounds that an agent may write a question for
+MINUTES = {"live": 45, "test": 75, "review": 30, "design": 45, "assist": 60, "language": 20, "talk": 30}
 LANGS = ("python", "java", "cpp")
 NAMES = {"python": "Python", "java": "Java", "cpp": "C++"}
 FILES = {"python": ("py",), "java": ("java",), "cpp": ("h", "cpp")}
@@ -42,6 +46,7 @@ TOPICS = (
     "Java", "Python", "C++",
     "Data structures", "Algorithms", "Object-oriented design", "Performance", "Concurrency", "Networking", "Databases and storage",
     "Distributed systems", "System design", "Debugging", "Code review", "Large codebases", "Parsing text", "Numbers and rounding",
+    "Software design", "Testing and delivery", "Security", "Working in a team",
 )  # fmt: skip
 USUAL = {
     "live": "Data structures",
@@ -49,6 +54,7 @@ USUAL = {
     "review": "Debugging",
     "design": "System design",
     "assist": "Large codebases",
+    "talk": "Software design",
 }  # a language question is about its language
 OPEN = 5  # tests of each stage that the candidate can read
 OPEN_SEED = 10**9 + 7  # no session draws its hidden cases with this one
@@ -83,13 +89,13 @@ class Problem:
 
     @property
     def kind(self) -> str:
-        """Of a language question: explain, predict (what a program prints) or code. Empty in the other rounds."""
-        return self.data["kind"] if self.round == "language" else ""
+        """Of a short question: explain, predict (what a program prints) or code. Empty in the other rounds."""
+        return self.data["kind"] if self.round == "language" else "explain" if self.round == "talk" else ""
 
     @property
     def spoken(self) -> bool:
         """Whether the opening question, hints and follow-ups belong to the whole problem and not to a stage."""
-        return self.round in ("design", "assist", "language")
+        return self.round in ("design", "assist", *MANY)
 
     @property
     def stages(self) -> list[dict[str, Any]]:
@@ -97,8 +103,8 @@ class Problem:
 
     @property
     def topics(self) -> list[str]:
-        """Programming concepts. A question from before there was a fixed list gets the usual one of its round."""
-        return [t for t in TOPICS if t in (self.data.get("topics") or [])] or [USUAL.get(self.round) or NAMES[self.langs[0]]]
+        """Programming concepts, the main one first. A question from before there was a fixed list gets the usual one of its round."""
+        return [t for t in self.data.get("topics") or [] if t in TOPICS] or [USUAL.get(self.round) or NAMES[self.langs[0]]]
 
     @property
     def tol(self) -> float:
@@ -119,7 +125,7 @@ class Problem:
         text = re.sub(r"\bnull \(`None` in Python\)", null, text)
         text = re.sub(r"(`\w+`(?: and `\w+`)*) \((`\w+`(?: and `\w+`)*) in Python\)", r"\2" if lang == "python" else r"\1", text)
         text = re.sub(r"(`[a-z]+(?:_[a-z]+)+`) / (`[a-z]+[A-Z]\w*`)", r"\1" if lang == "python" else r"\2", text)
-        if lang == "java" or self.round in ("design", "language"):
+        if lang == "java" or self.round in ("language", *NO_CODE):
             return text
         names = {"true": "True", "false": "False", "null": "None", **self._renamed} if lang == "python" else {"null": "std::nullopt"}
         own = lambda m: re.sub(r"\b[a-z]\w*", lambda w: names.get(w[0], w[0]), m[0]) if m[0][0] == "`" else null  # noqa: E731
@@ -152,7 +158,7 @@ class Problem:
     @property
     def langs(self) -> list[str]:
         """The languages it can be answered in."""
-        return self.data.get("languages") or [x for x in LANGS if self.round == "design" or self.reference(x)]
+        return self.data.get("languages") or [x for x in LANGS if self.round in NO_CODE or self.reference(x)]
 
     def files(self, folder: str, lang: str) -> dict[str, str]:
         """The files of a multi-file problem: folder is repo, fixed, or an overlay such as wrong/name."""
@@ -174,7 +180,11 @@ class Problem:
 
     def shown(self, lang: str) -> str:
         """The code on screen of a question to explain or to predict."""
-        return self.source({"predict": "program", "explain": "snippet"}.get(self.kind, ""), lang) if self.kind != "code" else ""
+        return (
+            self.source({"predict": "program", "explain": "snippet"}[self.kind], lang)
+            if self.round == "language" and self.kind != "code"
+            else ""
+        )
 
     def reference(self, lang: str) -> str | dict[str, str]:
         return self.files("fixed", lang) if self.round == "assist" else self.source("ref", lang)

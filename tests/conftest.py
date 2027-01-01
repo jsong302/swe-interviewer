@@ -1,4 +1,5 @@
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -12,6 +13,10 @@ def private_home(tmp_path, monkeypatch):
     monkeypatch.setenv("SWEI_HOME", str(tmp_path / "home"))
     for k in ("FAKE_LOG", "FAKE_DELAY", "FAKE_SAYS"):
         monkeypatch.delenv(k, raising=False)
+    yield
+    for t in threading.enumerate():  # a review that is still saving must not write into the next test's folder
+        if t.name.endswith(("(debrief)", "(_tutor)")):
+            t.join(5)
 
 
 class FakeAgent:

@@ -460,6 +460,32 @@ with sync_playwright() as pw:
         expect(pg.locator(".ans")).to_have_count(6)
         shot("language-answers")
 
+    elif round_ == "talk":
+        pg.get_by_role("radio", name="Discussion", exact=False).click()
+        shot("talk-start")
+        assert not pg.get_by_role("radio", name="Generate new").count() and not pg.get_by_role("radio", name="Java", exact=True).count()
+        begin("Start 30-minute")
+        s = app.session
+        for i, p in enumerate(s.problems):
+            expect(pg.get_by_text(f"Question {i + 1} of 4").first).to_be_visible()
+            expect(pg.get_by_role("heading", name=p.data["title"], exact=True)).to_be_visible()
+            assert not pg.locator(".cm").count() and not pg.get_by_role("button", name="Run", exact=False).count()
+            if i < 3:
+                assert s.problems[i + 1].data["title"] not in pg.inner_text("#app")
+            say(f"For question {i + 1} I would first ask who has to live with it.")
+            expect(pg.locator(".chat .y")).to_have_count(i + 1)
+            shot(f"talk-{i + 1}")
+            if i == 2:
+                break
+            click("Next question")
+        finish()
+        pg.get_by_text("What a strong candidate does").click()
+        expect(pg.locator("details h3")).to_have_count(3)
+        shot("talk-debrief")
+        click("Show model answer")
+        expect(pg.locator(".ans")).to_have_count(3)
+        shot("talk-answers")
+
     elif round_ == "offline":
         expect(pg.get_by_text("No AI agent was found")).to_be_visible()
         pg.get_by_role("radio", name="Debug and code review", exact=False).click()
@@ -496,6 +522,7 @@ with sync_playwright() as pw:
             ("AI-assisted coding", "Start 60-minute"),
             ("Timed online test", "Start 75-minute"),
             ("Language questions", "Start 20-minute"),
+            ("Discussion", "Start 30-minute"),
         ):
             pg.reload()
             pg.get_by_role("radio", name=name, exact=False).click()

@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from . import __version__, agents, prepare, runner, store
-from .problems import KINDS, LANGS, MINUTES, NEW, ROUNDS, SHIPPED, TOPICS, Problem, load_all
+from .problems import KINDS, LANGS, MANY, MINUTES, NEW, NO_CODE, ROUNDS, SHIPPED, TALKS, TOPICS, Problem, load_all
 from .session import Refused, Session
 
 STATIC = Path(__file__).parent / "static"
@@ -89,6 +89,17 @@ class App:
             got += [p for p in pool if p.kind == k and p not in got][:1]
         return got
 
+    def spread(self, lang: str, got: list[Problem]) -> list[Problem]:
+        """Questions for a discussion: unseen first, and about different subjects where there is a choice."""
+        pool = self.choose("talk", lang, 10**6, exclude=tuple(p.id for p in got))
+        new = self.choose("talk", lang, 10**6, exclude=(*store.seen(), *(p.id for p in got)))
+        for some in (new, pool):
+            for other in (True, False):
+                for p in some:
+                    if len(got) < TALKS and p not in got and not (other and p.topics[0] in {x.topics[0] for x in got}):
+                        got.append(p)
+        return got
+
     def has(self, lang: str) -> None:
         if lang == "java" and not self.java:
             raise Refused(f"Java {runner.MIN_JAVA} or newer is not installed. Install a JDK, or choose another language.")
@@ -99,16 +110,18 @@ class App:
         round_, lang = b.get("round"), b.get("language")
         if round_ not in ROUNDS or lang not in LANGS:
             raise Refused("Choose a round and a language.")
-        if round_ != "design":
+        if round_ not in NO_CODE:
             self.has(lang)
         if self.session and self.session.d["state"] == "live":
             raise Refused("An interview is already running.")
-        need = {"test": 2, "language": 2 * len(KINDS)}.get(round_, 1)
+        need = {"test": 2, "language": 2 * len(KINDS), "talk": TALKS}.get(round_, 1)
         mine = [self.problems()[x] for x in b.get("problems", []) if x in self.problems()]
         if any(p.round != round_ for p in mine):
             raise Refused("That question belongs to another round.")
         if round_ == "language":  # two of each kind, taking turns
             got = self.mixed(lang, mine[:1])
+        elif round_ == "talk":
+            got = self.spread(lang, mine[:1])
         else:
             got = mine[:need]
         if len(got) < need:
@@ -188,10 +201,10 @@ class App:
         out: dict[str, list[dict[str, Any]]] = {}
         for s in store.sessions():
             for i, p in enumerate(s["problems"]):
-                if s["round"] == "language" and i not in s.get("opened", []):
+                if s["round"] in MANY and i not in s.get("opened", []):
                     continue
                 said, good = _ended(s, p)
-                lang = s["language"] if s["round"] != "design" else ""
+                lang = s["language"] if s["round"] not in NO_CODE else ""
                 out.setdefault(p, []).append({"id": s["id"], "language": lang, "result": said, "good": good, "at": s["started"]})
         return out
 
@@ -220,7 +233,7 @@ class App:
                 {
                     "id": s["id"],
                     "round": ROUNDS[s["round"]],
-                    "language": s["language"] if s["round"] != "design" else "",
+                    "language": s["language"] if s["round"] not in NO_CODE else "",
                     "result": how,
                     "at": s["started"],
                 }
@@ -418,7 +431,7 @@ def _ended(s: dict[str, Any], problem: str) -> tuple[str, bool | None]:
     if s["state"] != "done":
         return ("Unfinished" if s["state"] == "live" else "Review not finished"), None
     rep = s.get("report") or {}
-    if s["round"] in ("test", "language"):
+    if s["round"] in ("test", *MANY):
         mine = next((f for f in s["finals"] if f["problem"] == problem), None)
         if mine is None or mine.get("untested") or mine.get("trouble"):
             return "Not tested", None

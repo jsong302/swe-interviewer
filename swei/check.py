@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from . import codefilter, runner
-from .problems import KINDS, LANGS, ROUNDS, Problem, ProblemError, lang_of
+from .problems import KINDS, LANGS, MANY, NO_CODE, ROUNDS, Problem, ProblemError, lang_of
 from .session import Session
 
 AGREE_CASES = 2000
@@ -42,7 +42,7 @@ def _words(*values: Any) -> None:
 def check_shape(p: Problem) -> None:
     """Everything needed to hold the interview and finish it is there and can be shown."""
     _parts(p)
-    for lang, source in (p.data.get("starter") or {}).items() if p.round != "design" else ():
+    for lang, source in (p.data.get("starter") or {}).items() if p.round not in NO_CODE else ():
         why = codefilter.problems_in({"python": "x.py", "java": "X.java", "cpp": "x.cpp"}[lang], source)
         _need(not why, "The starter code was refused.", f"{lang}: {why[:1]}")
     Session.rehearse(p)
@@ -70,10 +70,12 @@ def _parts(p: Problem) -> None:
     if p.round == "language":
         _need(d.get("kind") in KINDS, "The kind of question is not one we know.")
         _need(len(p.langs) == 1 and p.langs[0] in LANGS, "A language question is about one language.")
+    if p.round in MANY:
         _need(len(d["hints"]) >= 2 and len(d.get("probes") or []) >= 3, "It needs two hints and three follow-ups.")
         _texts(d["probes"], 3, "A follow-up is not a text.")
         if p.kind != "code":
             _words(d.get("prompt"), d.get("output", ""))
+            _need(d.get("prompt"), "The question is missing.")
             _need(p.kind == "explain" or p.shown(p.langs[0]) and d.get("output"), "The program or what it prints is missing.")
             return
         _need(len(p.stages) == 1, "It needs exactly one stage.")
@@ -327,6 +329,8 @@ def check(p: Problem, report: Report = lambda step, state: None, *, count: int |
     steps: list[tuple[str, Callable[[], None]]] = [("Check it is complete", lambda: check_shape(p))]
     if p.round == "design":
         steps.append(("Check the arithmetic", lambda: _design(p)))
+    elif p.round == "talk":
+        pass  # nothing in it can be run
     elif p.round == "language" and p.kind != "code":
         steps.append(("Run the code on screen", lambda: _language(p)))
     else:

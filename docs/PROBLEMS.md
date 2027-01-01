@@ -30,10 +30,10 @@ python -m swei check problems/<id>          # one to two minutes
 | Field | Meaning |
 |---|---|
 | `id` | Same as the folder name, lowercase with hyphens |
-| `round` | `live`, `test`, `review`, `design`, `assist` or `language` |
+| `round` | `live`, `test`, `review`, `design`, `assist`, `language` or `talk` |
 | `title` | Two to five words, sentence case |
 | `about` | One sentence of at most 110 characters for the list of questions: what is built or found out, never how |
-| `topics` | Two to five from: Java, Python, C++ (these three only for `language`), Data structures, Algorithms, Object-oriented design, Performance, Concurrency, Networking, Databases and storage, Distributed systems, System design, Debugging, Code review, Large codebases, Parsing text, Numbers and rounding. The most important first |
+| `topics` | Two to five from: Java, Python, C++ (these three only for `language`), Data structures, Algorithms, Object-oriented design, Performance, Concurrency, Networking, Databases and storage, Distributed systems, System design, Debugging, Code review, Large codebases, Parsing text, Numbers and rounding, Software design, Testing and delivery, Security, Working in a team (the last four mostly for `talk`). The most important first |
 | `classic` | Optional, `true` for a well-known problem. The page shows it. |
 | `checklist` | At least three things a strong candidate does. Shown only at the debrief. Each is one observable behaviour. A point that only makes sense in some languages is `{"point": ..., "languages": ["java", "cpp"]}`. For `design`, see below. |
 
@@ -205,6 +205,24 @@ Every claim must be true for all versions we support: Java 17 and later, Python 
   and `entry`, `starter`, `gen.py`, `ref`, `simple` and at least three `wrong/` files, all in the question's own language. The starter
   compiles and fails the tests. For a fix, it holds the faulty code. The tests must fail for the language mistake the question is about. There is no slow
   answer. Solvable in five or six minutes. When a feature is driven by numbers and lists alone (a decorator, a smart pointer), the starter holds the few lines that connect it to the tests, and says so in a comment.
+
+## Discussion questions
+
+The round is called `talk`. An open question about building software, answered aloud in five to eight minutes, without code. An interview
+draws four, about different subjects where it can: the first of the `topics` decides the subject. The question has no single right answer.
+It shows whether somebody has made such choices and lived with them.
+
+| Field | Meaning |
+|---|---|
+| `topics` | Two to four. The first is the subject. |
+| `prompt` | The question, in one to four short sentences. Give a small situation or a claim to react to, so that a definition is not enough. |
+| `opening` | The interviewer's first words. It starts the candidate talking, and does not repeat the prompt. |
+| `hints` | Two or three, from a nudge to a side of the question they have not touched |
+| `probes` | Four to six follow-ups, each useful whatever side the candidate took: what it costs, when it is wrong, an example they saw, how they would notice. Without an agent they are asked in this order. They must not reveal the answer. |
+| `checklist` | Four or five points. Each is one thing that a strong candidate says, on either side of the question. None demands an opinion. |
+
+`model.md` is 250 to 450 words: a short answer first, as a strong candidate would say it, then the reasons, the case against it, one concrete example,
+and the statements that sound right and are false. Say which parts are fact and which are judgement. Every fact must be true.
 
 ## System design
 

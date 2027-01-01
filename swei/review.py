@@ -9,7 +9,7 @@ from typing import Any
 
 from . import prompts
 from .agents import Agent, ask_json
-from .problems import NAMES, Problem
+from .problems import MANY, NAMES, Problem
 
 VERDICTS = ["No", "Lean no", "Lean yes", "Yes"]
 SCORE = {"strong": 1, "good": 0, "mixed": 0, "weak": -1}
@@ -121,9 +121,7 @@ def clean(d: dict[str, Any], raw: dict[str, Any], problems: list[Problem]) -> di
                 dropped += 1
         return out
 
-    points = [
-        c | ({"of": p.id, "area": p.data["title"]} if p.round == "language" else {}) for p in problems for c in p.points(d["language"])
-    ]
+    points = [c | ({"of": p.id, "area": p.data["title"]} if p.round in MANY else {}) for p in problems for c in p.points(d["language"])]
     out = {
         "summary": str(raw.get("summary", "")),
         "ratings": ratings,
@@ -144,7 +142,7 @@ def clean(d: dict[str, Any], raw: dict[str, Any], problems: list[Problem]) -> di
 
 
 def _shares(d: dict[str, Any], rep: dict[str, Any]) -> list[float]:
-    """How much of each language question they had, from 0 to 1. What ran decides about code; elsewhere the points count too."""
+    """How much of each short question they had, from 0 to 1. What ran decides about code; elsewhere the points count too."""
     out = []
     for f in d["finals"]:
         marks = [SEEN.get(c["seen"], 0.0) for c in rep["checklist"] if c.get("of") == f["problem"]]
@@ -186,7 +184,7 @@ def verdict(d: dict[str, Any], rep: dict[str, Any]) -> int | None:
         fixed = bool(solved)
         v = 3 if fixed and sum(must) == len(must) and share >= 0.7 else 2 if fixed and share >= 0.5 else 1 if fixed or share >= 0.5 else 0
         v += min(0, adjust)
-    elif d["round"] == "language":
+    elif d["round"] in MANY:
         share = sum(had := _shares(d, rep)) / len(had)
         v = 3 if share >= 0.75 else 2 if share >= 0.6 else 1 if share >= 0.35 else 0
         v += min(0, adjust)
@@ -221,7 +219,7 @@ def how_they_worked(d: dict[str, Any]) -> str:
 def result_lines(d: dict[str, Any]) -> list[str]:
     out = []
     for f in d["finals"]:
-        if d["round"] == "language" and f.get("reached") is False:
+        if d["round"] in MANY and f.get("reached") is False:
             continue
         if f.get("kind") == "explain":
             continue
@@ -259,11 +257,11 @@ NOTHING: dict[str, Any] = {
 
 def build(d: dict[str, Any], problems: list[Problem], agent: Agent | None, due: list[dict[str, Any]]) -> dict[str, Any]:
     judged = agent is not None
-    if d["round"] == "language":  # what they never opened stays closed
+    if d["round"] in MANY:  # what they never opened stays closed
         problems = [p for i, p in enumerate(problems) if i in d["opened"]]
     if (
         judged
-        and d["round"] in ("live", "design", "review", "language")
+        and d["round"] in ("live", "design", "review", *MANY)
         and not any(m["who"] == "you" for m in d["chat"])
         and not d["comments"]
         and not any(d["notes"].values())
@@ -274,7 +272,13 @@ def build(d: dict[str, Any], problems: list[Problem], agent: Agent | None, due: 
     elif agent is None:
         raw = {
             "summary": "No AI has judged this session. "
-            + ("Compare your notes with the model design." if d["round"] == "design" else "Only the test results are certain.")
+            + (
+                "Compare your notes with the model design."
+                if d["round"] == "design"
+                else "Compare what you said with the model answers."
+                if d["round"] == "talk"
+                else "Only the test results are certain."
+            )
         }
     else:
         raw = ask_json(agent, prompts.REVIEWER, prompts.review_request(d, problems, result_lines(d), due), effort="medium", timeout=300)

@@ -56,19 +56,21 @@ new terminal, run `python3 run.py stop` and start again, so that the page finds 
 | System design | 45 | A conversation and a page of notes |
 | AI-assisted coding | 60 | Three tasks in a small codebase, with an assistant that sees only what you share |
 | Language questions | 20 | Six short questions about Java, Python or C++: explain, predict what a program prints, write a function |
+| Discussion | 30 | Four open questions about design, databases, testing and working in a team, with follow-ups. No code. |
 
 There are 24 problems for the timed test, 18 for live coding, six for each of the next three rounds, and twelve language questions for each
-language. About a third of the coding problems are classics that many firms ask, told in our own words; the rest are new. In the coding rounds
-you choose Java, Python or C++.
-The editor has colours and indentation and, on purpose, nothing else. Hints come only when you ask, and they count.
+language, and 36 questions for the discussion. About a third of the coding problems are classics that many firms ask, told in our own words;
+the rest are new. In the coding rounds you choose Java, Python or C++. The editor has colours and indentation and, on purpose, nothing else.
+Hints come only when you ask, and they count.
 
-**Question bank**, at the top, lists every question with its round, topic and how you did last time, and marks the classics. Search or filter
-it, click a question, and start it in the language you want. The page follows your computer's light or dark setting, or you can choose one at the top.
+**Question bank**, at the top, lists every question with its round, topic and how you did last time, and marks the classics. Search or
+filter it, click a question, and start it in the language you want. The page follows your computer's light or dark setting, or you can
+choose one at the top.
 
-Except for the language questions, you can also have your agent **write a new problem**, **search** public pages for questions by company or
-topic, or **paste your own**. All of these are turned into a full problem and tested first: solutions in two languages must agree, wrong and
-slow answers must fail, and a separate attempt must solve it from the wording alone. For system design and code review, much of that cannot
-be tested by code, so those are marked "Not fully checked".
+Except for the language questions and the discussion, you can also have your agent **write a new problem**, **search** public pages for
+questions by company or topic, or **paste your own**. All of these are turned into a full problem and tested first: solutions in two
+languages must agree, wrong and slow answers must fail, and a separate attempt must solve it from the wording alone. For system design and
+code review, much of that cannot be tested by code, so those are marked "Not fully checked".
 
 ## How the verdict is made
 

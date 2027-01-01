@@ -8,7 +8,7 @@ import re
 from collections.abc import Collection
 from typing import Any
 
-from .problems import NAMES, Problem
+from .problems import MANY, NAMES, NO_CODE, Problem
 
 SECTIONS = ["Requirements", "Numbers", "Components", "Data and interfaces", "What breaks", "Open questions"]
 
@@ -194,6 +194,7 @@ ASSIST_NOTE = """In this round the candidate steers an AI assistant through a sm
 
 
 LANGUAGE_NOTE = """In this round the candidate answers six short questions about the language itself, two to six minutes each. Only the question below is open now: talk about nothing else, not even an earlier question in the conversation. Press on why the language behaves so, what it costs, and how it would show up in production. If they ask you to settle a fact about the language, ask what they expect and how they would check it. If they say they are done with a question, tell them that they can open the next one."""
+TALK_NOTE = """In this round the candidate answers four open questions about building software, about seven minutes each. Only the question below is open now: talk about nothing else, not even an earlier question in the conversation. There is rarely one right answer, so never argue for a side of your own. Ask for the reason behind a statement, what the choice costs, when they would choose otherwise, and for something that happened to them. A name for an idea is not an answer: ask what it means in practice. If they say they are done with a question, tell them that they can open the next one."""
 ANSWERED = {"predict": "WHAT THE CANDIDATE SAYS IT PRINTS, so far", "code": "CANDIDATE'S CODE NOW"}
 
 
@@ -218,12 +219,16 @@ def assistant_log(d: dict[str, Any], full: bool = True) -> str:
     return "\n".join(out) or "(the assistant has not been used)"
 
 
+def _round(d: dict[str, Any]) -> str:
+    return "discussion." if d["round"] == "talk" else f"{d['round']}. Language: {NAMES[d['language']]}."
+
+
 def turn(d: dict[str, Any], p: Problem, event: str, due: list[str]) -> str:
     """One self-contained request for the interviewer's next line."""
     stage, lang = d["stage"], d["language"]
     left = clock(d["minutes"] * 60 - d["elapsed"])
     parts = [
-        f"ROUND: {d['round']}. Language: {NAMES[lang]}. Time left: {left}.",
+        f"ROUND: {_round(d)} Time left: {left}.",
         f"PROBLEM, as the candidate sees it\n{wording(p, len(p.stages) - 1 if p.round == 'assist' else stage, lang)}",
     ]
     if p.round == "assist":
@@ -237,8 +242,8 @@ def turn(d: dict[str, Any], p: Problem, event: str, due: list[str]) -> str:
         )
         parts.append("PUSHBACK you can use when it fits:\n" + "\n".join(f"- If: {x['when']}. Ask: {x['ask']}" for x in p.data["probes"]))
         parts.append(f"CANDIDATE'S NOTES\n{notes_text(d)}")
-    elif p.round == "language":
-        parts.insert(1, LANGUAGE_NOTE)
+    elif p.round in MANY:
+        parts.insert(1, TALK_NOTE if p.round == "talk" else LANGUAGE_NOTE)
         parts.append("FOLLOW-UPS you can use when they fit:\n" + "\n".join(f"- {x}" for x in p.data["probes"]))
         parts.append(f"{ANSWERED[p.kind]}\n{numbered(d['code'].get(p.id, '')) or '(empty)'}" if p.kind != "explain" else "")
     elif d.get("part") == 2:
@@ -319,6 +324,13 @@ AREAS = {
         **CODE_AREAS,
         "pushback": "Response to pushback",
     },
+    "talk": {
+        "reasoning": "Weighing both sides",
+        "knowledge": "Knowing the subject",
+        "experience": "Examples from real work",
+        "explaining": "Explaining",
+        "pushback": "Response to pushback",
+    },
     "assist": {
         "understanding": "Understanding the code",
         "leading": "Leading the assistant",
@@ -337,6 +349,10 @@ AREA_HELP = {
     "efficiency": "Time and memory of their final code against the model answer. Start with how both grow with the input, and say it in the finding, such as O(n log n) against O(n). Then look for needless work: the same thing computed or searched twice, copies, sorting where one pass is enough, keeping more than is needed. Strong: grows like the model answer in time and memory, with no needless work. Good: grows the same, with work that could be saved. Mixed: slower only by a log factor, or clearly more memory. Weak: grows much faster than the model answer, such as O(n²) against O(n log n). Measured times, where given, support this; they never decide it. A difference of less than three times, or less than 20 ms, means nothing. A better answer than the model's is strong.",
     "pushback": "When challenged, did they reason, check, and change their mind only for a reason? Folding on a correct claim is as weak as defending a wrong one.",
     "knowledge": "Are their statements about the language true and precise? Strong: gives the rule behind the behaviour and where it stops holding. Good: right, with a gap in the reason. Weak: guesses, or states something false with confidence. Name the false statement in the finding.",
+    "talk:knowledge": "Are the facts they rest on true and precise? Judge facts only, never a preference that differs from the model answer. Strong: says what a term means in practice and where it stops being true. Weak: names without content, or a false statement made with confidence. Name the false statement in the finding.",
+    "talk:explaining": "Could you follow them without work? Strong: the answer first, then the reasons, and nothing beside the point. Good: clear, but needed follow-up questions. Weak: a list of terms, or an answer that never arrives.",
+    "reasoning": "Did they say what their choice costs and when they would choose otherwise? There is rarely one right answer: a view that differs from the model answer is just as good when its reasons hold. Strong: names the cost of their own choice unprompted, and the condition that would change it. Weak: one side only, or 'it depends' without saying on what.",
+    "experience": "Did they tie it to something concrete: a system, a fault, a number, a decision they had to live with? Strong: a case with what was done and what came of it. Good: a realistic example that they made up. Weak: general statements only. If nobody asked for an example and there was no room for one, leave this area out.",
     "production": "Did they connect the behaviour to its cost, to load, to failure, or to how they would find it in a running system? Weak: textbook definitions only.",
     "understanding": "Did they work out how the files and the README's rules fit together before changing them? Strong: predicted where a failure came from. Weak: asked for fixes before reading.",
     "leading": "Did they decide, and use the assistant to carry it out? Strong: precise requests, sharing the files and rules that matter, with the approach already chosen. Weak: vague requests such as 'fix it', or being carried along. Using it little is fine if they made progress.",
@@ -361,7 +377,7 @@ Write to the candidate as "you", in plain short sentences. Reply with one JSON o
 
 def areas(d: dict[str, Any], problems: list[Problem]) -> dict[str, str]:
     """What is rated: code only where they had code to write."""
-    code = d["round"] != "language" or any(p.kind == "code" for p in problems)
+    code = d["round"] not in MANY or any(p.kind == "code" for p in problems)
     return {k: v for k, v in AREAS[d["round"]].items() if code or k not in CODE_AREAS}
 
 
@@ -385,7 +401,7 @@ def evidence(d: dict[str, Any], problems: list[Problem], results: list[str]) -> 
     """All of the session, with the solution. Only ever used after the interview."""
     lang = d["language"]
     parts = [
-        f"ROUND: {d['round']}. Language: {NAMES[lang]}. Used {int(d['elapsed']) // 60} minutes and {int(d['elapsed']) % 60} seconds of {d['minutes']} minutes. Times in brackets are minutes:seconds."
+        f"ROUND: {_round(d)} Used {int(d['elapsed']) // 60} minutes and {int(d['elapsed']) % 60} seconds of {d['minutes']} minutes. Times in brackets are minutes:seconds."
     ]
     for p in problems:
         last = 0 if p.round == "test" else len(p.stages) - 1
@@ -423,7 +439,7 @@ def evidence(d: dict[str, Any], problems: list[Problem], results: list[str]) -> 
 
 
 def unopened(d: dict[str, Any], problems: list[Problem]) -> int:
-    return len(d["problems"]) - len(problems) if d["round"] == "language" else 0
+    return len(d["problems"]) - len(problems) if d["round"] in MANY else 0
 
 
 def unreached(d: dict[str, Any], problems: list[Problem]) -> int | None:
@@ -451,7 +467,7 @@ def review_request(d: dict[str, Any], problems: list[Problem], results: list[str
     }
     ask = [
         evidence(d, problems, results),
-        f"AREAS TO RATE. Use only these, in {lang} terms where relevant:\n{rate}",
+        f"AREAS TO RATE. Use only these{'' if d['round'] in NO_CODE else f', in {lang} terms where relevant'}:\n{rate}",
         "CHECKLIST. Give one entry for every number:\n" + "\n".join(f"{i}. {c}" for i, c in enumerate(checklist)),
     ]
     if d["round"] == "assist":

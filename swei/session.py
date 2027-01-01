@@ -21,7 +21,7 @@ from typing import Any
 
 from . import codefilter, prompts, review, runner, store
 from .agents import Agent, AgentError
-from .problems import FILES, LANGS, MINUTES, ROUNDS, Problem, ProblemError, diff_files, lang_of
+from .problems import FILES, LANGS, MANY, MINUTES, NO_CODE, ROUNDS, Problem, ProblemError, diff_files, lang_of
 
 QUIET = 240  # seconds without progress before the interviewer asks something
 PAUSE = 4  # seconds without a keystroke that count as not typing
@@ -86,7 +86,7 @@ class Session:
         self.helping: threading.Event | None = None  # cancels the assistant's request in flight
         self.held: tuple[str, int, float] | None = None
         self.last_key = self.last_progress = self.last_unasked = now()
-        if d["state"] == "live" and d["round"] != "design":  # takes a moment, so before the clock runs and any lock is held
+        if d["state"] == "live" and d["round"] not in NO_CODE:  # takes a moment, so before the clock runs and any lock is held
             with ThreadPoolExecutor(4) as pool:
                 list(pool.map(lambda x: x[0].open_cases(x[1], d["language"]), [(p, i) for p in problems for i in range(len(p.stages))]))
         self.running_since: float | None = now() if d["state"] == "live" else None
@@ -276,7 +276,7 @@ class Session:
                 "opening",
             )
             return
-        if p.round == "language":
+        if p.round in MANY:
             self._say("system", f"Question {self.d['current'] + 1} of {len(self.problems)}: {p.data['title']}")
         said = p.data["opening"] if p.spoken else p.stages[self.d["stage"]]["opening"]
         if p.round == "assist" and self.agent is None:
@@ -445,17 +445,17 @@ class Session:
         with self.lock:  # also after the time is up, to look
             if self.d["state"] != "live":
                 raise Refused("This interview has ended.")
-            if self.d["round"] not in ("test", "language") or a.get("index") not in range(len(self.problems)):
+            if self.d["round"] not in ("test", *MANY) or a.get("index") not in range(len(self.problems)):
                 raise Refused("That problem does not exist.")
-            if self.d["over"] and self.d["round"] == "language" and a["index"] not in self.d["opened"]:
+            if self.d["over"] and self.d["round"] in MANY and a["index"] not in self.d["opened"]:
                 raise Refused("The time is up, so this question stays closed.")
-            if self.d["round"] == "language" and a["index"] != self.d["current"]:
+            if self.d["round"] in MANY and a["index"] != self.d["current"]:
                 if self.busy:
                     raise Refused("Your last run has not finished yet.")
                 self._progress()
                 self._cancel()
             self.d["current"] = a["index"]
-            if self.d["round"] == "language" and a["index"] not in self.d["opened"]:
+            if self.d["round"] in MANY and a["index"] not in self.d["opened"]:
                 self.d["opened"].append(a["index"])
                 self._opening()
             self._touch()
@@ -1049,7 +1049,7 @@ class Session:
         otherwise the last version of the code is judged now, and the better of that and their best submission counts."""
         out = []
         for i, p in enumerate(self.problems):
-            if self.d["round"] == "language":
+            if self.d["round"] in MANY:
                 reached = {} if i in self.d["opened"] else {"reached": False}
                 if p.kind != "code" or reached:
                     said = self.d["code"][p.id]
@@ -1278,8 +1278,8 @@ class Session:
         return next(p for p in self.problems if p.id == pid)
 
     def _reached(self) -> list[Problem]:
-        """Without the language questions that were never opened: they can still come up another day."""
-        return [p for i, p in enumerate(self.problems) if self.d["round"] != "language" or i in self.d["opened"]]
+        """Without the short questions that were never opened: they can still come up another day."""
+        return [p for i, p in enumerate(self.problems) if self.d["round"] not in MANY or i in self.d["opened"]]
 
     def _counted(self, p: Problem) -> str:
         """The code behind the result: the last version, or the earlier submission that did better."""
@@ -1295,7 +1295,7 @@ class Session:
             a = {
                 "title": p.data["title"],
                 "text": p.local(p.text("model.md"), lang),
-                "code": p.changes(lang) if p.round == "assist" else p.source("ref", lang) if p.round != "design" else "",
+                "code": p.changes(lang) if p.round == "assist" else p.source("ref", lang) if p.round not in NO_CODE else "",
                 "kind": p.kind,
                 "shown": p.shown(lang),
                 "output": p.data.get("output", ""),
