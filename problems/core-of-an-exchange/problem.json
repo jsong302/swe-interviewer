@@ -1,0 +1,241 @@
+{
+ "id": "core-of-an-exchange",
+ "round": "design",
+ "title": "The core of an exchange",
+ "about": "Accept orders, make the trades and publish prices, and carry on correctly when a machine dies.",
+ "topics": ["System design", "Distributed systems", "Performance"],
+ "prompt": "We are opening a new exchange. Its core accepts orders from members, matches buyers with sellers, reports every trade to both sides and publishes prices to everyone. If a machine dies in the middle of the day, no trade may be lost and none may happen twice. Design the core.",
+ "opening": "Follow one order from the moment it reaches us. Who hears about it, in what order, and from which point can we no longer take it back?",
+ "facts": [
+  {
+   "ask": "How many members and instruments?",
+   "answer": "150 member firms with 600 connections between them, and 2,000 instruments. The busiest instrument gets 10% of all messages. Every order is for one instrument."
+  },
+  {
+   "ask": "How many messages?",
+   "answer": "10,000 a second on average over a 6.5 hour day, and 200,000 a second for a few seconds at a peak. About half are new orders and the rest are changes and cancels. Volume may double within three years."
+  },
+  {
+   "ask": "How fast must we answer?",
+   "answer": "Half of the messages within 100 microseconds and 99% within 500, from the message reaching our gateway (the machine that holds the member's connection) to our reply leaving it."
+  },
+  {
+   "ask": "What does it cost to send, store and match?",
+   "answer": "A message takes 15 microseconds from a program on one server to a program on another, anywhere in the building. A gateway spends 5 microseconds on a message in each direction. A forced write to disk takes 80. Our prototype matches one message in 2 microseconds on one thread, with all waiting orders in memory."
+  },
+  {
+   "ask": "Which order is served first?",
+   "answer": "The one with the better price. At the same price, the one that came first. We must publish what \"came first\" means, apply it to everyone alike, and be able to prove it to the regulator afterwards."
+  },
+  {
+   "ask": "Does a changed order keep its place?",
+   "answer": "Yes, if the change only makes it smaller. A larger quantity or a new price gives it a new place, as if it had just come in."
+  },
+  {
+   "ask": "Which failures must we survive?",
+   "answer": "Any one machine, with nothing lost and a pause of at most 2 seconds. The building has three rooms with separate power and network."
+  },
+  {
+   "ask": "What if the whole building is lost?",
+   "answer": "We have a second building, 1 millisecond away for a round trip, over two separate links. Trading may take up to two hours to start again there, and people take that decision. Our rules let us cancel trades from the last second before trading stopped, and no older ones. Before we reopen, every member and the clearing house must send us the trades they have from us that day. The clearing house accepts cancellations."
+  },
+  {
+   "ask": "How do members connect, and what happens when a connection drops?",
+   "answer": "Members number their messages on each connection, and we number ours. After a reconnect, each side can ask for what it missed. Each member chooses whether a dropped connection cancels its waiting orders."
+  },
+  {
+   "ask": "Can a member cancel everything at once?",
+   "answer": "Yes, with one message, across all its instruments. Members use it when their own systems are in trouble, and they want a clear answer that it is done."
+  },
+  {
+   "ask": "Do orders end by themselves?",
+   "answer": "Yes. An order can carry an end time, such as 14:30:00. It must not trade from that time on. What counts is the time that we give to each message. The clocks of our servers agree within 50 microseconds."
+  },
+  {
+   "ask": "Who receives the public prices?",
+   "answer": "200 receivers. Each incoming message leads to about one public message of 40 bytes. All receivers must be treated alike. Our lines to them can deliver one send to all listeners, but a message can get lost on the way."
+  },
+  {
+   "ask": "May a member hear of its own trade before the public does?",
+   "answer": "Yes, by a little. Nobody may receive the public prices earlier than others by our design."
+  },
+  {
+   "ask": "Can a trade be undone?",
+   "answer": "Staff may cancel an obviously wrong trade within 30 minutes. Both the trade and its cancellation stay on record."
+  },
+  {
+   "ask": "Who else needs the trades?",
+   "answer": "The clearing house, which settles them. It takes them during the day and refuses a trade number that it has seen before."
+  },
+  {
+   "ask": "How large is a stored message, and when are we closed?",
+   "answer": "64 bytes for each incoming message. We are closed every night, and new software goes in then."
+  }
+ ],
+ "probes": [
+  {
+   "when": "They match everything on one thread",
+   "ask": "Every order in the exchange waits for that one thread. Why is that not the first thing you would change?"
+  },
+  {
+   "when": "They write each order to a database or to disk before they answer",
+   "ask": "Add up the time for me. Where does that leave the target?"
+  },
+  {
+   "when": "They answer before a second machine knows",
+   "ask": "The machine dies 10 microseconds after the reply. The member believes that it has traded. Who else knows?"
+  },
+  {
+   "when": "They have another machine ready to take over",
+   "ask": "It is about to report a trade that the first machine may have reported already. What exactly does it send?"
+  },
+  {
+   "when": "They replace a machine that stops answering",
+   "ask": "It was only slow, and it still believes that it is in charge. What can it do to the market?"
+  },
+  {
+   "when": "They give several machines the same input",
+   "ask": "One strange order crashes the program. What happens on the other machines a moment later, and how do you reopen?"
+  },
+  {
+   "when": "They talk about end times",
+   "ask": "An order ends at 14:30:00 and another one arrives at that very moment. Do all your machines agree on whether they trade?"
+  },
+  {
+   "when": "They use several gateways",
+   "ask": "Two members send at the same moment through different gateways. Who is first, and how do you defend that to the regulator?"
+  },
+  {
+   "when": "They split the work by instrument",
+   "ask": "A member cancels everything with one message. What does it get back, and when is that true?"
+  },
+  {
+   "when": "They publish prices to everyone",
+   "ask": "One receiver missed a message. How does it find out, and what does it do next?"
+  },
+  {
+   "when": "They copy data to the second building",
+   "ask": "The building is gone and the copy was a millisecond behind. A member shows you a trade that you do not have. What do you say?"
+  },
+  {
+   "when": "They rebuild the state after a restart",
+   "ask": "It is close to the end of the trading day. How long does that take, and what protects you in the meantime?"
+  }
+ ],
+ "hints": [
+  "List everybody who is told about a trade. What would it mean to take it back from each of them?",
+  "How busy would one thread be at the peak? What does a single thread give you for free?",
+  "Write down the time for each step between the order and the reply. What can happen during a wait?",
+  "Suppose that two machines start equal. What would have to be true for them to stay equal all day?",
+  "Stop the first machine at each step. What does the next one know, and what has the member heard?",
+  "Look for everything that a program uses besides the messages it receives. Could two machines see it differently?"
+ ],
+ "numbers": [
+  {
+   "label": "Use of one matching thread at the peak",
+   "expr": "200000 * 2 / 1000000 * 100",
+   "value": 40,
+   "unit": "%"
+  },
+  {
+   "label": "Reply time: gateway, in, second copy, out, gateway",
+   "expr": "5 + 15 + 30 + 15 + 5",
+   "value": 70,
+   "unit": "µs"
+  },
+  {
+   "label": "Reply time with a forced disk write as well",
+   "expr": "5 + 15 + 30 + 80 + 15 + 5",
+   "value": 150,
+   "unit": "µs"
+  },
+  {
+   "label": "Working through a whole day of messages again",
+   "expr": "10000 * 6.5 * 3600 * 2 / 1000000",
+   "value": 468,
+   "unit": "s"
+  },
+  {
+   "label": "Working through the last ten minutes at the average rate",
+   "expr": "10000 * 600 * 2 / 1000000",
+   "value": 12,
+   "unit": "s"
+  },
+  {
+   "label": "Incoming messages stored in a day",
+   "expr": "10000 * 6.5 * 3600 * 64 / 1000000000",
+   "value": 15,
+   "unit": "GB"
+  },
+  {
+   "label": "Public prices at the peak, one send for all",
+   "expr": "200000 * 40 * 8 / 1000000",
+   "value": 64,
+   "unit": "Mb/s"
+  },
+  {
+   "label": "Public prices at the peak, one send for each receiver",
+   "expr": "200000 * 40 * 8 * 200 / 1000000000",
+   "value": 12.8,
+   "unit": "Gb/s"
+  }
+ ],
+ "checklist": [
+  {
+   "area": "requirements",
+   "point": "Asks which failures must be survived, and separates losing a machine from losing the building"
+  },
+  {
+   "area": "requirements",
+   "point": "Says what \"came first\" means and at which point it is decided"
+  },
+  {
+   "area": "numbers",
+   "point": "Shows from the peak rate and the time for each message that one thread can do all the matching"
+  },
+  {
+   "area": "numbers",
+   "point": "Adds up the reply time step by step and compares it with the target"
+  },
+  {
+   "area": "design",
+   "point": "Gives competing orders a fixed sequence that can be repeated and proved later"
+  },
+  {
+   "area": "design",
+   "point": "Releases no reply, trade or price that the loss of one machine could undo"
+  },
+  {
+   "area": "design",
+   "point": "Makes sure that a replacement reaches exactly the same results, end times included"
+  },
+  {
+   "area": "design",
+   "point": "Makes every trade and every report recognisable if it is sent twice, even when one order causes several trades"
+  },
+  {
+   "area": "failures",
+   "point": "Explains what happens to an order that was in flight when the machine died"
+  },
+  {
+   "area": "failures",
+   "point": "Shows why a slow old machine cannot trade alongside its replacement"
+  },
+  {
+   "area": "failures",
+   "point": "Sees that one bad message can stop every copy, and has a way to go on"
+  },
+  {
+   "area": "failures",
+   "point": "Says how a receiver of public prices notices a gap and recovers from it"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Weighs a second copy in memory against a forced disk write, in time and in what can be lost"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Says when to split the instruments into groups, and what becomes harder after that"
+  }
+ ]
+}

@@ -1,0 +1,277 @@
+{
+ "id": "orders-that-look-wrong",
+ "round": "design",
+ "title": "Orders that look wrong",
+ "about": "Watch all orders and trades for broken rules, and be able to explain any day years later.",
+ "topics": [
+  "System design",
+  "Distributed systems",
+  "Databases and storage"
+ ],
+ "prompt": "Our firm must notice when somebody here breaks the rules of the market, for example by showing large orders they never meant to trade. Some cases need a warning within seconds, others need weeks of history, and a regulator can ask about any day years later. Design the system that watches, warns and keeps the evidence.",
+ "opening": "Imagine a regulator asks about one trader on one afternoon six years ago. What must you be able to show? Work back from there.",
+ "facts": [
+  {
+   "ask": "What do we watch?",
+   "answer": "All orders, changes, cancels and trades of our firm: 20 million messages a day from 500 people and 80 automatic strategies. To judge them we also need the market around them: 3 billion messages a day."
+  },
+  {
+   "ask": "When is there trading?",
+   "answer": "On 252 days a year. Nothing trades at night, and a normal day's records are complete at 22:00."
+  },
+  {
+   "ask": "What are the peaks?",
+   "answer": "For a few minutes, 1 million market messages a second and 10,000 of our own."
+  },
+  {
+   "ask": "What does a pattern look like?",
+   "answer": "A fast one: large orders to buy, a small sale at the better price they caused, then all the large orders are cancelled. Another: two accounts of the same owner trade with each other. These take from a few milliseconds to five minutes. A slow one: somebody often trades just before large client orders, seen over 60 days."
+  },
+  {
+   "ask": "How fast must a warning be?",
+   "answer": "For fast patterns, normally 10 seconds after the last message of the pattern happened, so that a supervisor can call the person. Slow patterns must be ready at 07:00. We only warn. We never block an order."
+  },
+  {
+   "ask": "What if something fails?",
+   "answer": "If one of our machines fails, a fast warning may take two minutes. If a source is cut off, say within two minutes what we cannot see, and look at that period again once its messages arrive."
+  },
+  {
+   "ask": "Do patterns stay within one instrument?",
+   "answer": "No. The same company's share trades on several exchanges, and it has options (rights to buy or sell it later). Our 8,000 instruments form 3,000 such families. Some rules only look at one person's own orders across everything."
+  },
+  {
+   "ask": "How uneven are the families?",
+   "answer": "Very, but no family makes more than 6% of a day's market messages, or more than 60,000 market messages in any second. We tried a fixed placement of whole families on 15 cores, with all our own messages and the rules about single people included. No core ever got more than 120,000 messages in a second."
+  },
+  {
+   "ask": "Do messages arrive in order?",
+   "answer": "Not between sources. Most arrive within 0.2 seconds. About 0.1% take up to 3 seconds. After a broken link, a source may be hours late."
+  },
+  {
+   "ask": "How do we know that a source is complete?",
+   "answer": "Every source numbers its messages without gaps and can send the last five days again. If we want, it also sends its latest number every second, even when nothing happens. The accounts table can do the same."
+  },
+  {
+   "ask": "Can we trust the clocks?",
+   "answer": "Every message carries the time it happened. All clocks, ours and the exchanges', agree within 0.1 ms."
+  },
+  {
+   "ask": "How good are the warnings today?",
+   "answer": "The present rules raise 2,000 a day, and about one in twenty deserves a closer look. We have eight investigators, and each can judge 40 cases a day."
+  },
+  {
+   "ask": "How often do the rules change?",
+   "answer": "There are 20 rules, and one or two change each month. Before a change goes live, we want to see what it would have done over the last 60 days."
+  },
+  {
+   "ask": "How do we know who owns an account?",
+   "answer": "From a staff and accounts table. It changes every day, and mistakes in it are often corrected a week later."
+  },
+  {
+   "ask": "What must we show a regulator?",
+   "answer": "Why we raised a warning, and also why we did not. We keep everything for seven years, and longer for an open case. One family on one day should be rebuilt within an hour."
+  },
+  {
+   "ask": "Does anyone else store the market's history?",
+   "answer": "Yes, another team keeps ten years. When an exchange corrects a trade, they change it in place."
+  },
+  {
+   "ask": "Who may see this?",
+   "answer": "Only the investigators and their head see cases and evidence. A trader must not learn that a case is open. Some of the people we watch have administrator rights on other systems of the firm."
+  },
+  {
+   "ask": "What does a supervisor get to see?",
+   "answer": "A few named supervisors are told the person, the instrument and the time of a fast warning, so that they can call. Such calls are routine."
+  },
+  {
+   "ask": "What can our machines do?",
+   "answer": "In tests, one core runs all the fast rules over 200,000 messages a second. We have 16 machines with one core each all day, and 64 cores at night."
+  },
+  {
+   "ask": "What does storage cost?",
+   "answer": "$25 per TB a month for storage that can be locked against changes. Stored by family, a market message takes about 15 bytes and one of ours 100."
+  }
+ ],
+ "probes": [
+  {
+   "when": "They run the rules on each message as it arrives",
+   "ask": "A cancel reaches you two seconds before the trade that really came first. What does your rule see?"
+  },
+  {
+   "when": "They split the work by instrument",
+   "ask": "Somebody places the large orders in the share and makes the money in the option. Which of your machines sees both?"
+  },
+  {
+   "when": "They split the work by trader",
+   "ask": "The rule about large orders and a small sale also needs the market around them. If you split that rule by trader, how many times do you send the market's messages?"
+  },
+  {
+   "when": "They describe how warnings are raised",
+   "ask": "There was no warning all day. Was it a good day, or is something broken?"
+  },
+  {
+   "when": "They have one program for seconds and another for the night",
+   "ask": "The two disagree about the same minute. What do you tell the investigator?"
+  },
+  {
+   "when": "They keep the messages for seven years",
+   "ask": "A regulator asks why you raised nothing on a day six years ago. What do you open, and what do you run?"
+  },
+  {
+   "when": "They look up who owns an account",
+   "ask": "The table was wrong that day and was corrected a week later. Which owner does your rebuilt case use?"
+  },
+  {
+   "when": "They use the other team's market history",
+   "ask": "An exchange cancelled one of those trades three days later. Does your old warning still make sense?"
+  },
+  {
+   "when": "They send warnings to the investigators",
+   "ask": "There are 2,000 today and eight people. What happens to number 321?"
+  },
+  {
+   "when": "They let people tune the rules",
+   "ask": "Someone raises a threshold and the number of warnings halves. Was that good? Who can tell, and how?"
+  },
+  {
+   "when": "They restart a failed machine",
+   "ask": "It died in the middle of a pattern. Is the warning lost, late or sent twice?"
+  },
+  {
+   "when": "They wait a few seconds for late messages",
+   "ask": "One link was down from 11:00 to 14:00 and everything came at 15:00. Who looks at those three hours?"
+  },
+  {
+   "when": "They protect the stored records",
+   "ask": "The person under suspicion is a friend of your own administrator. What can the two of them change without anyone noticing?"
+  }
+ ],
+ "hints": [
+  "List everything that a decision depended on, besides the messages themselves.",
+  "Take the pattern with the large orders. Which messages must meet in one place to see it?",
+  "Compare the time you have with how late messages can be.",
+  "Stop a machine, then run the same hour again. Which things could make the result differ?",
+  "Count what the investigators can judge in a day. What should the system do with the rest?",
+  "How would you prove to an outsider that nothing is missing and nothing was changed?"
+ ],
+ "numbers": [
+  {
+   "label": "Cores for the fast rules at the peak, at least",
+   "expr": "(1000000 + 10000) / 200000",
+   "value": 5.05,
+   "unit": "cores"
+  },
+  {
+   "label": "Busiest family at the peak, with all of our own messages, share of one core",
+   "expr": "(1000000 * 0.06 + 10000) / 200000 * 100",
+   "value": 35,
+   "unit": "%"
+  },
+  {
+   "label": "Messages held while waiting 4 seconds at the peak",
+   "expr": "(1000000 + 10000) * 4 / 1000000",
+   "value": 4.04,
+   "unit": "million"
+  },
+  {
+   "label": "Catching up after a crash, on a free core: 30 seconds since the saved state, 10 to notice",
+   "expr": "(30 + 10) * 120000 / (200000 - 120000)",
+   "value": 60,
+   "unit": "s"
+  },
+  {
+   "label": "Stored for one day",
+   "expr": "(3000000000 * 15 + 20000000 * 100) / 1000000000",
+   "value": 47,
+   "unit": "GB"
+  },
+  {
+   "label": "Messages stored for seven years",
+   "expr": "47 * 252 * 7 / 1000",
+   "value": 82.9,
+   "unit": "TB"
+  },
+  {
+   "label": "Cost of that storage",
+   "expr": "82.9 * 25",
+   "value": 2073,
+   "unit": "$/month"
+  },
+  {
+   "label": "Busiest family for a whole day on one core, at most",
+   "expr": "(3000000000 * 0.06 + 20000000) / 200000 / 60",
+   "value": 16.7,
+   "unit": "min"
+  },
+  {
+   "label": "Running a new fast rule over 60 days, with 64 cores kept busy",
+   "expr": "60 * 3020000000 / 200000 / 3600 / 64",
+   "value": 3.93,
+   "unit": "h"
+  },
+  {
+   "label": "Share of today's warnings that people can judge",
+   "expr": "8 * 40 / 2000 * 100",
+   "value": 16,
+   "unit": "%"
+  }
+ ],
+ "checklist": [
+  {
+   "area": "requirements",
+   "point": "Asks what must be shown years later, including why there was no warning"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks which patterns need seconds and which need weeks, and how late messages can be"
+  },
+  {
+   "area": "numbers",
+   "point": "Compares the number of warnings with what the investigators can judge"
+  },
+  {
+   "area": "numbers",
+   "point": "Shows that the computing and the storage are affordable, so that keeping everything is an option"
+  },
+  {
+   "area": "design",
+   "point": "Brings together all messages that one pattern needs, and checks that the busiest group still fits"
+  },
+  {
+   "area": "design",
+   "point": "Deals with messages that arrive late or in the wrong order, and stays within the 10 seconds"
+  },
+  {
+   "area": "design",
+   "point": "Makes live, night and repeated runs mean the same by a rule, and can explain any difference"
+  },
+  {
+   "area": "design",
+   "point": "Can judge an old day with the rule versions and account owners as they were known then"
+  },
+  {
+   "area": "failures",
+   "point": "Can tell a quiet day from a broken source or a broken rule"
+  },
+  {
+   "area": "failures",
+   "point": "Recovers a failed machine without losing a warning or raising it twice"
+  },
+  {
+   "area": "failures",
+   "point": "Goes back over a period whose messages came hours late"
+  },
+  {
+   "area": "failures",
+   "point": "Makes it visible when stored evidence was changed or removed, even by an administrator"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Weighs an earlier warning against a wrong one caused by missing messages"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Weighs fewer false warnings against missed cases, and measures both"
+  }
+ ]
+}

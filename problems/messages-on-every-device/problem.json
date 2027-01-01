@@ -1,0 +1,294 @@
+{
+ "id": "messages-on-every-device",
+ "round": "design",
+ "classic": true,
+ "title": "Messages on every device",
+ "about": "Carry chat messages to people and groups on all their devices, also when they were away.",
+ "topics": [
+  "System design",
+  "Distributed systems",
+  "Networking"
+ ],
+ "prompt": "Design a chat service. People write to each other and in groups, each person may use a phone, a laptop and a tablet, and many are offline at any moment. Everybody should end up with the same conversation.",
+ "opening": "When the sender sees the little tick next to a message, what has happened, and what has not happened yet?",
+ "facts": [
+  {
+   "ask": "How many people use it?",
+   "answer": "40 million a day, with two devices each on average and five at most. At the peak, 10 million devices are connected."
+  },
+  {
+   "ask": "How many messages are there?",
+   "answer": "2 billion a day. The busiest minutes have three times the average rate, and that holds for everything in the service."
+  },
+  {
+   "ask": "How large are groups?",
+   "answer": "Most conversations have two people. On average, a message has six receivers besides the sender. The largest groups have 5,000 members, and the busiest of those has reached 20 messages a second."
+  },
+  {
+   "ask": "How many conversations does a person have?",
+   "answer": "About 40 on average, and at most 1,000. Counted over all open connections, the average is also 40."
+  },
+  {
+   "ask": "How large is a message?",
+   "answer": "About 300 bytes with its ids. Another team stores pictures and films; the message holds a link."
+  },
+  {
+   "ask": "How long do we keep messages?",
+   "answer": "One year, on three copies. Every device can scroll back through all of it."
+  },
+  {
+   "ask": "How fast must a message arrive?",
+   "answer": "Within 500 ms when both people are connected, for 99 of 100 messages. The mobile network takes up to 100 ms each way. Our data centres are about 2 ms apart."
+  },
+  {
+   "ask": "Does the order matter?",
+   "answer": "Everyone in a conversation must see the same order. Between two conversations nobody can tell. After the tick, a message may never be lost, and nobody may see it twice."
+  },
+  {
+   "ask": "What happens when someone comes back after a week?",
+   "answer": "The list of conversations, with unread counts and the last message of each, should show within 2 seconds. Such a person may have 3,000 unread messages."
+  },
+  {
+   "ask": "How often do devices connect?",
+   "answer": "400 million times a day, because phones close the connection when the app is not on screen."
+  },
+  {
+   "ask": "How do we reach a phone that is not connected?",
+   "answer": "Through the push service of the phone's maker. It usually takes a second or two. It may drop, merge or delay pushes, and it does not tell us what the person saw."
+  },
+  {
+   "ask": "When should we send a push?",
+   "answer": "If the person is away, the phone maker should have it within 10 seconds. If they are using another device, wait 30 seconds and send it only if the message is still unread. Whether and when the phone then makes a sound is not in our hands."
+  },
+  {
+   "ask": "Do we show who has read a message?",
+   "answer": "Between two people, yes, and at once. In a group nobody is told, but anyone can open a list of who has read a message. It may be a few seconds old."
+  },
+  {
+   "ask": "What counts as read?",
+   "answer": "Reading a message marks everything before it in that conversation as read, even what was never downloaded. Writing one does the same. A preview in the list of conversations does not count. People read about four messages at a time."
+  },
+  {
+   "ask": "What does the unread count show?",
+   "answer": "The unread messages of a conversation, without notes such as \"Ana joined\". Reading on one device must clear it on the person's others."
+  },
+  {
+   "ask": "What may new and removed members see?",
+   "answer": "A new member sees messages from when they joined. A removed member sees nothing written after the removal."
+  },
+  {
+   "ask": "What can a connection server do?",
+   "answer": "In tests, it holds 200,000 connections, accepts 2,000 new ones a second and sends 50,000 small messages a second."
+  },
+  {
+   "ask": "What can our other servers do?",
+   "answer": "A storage server holds 10 TB and takes 20,000 small writes a second. Any server handles about 100,000 small reads or changes a second in memory."
+  },
+  {
+   "ask": "Where does it run, and what may fail?",
+   "answer": "One region with three data centres. We must survive losing one. Ten seconds without sending in some conversations is acceptable, and so is one minute for everybody to be connected again."
+  }
+ ],
+ "probes": [
+  {
+   "when": "They order messages by the time on them",
+   "ask": "Two people write at the same moment, and one phone's clock is three minutes fast. What does each of them see?"
+  },
+  {
+   "when": "They let the phone send again when it got no tick",
+   "ask": "The first attempt was saved and only the tick was lost. How many messages does the group see?"
+  },
+  {
+   "when": "They send new messages to connected devices",
+   "ask": "A message is saved at the very moment a phone is connecting again. Which part of your system gives it that message?"
+  },
+  {
+   "when": "They let devices notice missing numbers",
+   "ask": "The lost message was the last one, and nobody writes again. When does the phone find out?"
+  },
+  {
+   "when": "They write a copy for every receiver",
+   "ask": "How many writes is that in the busiest minutes? What about one message to 5,000 people?"
+  },
+  {
+   "when": "They store each message once per conversation",
+   "ask": "Somebody returns after a week. How does their phone learn which of its conversations changed, and what does it download first?"
+  },
+  {
+   "when": "They keep a record of who is connected where",
+   "ask": "That record is lost. Who gets no messages, and for how long?"
+  },
+  {
+   "when": "They keep connections on many servers",
+   "ask": "One data centre loses power. What do your other servers see in the next 30 seconds?"
+  },
+  {
+   "when": "They use the phone maker's push service",
+   "ask": "It answered \"accepted\". Has the message been delivered? And what if the person is typing on a laptop?"
+  },
+  {
+   "when": "They show the tick after saving",
+   "ask": "Saved where, exactly? Which machine can I now destroy?"
+  },
+  {
+   "when": "They handle people joining and leaving",
+   "ask": "Somebody is removed while a message is on its way. Do they get it, and would two servers agree?"
+  },
+  {
+   "when": "They store what each person has read",
+   "ask": "The laptop says message 90. Then a phone that had no signal says 70. What do you keep?"
+  }
+ ],
+ "hints": [
+  "Start with two people who are both connected. At which moment is the message safe?",
+  "Who decides the order of two messages in one conversation? Does anyone need an order across conversations?",
+  "Compare the number of messages with the number of receivers. Where do you want to pay for that difference?",
+  "Treat sending to a connected device as something that can fail silently. What makes the device complete again?",
+  "Now a device comes back after a week. What is the smallest thing it can tell you, and the smallest useful reply?",
+  "Pull the plug on one server of each kind, then on a whole data centre. What do millions of devices do next?"
+ ],
+ "numbers": [
+  {
+   "label": "Messages a second in the busiest minutes",
+   "expr": "2000000000 / 86400 * 3",
+   "value": 69444,
+   "unit": "messages/s"
+  },
+  {
+   "label": "Receivers a second in the busiest minutes",
+   "expr": "2000000000 * 6 / 86400 * 3",
+   "value": 416667,
+   "unit": "people/s"
+  },
+  {
+   "label": "One year of messages on three copies",
+   "expr": "2000000000 * 300 * 365 * 3 / 1000000000000",
+   "value": 657,
+   "unit": "TB"
+  },
+  {
+   "label": "The same with one copy for each receiver",
+   "expr": "657 * 6 / 1000",
+   "value": 3.94,
+   "unit": "PB"
+  },
+  {
+   "label": "Changes to what people have read, busiest minutes",
+   "expr": "2000000000 * 6 / 4 / 86400 * 3",
+   "value": 104167,
+   "unit": "changes/s"
+  },
+  {
+   "label": "Writes for each of 96 storage servers, three copies: messages, readers' positions, senders' positions",
+   "expr": "(69444 + 104167 + 69444) * 3 / 96",
+   "value": 7595,
+   "unit": "writes/s"
+  },
+  {
+   "label": "Looking up 40 conversations at each connect, for each of 96 servers",
+   "expr": "400000000 / 86400 * 3 * 40 / 96",
+   "value": 5787,
+   "unit": "reads/s"
+  },
+  {
+   "label": "Connections for each server when 60 of 90 are left",
+   "expr": "10000000 / 60",
+   "value": 166667,
+   "unit": "connections"
+  },
+  {
+   "label": "Small operations on the map: lookups, one renewal a minute for each device, new connections",
+   "expr": "2000000000 * 6 / 86400 * 3 + 10000000 / 60 + 400000000 / 86400 * 3",
+   "value": 597222,
+   "unit": "operations/s"
+  },
+  {
+   "label": "New connections after losing a data centre, spread over 40 seconds, with the usual ones",
+   "expr": "10000000 / 3 / 40 + 400000000 / 86400 * 3",
+   "value": 97222,
+   "unit": "connections/s"
+  },
+  {
+   "label": "Busiest group, one send for each connection server",
+   "expr": "20 * 90",
+   "value": 1800,
+   "unit": "sends/s"
+  },
+  {
+   "label": "Share of what the other 64 storage servers can answer, for 40 lookups each",
+   "expr": "97222 * 40 / (64 * 100000) * 100",
+   "value": 60.8,
+   "unit": "%"
+  },
+  {
+   "label": "Sends for each of 60 connection servers, if everyone is connected: messages to 13 other devices, read positions to 3",
+   "expr": "(69444 * 13 + 104167 * 3) / 60",
+   "value": 20255,
+   "unit": "sends/s"
+  },
+  {
+   "label": "Changes to read positions in the busiest group",
+   "expr": "20 * 5000 / 4",
+   "value": 25000,
+   "unit": "changes/s"
+  }
+ ],
+ "checklist": [
+  {
+   "area": "requirements",
+   "point": "Says exactly what the tick promises, and keeps it apart from delivered and read"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks where order matters, and limits it to one conversation"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks about returning after a long absence, and about several devices for one person"
+  },
+  {
+   "area": "numbers",
+   "point": "Separates messages from receivers, and uses the difference to choose where copies are made"
+  },
+  {
+   "area": "numbers",
+   "point": "Works out servers for space and for writes separately, and says which one decides for this design"
+  },
+  {
+   "area": "design",
+   "point": "Gives everybody in a conversation the same order without trusting the clocks of devices"
+  },
+  {
+   "area": "design",
+   "point": "Shows a message once, even when the device sent it twice"
+  },
+  {
+   "area": "design",
+   "point": "Makes a device complete again after any failure of live sending, also when messages in the middle are missing"
+  },
+  {
+   "area": "design",
+   "point": "Shows that no message falls between catching up and live sending"
+  },
+  {
+   "area": "design",
+   "point": "Keeps unread counts right on all devices, also when reports arrive late"
+  },
+  {
+   "area": "failures",
+   "point": "Explains how a device gets the last message when its live copy was lost"
+  },
+  {
+   "area": "failures",
+   "point": "Plans for millions of devices that connect again at once"
+  },
+  {
+   "area": "failures",
+   "point": "Treats the phone maker's push as a hint and never as delivery"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Compares one stored message per conversation with one copy per receiver, for usual and for very large groups"
+  }
+ ]
+}

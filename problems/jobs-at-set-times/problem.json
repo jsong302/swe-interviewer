@@ -1,0 +1,264 @@
+{
+ "id": "jobs-at-set-times",
+ "round": "design",
+ "classic": true,
+ "title": "Jobs at set times",
+ "about": "Run millions of jobs at the times people chose, once or again and again, and lose none.",
+ "topics": [
+  "System design",
+  "Distributed systems",
+  "Databases and storage"
+ ],
+ "prompt": "Our customers want things to happen at a time they choose: a reminder on Friday at 15:00, a report every morning, a call to their own server every ten minutes. There are millions of these jobs. Design the service that stores them and runs them on time.",
+ "opening": "Suppose I ask for something at 09:00. What exactly are you promising me? What do you need to know before you promise it?",
+ "facts": [
+  {
+   "ask": "How many jobs are there?",
+   "answer": "50 million stored schedules, of which 40 million repeat. Together they cause 100 million runs a day. A schedule is about 500 bytes, and the record of one run is about 200 bytes."
+  },
+  {
+   "ask": "Are the runs spread evenly over the day?",
+   "answer": "No. People like round times. The worst moment is 09:00:00 in our busiest time zone, when 1.2 million runs are due in the same second: 600,000 reminders, 540,000 calls and 60,000 reports. In any other second of the day, at most 1,500 reminders, 490 calls and 10 reports are due."
+  },
+  {
+   "ask": "How exact must the time be?",
+   "answer": "Never early. We count from the planned time. The notification service must have accepted a reminder within 10 seconds, we must have started a call within 60 seconds, and a report must be ready within 30 minutes. A customer whose own server is slow may get its own calls later."
+  },
+  {
+   "ask": "What does each kind of job do?",
+   "answer": "A reminder is handed to another team's notification service. A call goes over the internet to an address the customer gave us. A report is computed by us and contains data up to the planned time, so it cannot be prepared early."
+  },
+  {
+   "ask": "How long does a job take?",
+   "answer": "Handing over reminders is quick: that service accepts 100,000 a second, in batches, and ignores a repeated id for 24 hours. A call takes 0.5 seconds on average, nearly all of it waiting, and we give up after 10 seconds. A report takes 20 seconds of one core."
+  },
+  {
+   "ask": "May a job run twice?",
+   "answer": "It should be rare. Many customers' servers can recognise a repeated id, if we send one. Some cannot. Each customer can tell us what they prefer when we are not sure: a second call, or no second call and a message to them."
+  },
+  {
+   "ask": "Can people change or cancel a job?",
+   "answer": "Yes, about 200 times a second in total. A cancel made 10 seconds or more before the planned time must work. A new or changed time must be at least one minute ahead. It can be up to five years ahead."
+  },
+  {
+   "ask": "How often can a job repeat?",
+   "answer": "Once a minute at most. If, as far as we know, an earlier run of the same job is still busy when the new one would start, we skip the new one and tell the owner."
+  },
+  {
+   "ask": "Which time zone counts?",
+   "answer": "The customer's. \"Every day at 09:00 in Berlin\" means the clock on the wall there."
+  },
+  {
+   "ask": "What happens when the clocks change?",
+   "answer": "If the clocks skip a time, run at the first moment after the gap, and only once, even if several times of that job fall on that moment. If a time comes twice, run only the first time. A job that repeats every few minutes simply counts minutes and ignores all this."
+  },
+  {
+   "ask": "What if we were down when a job was due?",
+   "answer": "A one-time job runs late, unless its owner gave a latest useful time. For a repeating job, run only the most recent missed one."
+  },
+  {
+   "ask": "How uneven are the customers?",
+   "answer": "Very. The largest has 30,000 calls due at 09:00, all to one server of theirs. Customers' servers fail or hang every day."
+  },
+  {
+   "ask": "What can our database servers do?",
+   "answer": "We use groups of three servers, one in each data centre. A change counts when two of them have it, and a majority chooses which one accepts changes. In our tests such a group handles 3,000 separate single-row changes a second, or 20,000 rows a second when 100 rows are changed together. If its leading server is lost, the next one takes over in about 30 seconds."
+  },
+  {
+   "ask": "Where does it run, and what may fail?",
+   "answer": "In one region with three separate data centres. Losing a machine or one data centre must not lose a job. Everything may then be one more minute late."
+  },
+  {
+   "ask": "What do customers want to see?",
+   "answer": "Every run of the last 30 days: when it was planned, when it started, and how it ended."
+  },
+  {
+   "ask": "Can we trust our clocks?",
+   "answer": "They are within 50 ms of the true time. A server that cannot be sure of that takes itself out of service."
+  }
+ ],
+ "probes": [
+  {
+   "when": "They ask the database every second for jobs that are due",
+   "ask": "It is 09:00:00. What does that query return, and when does the last reminder leave?"
+  },
+  {
+   "when": "They keep the coming jobs in memory",
+   "ask": "That process restarts at 08:59:50. Which jobs are lost, and who knows about them?"
+  },
+  {
+   "when": "They read jobs ahead of time",
+   "ask": "A customer cancels 15 seconds before the planned time. Show me why the job does not run."
+  },
+  {
+   "when": "They have several machines looking for work",
+   "ask": "Two of them pick up the same job in the same millisecond. What decides who runs it?"
+  },
+  {
+   "when": "They mark a job as started and then make the call",
+   "ask": "The machine dies between those two steps. Did the customer's server get the call? What do you do next?"
+  },
+  {
+   "when": "They try failed jobs again",
+   "ask": "This customer takes a payment on every call and cannot recognise a repeat. There was no answer for 10 seconds. What now?"
+  },
+  {
+   "when": "They split the stored jobs by due time",
+   "ask": "Which of your database servers is busy at 09:00, and what are the others doing?"
+  },
+  {
+   "when": "They put all due jobs in one queue",
+   "ask": "The largest customer's server stops answering at 09:00. Who else notices?"
+  },
+  {
+   "when": "They store the next run as one fixed moment",
+   "ask": "Someone asked for 02:30 every night in Berlin. One night in March there is no 02:30. What happens that night, and the night after?"
+  },
+  {
+   "when": "They use a message queue that can delay a message",
+   "ask": "The job is due in four years, and its owner has changed it twice. Where is it now?"
+  },
+  {
+   "when": "They spread the 09:00 jobs over a few minutes",
+   "ask": "Which of them may wait, for how long, and who told you that?"
+  },
+  {
+   "when": "They catch up after an outage",
+   "ask": "You were down from 08:30 to 09:30. Somebody has a job every minute, and new jobs are due right now. What runs first, and how often?"
+  }
+ ],
+ "hints": [
+  "Separate the kinds of job. Do they all need the same promise?",
+  "Do not use the average. Write down what must happen in the first ten seconds after 09:00.",
+  "Follow one job from the moment it is stored until it has finished. Where is it written down at each step?",
+  "Stop a machine at each of those steps. Who finds out, and can the job be lost or run twice?",
+  "Think about a customer whose server hangs. What does each waiting call use up, and who pays for it?",
+  "Look at the calendar: clocks that change, a run that is still busy, and an hour when your service was off."
+ ],
+ "numbers": [
+  {
+   "label": "Average runs a second",
+   "expr": "100000000 / 86400",
+   "value": 1157,
+   "unit": "runs/s"
+  },
+  {
+   "label": "Reminders a second in the 10 seconds after 09:00",
+   "expr": "(600000 + 1500 * 10) / 10",
+   "value": 61500,
+   "unit": "reminders/s"
+  },
+  {
+   "label": "Calls open at the same time in the minute after 09:00",
+   "expr": "(540000 + 490 * 60) / 60 * 0.5",
+   "value": 4745,
+   "unit": "calls"
+  },
+  {
+   "label": "Cores for the reports in the half hour after 09:00",
+   "expr": "(60000 + 10 * 1800) * 20 / 1800",
+   "value": 867,
+   "unit": "cores"
+  },
+  {
+   "label": "Report cores left when one of three data centres with 500 each is lost",
+   "expr": "3 * 500 - 500",
+   "value": 1000,
+   "unit": "cores"
+  },
+  {
+   "label": "Row changes in the busiest seconds, a start and an end for each reminder and call",
+   "expr": "(61500 + (540000 + 490 * 60) / 60) * 2",
+   "value": 141980,
+   "unit": "rows/s"
+  },
+  {
+   "label": "Database groups needed for that, in batches",
+   "expr": "141980 / 20000",
+   "value": 7.1,
+   "unit": "groups"
+  },
+  {
+   "label": "The same with one change at a time",
+   "expr": "141980 / 3000",
+   "value": 47.3,
+   "unit": "groups"
+  },
+  {
+   "label": "Healthy calls that use as much waiting time as the largest customer's 30,000 when its server hangs",
+   "expr": "30000 * 10 / 0.5",
+   "value": 600000,
+   "unit": "calls"
+  },
+  {
+   "label": "Run records for 30 days",
+   "expr": "100000000 * 200 * 30 / 1000000000",
+   "value": 600,
+   "unit": "GB"
+  },
+  {
+   "label": "Row changes while preparing 09:00, two for each run, spread over two minutes",
+   "expr": "1200000 * 2 / 120",
+   "value": 20000,
+   "unit": "rows/s"
+  }
+ ],
+ "checklist": [
+  {
+   "area": "requirements",
+   "point": "Asks how late each kind of job may be, and treats the kinds differently"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks whether a job may run twice, and says that no design can rule out both lost and repeated calls to an outside server"
+  },
+  {
+   "area": "requirements",
+   "point": "Settles what happens to missed runs, overlapping runs and clock changes"
+  },
+  {
+   "area": "numbers",
+   "point": "Designs for the second when most jobs are due, not for the daily average"
+  },
+  {
+   "area": "numbers",
+   "point": "Counts the database changes in the busiest seconds, and compares what they need with and without batches"
+  },
+  {
+   "area": "design",
+   "point": "Shows how every job that is due can be found again after all memory is lost"
+  },
+  {
+   "area": "design",
+   "point": "Shows what stops two machines from starting the same run, also while one takes over from the other"
+  },
+  {
+   "area": "design",
+   "point": "Shows how a cancel reaches a run that has already been prepared"
+  },
+  {
+   "area": "design",
+   "point": "Gets the customer's local time right when clocks or clock rules change, even years ahead"
+  },
+  {
+   "area": "failures",
+   "point": "Says what happens to a run that started and has no known result, and how a customer can recognise a repeat"
+  },
+  {
+   "area": "failures",
+   "point": "Stops one customer's hanging server from delaying everybody else"
+  },
+  {
+   "area": "failures",
+   "point": "Catches up after an outage without flooding customers or delaying new work"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Compares ways to split the stored jobs by what each server has to do at the busiest second"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Weighs where waiting jobs should live: in a database, in a queue or in memory, for jobs that wait for years and change"
+  }
+ ]
+}

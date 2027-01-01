@@ -1,0 +1,237 @@
+{
+ "id": "the-evening-check",
+ "round": "design",
+ "title": "The evening check",
+ "about": "Find where our own records and the reports of brokers, exchanges and banks differ, and sort it out.",
+ "topics": ["System design", "Databases and storage", "Numbers and rounding"],
+ "prompt": "Every evening our firm must check that its own record of trades, positions and cash agrees with what brokers, exchanges and banks report to us. Today people do this in spreadsheets, and last year a real mistake went unnoticed for three weeks. Design the system that makes the check and helps people deal with what it finds.",
+ "opening": "Our record and a broker's report disagree tonight. What could the reasons be, and who has to do something about each?",
+ "facts": [
+  {
+   "ask": "Who reports to us?",
+   "answer": "25 outside firms: nine exchanges, ten brokers and six banks. Each sends files in its own layout, and a few layouts change each year without notice. Every line names one of our accounts. We keep a dated list of our accounts at each firm, and by contract each file has a summary line for every one of them, even if nothing happened."
+  },
+  {
+   "ask": "How much data is it?",
+   "answer": "3 million trades a day on each side, at about 300 bytes each. 80,000 positions, a position being what one account holds of one instrument. 5,000 cash movements. One machine can sort and compare 200,000 lines a second."
+  },
+  {
+   "ask": "When do the files arrive?",
+   "answer": "Between 18:00 and 02:00, New York time. Twice a week one of them is not there by the morning. Some are sent again with corrections, up to five days later, always as a complete file for that day with a higher revision number."
+  },
+  {
+   "ask": "What is the deadline?",
+   "answer": "Six people start at 06:00. Trading starts at 08:00, and by then the desks must know which positions they cannot rely on. One case takes a person about ten minutes."
+  },
+  {
+   "ask": "What went wrong last year?",
+   "answer": "A broker stopped sending one of our accounts. The spreadsheet compared every line in the file with our record, and every line agreed."
+  },
+  {
+   "ask": "How do we recognise the same trade on both sides?",
+   "answer": "The exchanges and four brokers send a trade number that we also store. The other six brokers send only account, instrument, side, quantity and price. They may join several trades of the same account, instrument and side into one line. Its price is the total value divided by the total quantity, rounded to the nearest $0.0001."
+  },
+  {
+   "ask": "When does a day end?",
+   "answer": "Ours ends at 17:00 in New York. Some brokers end theirs at midnight in London, which is two hours later for most of the year."
+  },
+  {
+   "ask": "How many lines do not agree today?",
+   "answer": "About 0.2% of our trades have no partner in the evening. We went through a month by hand: 95% of those were made between the two closing times, and they agree once both sides cover the same hours. The rest come from about 50 causes on a normal evening."
+  },
+  {
+   "ask": "Whose record is right?",
+   "answer": "Nobody's by default. About a third of the real mistakes are ours, and the others are theirs."
+  },
+  {
+   "ask": "What can our own books tell us?",
+   "answer": "Every trade with the time it was made, and every later change with the time it was entered. You can ask for any past day as the books knew it at any moment since."
+  },
+  {
+   "ask": "How do we correct our books?",
+   "answer": "Never by editing. Somebody enters a correcting trade or payment with a reason, dated to the time it belongs to, and a second person approves it. Every entry has a reference, and the books refuse a reference they have seen before. People who trade may not do either."
+  },
+  {
+   "ask": "When does cash move?",
+   "answer": "One or two business days after the trade. So a trade that we do not have shows up first as a position, and later as cash. Brokers and banks report each payment with its amount, currency and date."
+  },
+  {
+   "ask": "Are fees exact?",
+   "answer": "No. We record an estimate for each trade. The broker's fee is the right one, and it is usually within 1 cent a trade, above or below. It is in the same file: for each trade where there is a trade number, and otherwise as one total for each account, instrument and side."
+  },
+  {
+   "ask": "What does a mistake cost?",
+   "answer": "A wrong position is typically worth $2 million, and prices move about 2% a day. Most wrong fees are worth cents."
+  },
+  {
+   "ask": "What must we keep?",
+   "answer": "For seven years, with 252 trading days each: what we compared on each evening, what we found, who decided what, and why."
+  }
+ ],
+ "probes": [
+  {
+   "when": "They compare each line of a file with our record",
+   "ask": "The file is perfect, but one of our accounts is not in it. What does your screen say?"
+  },
+  {
+   "when": "They wait for all the files",
+   "ask": "It is 06:00 and one broker has sent nothing. What do the desks get?"
+  },
+  {
+   "when": "They allow a small difference",
+   "ask": "Every one of three million trades is off by one cent, in the same direction. Who finds out?"
+  },
+  {
+   "when": "They match trades without a number",
+   "ask": "Two trades have the same account, instrument, side, quantity and price, and the broker reports one of them. Which one is missing?"
+  },
+  {
+   "when": "They handle joined lines",
+   "ask": "The broker sends one line for 40 of our trades and the quantity is 100 short. What does a person see?"
+  },
+  {
+   "when": "They compare by trade date",
+   "ask": "A trade was made at 18:10 in New York. On which day does each side have it, and what happens tonight?"
+  },
+  {
+   "when": "They list all the differences",
+   "ask": "One missing trade changes a position today and cash in two days. How many people work on it?"
+  },
+  {
+   "when": "They sort the list",
+   "ask": "A missing $40,000 payment and an unknown $2 million position. Which is first, and why?"
+  },
+  {
+   "when": "They correct our books automatically",
+   "ask": "The broker was wrong, and tomorrow it sends a corrected file. What do our books say then?"
+  },
+  {
+   "when": "They let people close a difference",
+   "ask": "Somebody in a hurry closes it with the word \"timing\". How does the system notice that it was not?"
+  },
+  {
+   "when": "They read each file with its own small program",
+   "ask": "A broker swaps two columns tonight. What does your system show at 06:00?"
+  },
+  {
+   "when": "They run the comparison again after a new file",
+   "ask": "Three people have already worked on last night's list. What happens to their work?"
+  }
+ ],
+ "hints": [
+  "For each kind of difference, ask who made the mistake and what would make it go away.",
+  "The mistake last year was not in any line. What would you have to know in advance to see it?",
+  "Work out how many cases people can handle before trading starts. Compare that with the lines that do not agree.",
+  "The same trade can sit in two different days. Which records should you compare with each other?",
+  "Without a trade number, what must still be equal if both sides saw the same trading?",
+  "A person says that a case is solved. What evidence would you accept?"
+ ],
+ "numbers": [
+  {
+   "label": "Comparing both sides of all trades",
+   "expr": "3000000 * 2 / 200000",
+   "value": 30,
+   "unit": "s"
+  },
+  {
+   "label": "Trades without a partner, comparing by our own day",
+   "expr": "3000000 * 0.002",
+   "value": 6000,
+   "unit": "trades"
+  },
+  {
+   "label": "Left after comparing by the broker's day",
+   "expr": "3000000 * 0.002 * 0.05",
+   "value": 300,
+   "unit": "trades"
+  },
+  {
+   "label": "Cases that people can handle before trading starts",
+   "expr": "6 * 2 * 60 / 10",
+   "value": 72,
+   "unit": "cases"
+  },
+  {
+   "label": "Hidden in a day if every trade is off by one cent",
+   "expr": "3000000 * 0.01",
+   "value": 30000,
+   "unit": "$"
+  },
+  {
+   "label": "Most that rounding can explain on a joined line of 10,000 shares",
+   "expr": "10000 * 0.0001 / 2",
+   "value": 0.5,
+   "unit": "$"
+  },
+  {
+   "label": "Typical daily move of a wrong position",
+   "expr": "2000000 * 0.02",
+   "value": 40000,
+   "unit": "$"
+  },
+  {
+   "label": "Trade lines of both sides for seven years, one version each",
+   "expr": "3000000 * 2 * 300 * 252 * 7 / 1000000000000",
+   "value": 3.18,
+   "unit": "TB"
+  }
+ ],
+ "checklist": [
+  {
+   "area": "requirements",
+   "point": "Asks what went wrong last year, and turns the answer into a rule of the system"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks when each side's day ends and how corrections arrive later"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks who may change our books, and keeps the check itself from changing them silently"
+  },
+  {
+   "area": "numbers",
+   "point": "Shows that the comparison is small work for one machine"
+  },
+  {
+   "area": "numbers",
+   "point": "Compares the number of differences with the number that people can handle before trading starts"
+  },
+  {
+   "area": "design",
+   "point": "Knows what should arrive, and reports missing files and missing accounts as not checked"
+  },
+  {
+   "area": "design",
+   "point": "Keeps every file untouched and can repeat any evening with the same result"
+  },
+  {
+   "area": "design",
+   "point": "Starts with exact matches, and has a safe way to compare trades without a number and joined lines"
+  },
+  {
+   "area": "design",
+   "point": "Brings differences with one cause together, and sorts them by the money at risk"
+  },
+  {
+   "area": "failures",
+   "point": "Notices a file that can be read but makes no sense, and shows one problem instead of thousands"
+  },
+  {
+   "area": "failures",
+   "point": "Handles a corrected file after people have worked on the first one or changed the books"
+  },
+  {
+   "area": "failures",
+   "point": "Closes a case only when the records agree or an allowed person accepts the difference with a reason"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Derives each allowed difference from a cause, and watches the sum of what it lets through"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Says how much of a correction may be automatic, and why"
+  }
+ ]
+}

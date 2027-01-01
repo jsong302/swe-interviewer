@@ -238,5 +238,5 @@ No stages and no code. Fields:
 | `numbers` | At least three estimates in the model answer: `{"label": "Outgoing bytes per second", "expr": "50000 * 100 * 200", "value": 1000000000, "unit": "B/s"}`. Plain arithmetic, and inputs must match `facts`. |
 | `checklist` | Ten to fourteen points, each `{"area": ..., "point": ...}`, covering all of `requirements`, `numbers`, `design`, `failures`, `trade-offs` |
 
-`model.md` is 500 to 900 words: the questions worth asking, the numbers, the design, what breaks, and the
+`model.md` is 500 to 1,000 words: the questions worth asking, the numbers, the design, what breaks, and the
 alternatives it rejects with reasons.

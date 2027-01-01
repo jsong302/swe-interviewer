@@ -1,0 +1,254 @@
+{
+ "id": "seats-for-big-events",
+ "round": "design",
+ "classic": true,
+ "title": "Seats for big events",
+ "about": "Sell numbered seats when far more people want them than there are seats, all at the same minute.",
+ "topics": ["System design", "Databases and storage", "Distributed systems"],
+ "prompt": "Design a site that sells numbered seats for concerts and matches. For the biggest events, far more people arrive than there are seats, all in the same minute. Buyers pay through an outside company. Two people must never own the same seat, and nobody should pay for a seat they do not get.",
+ "opening": "Before the boxes: what are the stages a single seat goes through, and who can be waiting for it at each one?",
+ "facts": [
+  {
+   "ask": "How big is the biggest event?",
+   "answer": "50,000 seats in 50 blocks of 1,000. One million people want them. Most are on the page before the sale opens, and the rest come within the first minute. We never open two such sales at once."
+  },
+  {
+   "ask": "How many seats does one person buy?",
+   "answer": "2.5 on average. At most four for each account and event. An account needs a confirmed phone number."
+  },
+  {
+   "ask": "Do people choose their exact seats?",
+   "answer": "At ordinary events, yes, on a map. At the biggest events the business also accepts that people choose a block and a number of seats, and we choose seats that are next to each other."
+  },
+  {
+   "ask": "How long may a buyer take to pay?",
+   "answer": "8 minutes from the moment they have seats. We show them the clock."
+  },
+  {
+   "ask": "Does everybody pay who gets that far?",
+   "answer": "No. One in five people who have seats put aside never pays."
+  },
+  {
+   "ask": "What does the payment company allow?",
+   "answer": "We may start 100 payments a second, for all events together. An answer usually takes 2 seconds and sometimes 30."
+  },
+  {
+   "ask": "What if the payment company does not answer?",
+   "answer": "That happens to one payment in 200. We send our own reference with each payment. Sending the same reference again is safe: it never reserves or takes the money twice. We can also ask about a reference. The answer may be \"unknown\" at first, but 15 minutes after we last sent it, it is final: yes, no, or never received."
+  },
+  {
+   "ask": "Does the payment company also call us?",
+   "answer": "Yes, it sends us a message with each result. The message can be late, and it can come twice."
+  },
+  {
+   "ask": "Can money be set aside before it is taken?",
+   "answer": "Yes. The company can reserve the amount, and we collect it within 7 days. Collecting a live reservation does not fail. Letting a reservation go is free. A refund after collecting costs us 1% and a lot of anger."
+  },
+  {
+   "ask": "Who should get in first?",
+   "answer": "We promise nothing today. Fans complain that scripts win because they are faster. We want something that we can explain in public."
+  },
+  {
+   "ask": "What does our database manage?",
+   "answer": "5,000 small transactions a second. A transaction that puts a few seats aside takes 5 milliseconds from start to finish. A standby in another building has each transaction before it counts as done, and it takes over in 30 seconds."
+  },
+  {
+   "ask": "What else do we have?",
+   "answer": "A content network that serves the same file to millions of people. Our own web servers manage 2,000 requests a second each."
+  },
+  {
+   "ask": "What about ordinary events?",
+   "answer": "About 40,000 orders a day over thousands of events, and never more than 10 a second. They must not notice a big sale."
+  },
+  {
+   "ask": "May a big sale pause?",
+   "answer": "Yes, for a few minutes, if everybody keeps their place. Selling a seat twice is never acceptable."
+  },
+  {
+   "ask": "When must the buyer have the ticket?",
+   "answer": "By email, within ten minutes of our telling them that the seats are theirs."
+  }
+ ],
+ "probes": [
+  {
+   "when": "They let everybody go straight to the seats",
+   "ask": "One million people arrive in a minute. What does your database see?"
+  },
+  {
+   "when": "They build a waiting page",
+   "ask": "A million people leave it open. How often does each one ask for news, and which machine answers?"
+  },
+  {
+   "when": "They serve people in order of arrival",
+   "ask": "A script opens ten thousand connections in the first second. What does it gain?"
+  },
+  {
+   "when": "They put seats aside for a fixed time",
+   "ask": "The time ends at 10:08:00. The buyer presses pay at 10:07:59 and the company needs 30 seconds. Whose seats are they?"
+  },
+  {
+   "when": "They call the payment company",
+   "ask": "No answer comes. Do you free the seats, try again, or wait? What can go wrong with each?"
+  },
+  {
+   "when": "They wait for the payment inside a database transaction",
+   "ask": "How many of those are open at the same time, and for how long?"
+  },
+  {
+   "when": "They keep the seats that are put aside in a cache",
+   "ask": "That machine restarts at 10:03. Who has which seats now?"
+  },
+  {
+   "when": "They react to the message from the payment company",
+   "ask": "The same message arrives twice, and the buyer also reloads the page. How many tickets go out?"
+  },
+  {
+   "when": "They take the money first",
+   "ask": "The money is taken and the seats are gone. How can that happen, and what does it cost us?"
+  },
+  {
+   "when": "They let the system choose the seats",
+   "ask": "Two hundred people want the front block within two seconds. What does each of them wait for?"
+  },
+  {
+   "when": "They show a map of free seats",
+   "ask": "The buyer clicks on a seat that somebody took a second ago. What happens, step by step?"
+  },
+  {
+   "when": "They say that the event is full",
+   "ask": "Every seat is put aside, but only a third are paid for. What do you tell the people who are still waiting?"
+  },
+  {
+   "when": "They run all events on the same machines",
+   "ask": "A small theatre sells tickets during the same ten minutes. What do its buyers notice?"
+  }
+ ],
+ "hints": [
+  "Write down the states of one seat and what moves it from one to the next.",
+  "How fast can this sale possibly go? Look for the slowest part that you do not control.",
+  "If only a few people can buy in each second, where should all the others be?",
+  "Which single moment decides that a seat is taken? Where is that written?",
+  "Stop at each step of a payment. What do you know, and what does the payment company know?",
+  "Which promise matters more: that a seat becomes free on time, or that nobody pays for nothing?"
+ ],
+ "numbers": [
+  {
+   "label": "Arrivals, if everybody goes straight to the database",
+   "expr": "1000000 / 60",
+   "value": 16667,
+   "unit": "requests/s"
+  },
+  {
+   "label": "Orders that fill the biggest event",
+   "expr": "50000 / 2.5",
+   "value": 20000,
+   "unit": "orders"
+  },
+  {
+   "label": "Shortest possible sale at the payment limit",
+   "expr": "20000 / 100",
+   "value": 200,
+   "unit": "s"
+  },
+  {
+   "label": "Shortest sale with 80 payments a second for the big event",
+   "expr": "20000 / 80",
+   "value": 250,
+   "unit": "s"
+  },
+  {
+   "label": "Buyers who will pay, out of those let in each second",
+   "expr": "100 * (1 - 1 / 5)",
+   "value": 80,
+   "unit": "buyers/s"
+  },
+  {
+   "label": "Time in use of one block, if 100 people a second ask for it",
+   "expr": "100 * 5 / 1000 * 100",
+   "value": 50,
+   "unit": "%"
+  },
+  {
+   "label": "Waiting people who ask for news every 10 seconds",
+   "expr": "1000000 / 10",
+   "value": 100000,
+   "unit": "requests/s"
+  },
+  {
+   "label": "Our own web servers needed to answer them",
+   "expr": "1000000 / 10 / 2000",
+   "value": 50,
+   "unit": "servers"
+  },
+  {
+   "label": "Seats that come back from people who never pay",
+   "expr": "50000 / 5",
+   "value": 10000,
+   "unit": "seats"
+  },
+  {
+   "label": "Seats with no payment answer at first, over the whole sale",
+   "expr": "20000 / 200 * 2.5",
+   "value": 250,
+   "unit": "seats"
+  }
+ ],
+ "checklist": [
+  {
+   "area": "requirements",
+   "point": "Separates \"never sold twice\" from goals that may bend, such as speed and a full map"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks what the payment company promises about repeats, missing answers and reserved money"
+  },
+  {
+   "area": "requirements",
+   "point": "Asks who should get in first, and proposes a rule that can be explained in public"
+  },
+  {
+   "area": "numbers",
+   "point": "Finds the slowest part outside our control and works out the shortest possible sale from it"
+  },
+  {
+   "area": "numbers",
+   "point": "Compares the crowd with what the database can do, and derives how fast people can be let in"
+  },
+  {
+   "area": "design",
+   "point": "Keeps the waiting crowd away from the part that sells seats, and works out what can serve it"
+  },
+  {
+   "area": "design",
+   "point": "Takes all seats of an order or none, and keeps the limit for each account when requests overlap"
+  },
+  {
+   "area": "design",
+   "point": "Says what happens when the buyer's time ends during a payment, so that nobody pays for seats that went to someone else"
+  },
+  {
+   "area": "design",
+   "point": "Makes sure that money is collected only when the seats are safely the buyer's, even after a crash"
+  },
+  {
+   "area": "failures",
+   "point": "Treats a payment without an answer as open, and has a way to learn the result within a known time"
+  },
+  {
+   "area": "failures",
+   "point": "Makes repeated messages, double clicks and restarts harmless"
+  },
+  {
+   "area": "failures",
+   "point": "Says what buyers and waiting people see while the standby takes over"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Compares choosing exact seats with letting the system choose, for the biggest events"
+  },
+  {
+   "area": "trade-offs",
+   "point": "Weighs seats that stay blocked during a payment against buyers who pressed pay in time and would lose them"
+  }
+ ]
+}
