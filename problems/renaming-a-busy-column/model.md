@@ -10,7 +10,7 @@ Not as it stands. The moment the column is renamed, every old program that asks 
 
 **Locks.** In PostgreSQL the rename itself is quick, because only the description of the table changes. But it needs a lock that excludes even readers. If a long query is running, the script waits for it, and later queries queue behind the script. A short `lock_timeout` keeps each such jam short. Then wait a while and try again.
 
-**Forbidding nulls** makes PostgreSQL read the whole table under that same lock. From version 12 it skips this if a valid `CHECK` constraint already proves that there are none. From version 18 you can also add the rule as `NOT VALID` and validate it later while writes go on. Such a constraint can be added as `NOT VALID`, which is quick, and validated later while writes continue. Other databases differ, so read the manual for yours.
+**Forbidding nulls** makes PostgreSQL read the whole table under that same lock. From version 12 it skips this if a valid `CHECK` constraint already proves that there are none. Such a constraint can be added as `NOT VALID`, which is quick, and validated later while writes continue. From version 18, the not-null rule itself can be added that way. Other databases differ, so read the manual for yours.
 
 ## The case against the long way
 
