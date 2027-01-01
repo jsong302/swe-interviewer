@@ -1,0 +1,34 @@
+{
+ "id": "one-owner-or-locks",
+ "round": "talk",
+ "title": "One owner or many",
+ "about": "Answer a new colleague who calls the way your program shares its data a mistake.",
+ "topics": [
+  "Concurrency",
+  "Software design",
+  "Performance"
+ ],
+ "classic": true,
+ "prompt": "A program keeps count of the shares that the firm holds in each of 5,000 companies. Eight threads change these counts and twenty read them, protected by locks. A new colleague says: \"Shared memory is a mistake. One thread should own the counts, and everybody else should send it messages.\" How do you answer?",
+ "opening": "What is the best thing that you can say about your colleague's idea?",
+ "hints": [
+  "Look at the twenty readers. What does each of them get, and how long does it wait?",
+  "Is a change to one count ever connected with a change to another?",
+  "Think of the busiest minute of the day. Where does the work pile up?"
+ ],
+ "probes": [
+  "A reader needs ten counts that belong to the same moment. How does it get them?",
+  "For one minute, work arrives faster than it can be handled. What happens in your version?",
+  "Can your version get stuck, with two parts waiting for each other?",
+  "What is the strongest argument for the version that you did not choose?",
+  "Tell me about a problem with threads that you had to solve.",
+  "How would you measure which version is better here?"
+ ],
+ "checklist": [
+  "States or asks who reads, who writes and how often, and whether one decision covers several counts",
+  "Names a fault that locks invite, and one that messages do not remove",
+  "Says what a reader gets in the chosen version: how fresh it is, and whether the reader waits",
+  "Says what happens when work arrives faster than it is handled",
+  "Names the condition under which they would choose the other version"
+ ]
+}

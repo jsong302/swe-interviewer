@@ -1,0 +1,32 @@
+{
+ "id": "no-price-yet",
+ "round": "talk",
+ "title": "No price yet",
+ "about": "Decide what a function in a widely used library does when it has nothing to give.",
+ "topics": [
+  "Software design",
+  "Object-oriented design"
+ ],
+ "classic": true,
+ "prompt": "You are writing `lastPrice(symbol)` for a library that 40 programs will call. Sometimes a stock has not traded yet today, so it has no price. One colleague would return null, another would throw an exception, and a third would return 0. What should it do?",
+ "opening": "Put yourself in the place of somebody who calls it in a hurry. What do they get wrong?",
+ "hints": [
+  "How often does a stock have no price yet? Is that a fault?",
+  "For each of the three, follow the value into a sum or an average. When does somebody notice?",
+  "Does the caller learn about this case from the signature, from the documentation, or from an incident?"
+ ],
+ "probes": [
+  "Somebody calls it with a symbol that does not exist. Is that the same case?",
+  "Another function lists all of today's trades in a stock. What should it return for a known stock that has not traded?",
+  "How would your answer change for a function called a million times a second?",
+  "Tell me about a missing value that caused trouble in a system you knew. How was it found?",
+  "All 40 programs already use a version that returns null. Is your answer worth the change?"
+ ],
+ "checklist": [
+  "Says whether having no price is normal or a fault here, and bases the choice on that",
+  "Follows at least one of the options to what goes wrong in a caller that ignores the case",
+  "Separates a stock that has not traded from a symbol that does not exist, or says why one answer serves both",
+  "Names a cost of their own choice for the people who call it",
+  "Says how the caller is told or forced to deal with the case in a language they use"
+ ]
+}

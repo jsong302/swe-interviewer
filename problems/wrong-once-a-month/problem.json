@@ -1,0 +1,33 @@
+{
+ "id": "wrong-once-a-month",
+ "round": "talk",
+ "title": "Wrong once a month",
+ "about": "Judge whether a rare fault is fixed when a colleague wants to close the ticket.",
+ "topics": [
+  "Concurrency",
+  "Debugging",
+  "Working in a team"
+ ],
+ "prompt": "A program keeps count of the shares that the firm holds in each company. About once a month, one count is wrong by exactly one trade. A restart puts it right. Tests never show it. A colleague has put a lock around the update. After two quiet weeks, they want to close the ticket. What do you say?",
+ "opening": "Your colleague is waiting for an answer. Is it fixed?",
+ "hints": [
+  "How often would you see two quiet weeks even if nothing had been fixed?",
+  "What does it tell you that a restart helps, and that it is always one trade?",
+  "How could you get a month's worth of chances in one night?"
+ ],
+ "probes": [
+  "What would you record, so that the next time tells you more?",
+  "You add more logging, and the fault no longer appears. What do you conclude?",
+  "How would you try to make it happen on your own machine?",
+  "The lock does no harm, and other work is waiting. How does that change your answer?",
+  "Tell me about a fault that you found very hard to reproduce.",
+  "What would finally convince you that it is gone?"
+ ],
+ "checklist": [
+  "Says what two quiet weeks do and do not prove about a fault that comes about once a month",
+  "Asks for an explanation that fits the signs: exactly one trade, and right again after a restart",
+  "Names a possible cause other than two threads at once, such as a message lost or handled twice",
+  "Proposes a way to make the fault more frequent, or to catch evidence when it happens",
+  "Weighs what it costs to keep looking against what it costs to be wrong, and decides what to do with the ticket"
+ ]
+}

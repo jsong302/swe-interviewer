@@ -1,0 +1,33 @@
+{
+ "id": "where-errors-go",
+ "round": "talk",
+ "title": "Where errors go",
+ "about": "React to a colleague's rule about how every function in a new service reports failure.",
+ "topics": [
+  "Software design",
+  "Object-oriented design",
+  "Debugging"
+ ],
+ "classic": true,
+ "prompt": "A new colleague says: \"An exception is a jump that nobody can see. Every function that can fail should return its error, and the caller must deal with it.\" We are starting a service that checks orders and sends them to an exchange. Would you adopt this rule?",
+ "opening": "Which language do you have in mind, and how much does that decide for you?",
+ "hints": [
+  "Name a few things that can fail in this service. Would you handle them all in the same place?",
+  "Think of a fault six calls deep that only the outermost code can do anything about.",
+  "What can a programmer forget with each of the two styles?"
+ ],
+ "probes": [
+  "An order breaks a limit. Is that an error in your design?",
+  "You send an order and no reply comes. What does your function tell its caller?",
+  "How does the person on call find out where a failure began?",
+  "Tell me about an error that was swallowed somewhere. How did it come to light?",
+  "A library you need reports its failures in a way that does not fit your design. What do you do where the two meet?"
+ ],
+ "checklist": [
+  "Separates failures that the nearby code expects from those that only an outer layer can handle, or argues for one path for both",
+  "Names what can be forgotten or hidden in the style they chose",
+  "Says where in this service failures are finally handled, and what happens to the order then",
+  "Takes the habits or the checks of a particular language into account",
+  "Uses a concrete failure in this service to test the rule"
+ ]
+}

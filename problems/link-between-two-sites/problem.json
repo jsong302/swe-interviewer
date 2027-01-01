@@ -1,0 +1,33 @@
+{
+ "id": "link-between-two-sites",
+ "round": "talk",
+ "title": "The link between two sites",
+ "about": "Decide how two sites should treat a shared limit while they cannot reach each other.",
+ "topics": [
+  "Distributed systems",
+  "System design"
+ ],
+ "classic": true,
+ "prompt": "Two data centres take orders from the same clients. Each client may spend $1 million a day, counted across both. Every order needs an answer within a second. The link between the centres breaks for ten minutes, and orders keep arriving at both. The product manager wants no limit broken, and no order refused that fits. What do you answer?",
+ "opening": "Imagine that the link has just gone. An order arrives at each site. Take it from there.",
+ "hints": [
+  "What does each site know about the other during those ten minutes?",
+  "What does a refused order cost, and what does a broken limit cost?",
+  "Could part of the decision be made before the link breaks?"
+ ],
+ "probes": [
+  "How does one site know that the link is broken, and not just slow?",
+  "The link comes back. What happens in the first minute?",
+  "Would you decide the same for a page that shows clients their past orders?",
+  "Somebody proposes to handle all orders in one site, so that the question goes away. What do you say?",
+  "Tell me about a time when two copies of the same data disagreed.",
+  "How would you test your answer before it happens for real?"
+ ],
+ "checklist": [
+  "Tells the product manager plainly what can and cannot be promised during the break, and why",
+  "Picks a behaviour for this feature, with a reason in terms of money or clients",
+  "Names what the chosen behaviour costs while the link is down",
+  "Says what a site does when it cannot tell a slow link from a broken one",
+  "Says what happens to orders and totals when the link returns"
+ ]
+}

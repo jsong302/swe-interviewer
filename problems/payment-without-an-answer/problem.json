@@ -1,0 +1,33 @@
+{
+ "id": "payment-without-an-answer",
+ "round": "talk",
+ "title": "A payment without an answer",
+ "about": "Tell a worried head of operations whether a large payment went out, and what happens next.",
+ "topics": [
+  "Distributed systems",
+  "Networking"
+ ],
+ "classic": true,
+ "prompt": "Your program asks a bank to pay a client $50,000. Ten seconds later there is no answer, and the program gives up waiting. The head of operations, who is not an engineer, asks: \"Did it go out, yes or no? And why not just send it again?\" What do you say?",
+ "opening": "I am the head of operations. Did it go out?",
+ "hints": [
+  "List everything that may have happened between your program and the bank in those ten seconds.",
+  "What would the bank have to do so that sending again is harmless?",
+  "What does your own program have to remember, even if it crashes now?"
+ ],
+ "probes": [
+  "The bank says that it has never heard of this payment. Do you send it again?",
+  "Your program crashes while it is waiting. What does it know when it starts again?",
+  "The bank has no way to recognise a request that it has seen before. What do you do?",
+  "How would you choose the ten seconds?",
+  "Some people say that a program should never repeat a payment by itself. Do you agree?",
+  "Tell me about a call between two systems whose outcome was unclear."
+ ],
+ "checklist": [
+  "Tells the head of operations plainly what the silence does and does not tell us, and how we will find out",
+  "Separates the cases: it never arrived, it is still being worked on, or it was done and the answer was lost",
+  "Says under which condition sending again is safe, and who has to guarantee that",
+  "Says what the program writes down before it sends, so that a restart does not forget the payment",
+  "Weighs paying twice against paying late, and says when a person takes over"
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "id": "limits-closer-by",
+ "round": "talk",
+ "title": "Limits closer by",
+ "about": "Decide on a twenty-line change that promises to take load off a busy database.",
+ "topics": [
+  "Performance",
+  "Databases and storage",
+  "Distributed systems"
+ ],
+ "classic": true,
+ "prompt": "Before each order, we read the client's credit limit from a database. That takes 5 ms, and the database is busy. Limits rarely change, so a colleague wants each of our six servers to keep a limit in memory for one minute after reading it. It is 20 lines of code. Would you approve it?",
+ "opening": "Suppose we merge it today. What is better tomorrow, and for whom?",
+ "hints": [
+  "A limit rarely changes. When it does, what is usually going on?",
+  "Think about the first minute after a restart.",
+  "Is the limit the only number that the check needs?"
+ ],
+ "probes": [
+  "Risk cuts a client's limit to zero. What happens on the six servers in the next minute?",
+  "19 of 20 reads are now answered from memory. What does that tell you about the slowest orders?",
+  "The database is down for five minutes. What should the check do?",
+  "Tell me about stale data that caused trouble, or a case where nobody minded. What was different about it?",
+  "What would you try before you add anything to keep in memory?"
+ ],
+ "checklist": [
+  "Separates what the change does for the usual order from what it does for the slowest ones or for the database",
+  "Says who could be harmed by an old limit, for how long, and whether that is acceptable",
+  "Describes a moment when the memory does not help, such as a restart or many entries ending together",
+  "Compares it with another way to solve the same problem",
+  "Names what they would measure or who they would ask before deciding"
+ ]
+}

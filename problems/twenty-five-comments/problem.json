@@ -1,0 +1,33 @@
+{
+ "id": "twenty-five-comments",
+ "round": "talk",
+ "title": "Twenty-five comments",
+ "about": "Find a way out of a code review in which neither side has moved for three days.",
+ "topics": [
+  "Working in a team",
+  "Code review"
+ ],
+ "classic": true,
+ "prompt": "You review a colleague's change. When today's list of things we may trade is missing in the morning, the program now starts with yesterday's. You think that it should refuse to start. After three days and 25 comments, nobody has moved. The release is tomorrow. What do you do?",
+ "opening": "What is your very next step?",
+ "hints": [
+  "Which of the 25 comments could be settled by looking something up?",
+  "Think through one morning on which the list is missing. What does each of the two versions cost?",
+  "Perhaps the two of you are not the right people to decide this. Who is?"
+ ],
+ "probes": [
+  "What would convince you that your colleague is right?",
+  "Do you let the change go out tomorrow?",
+  "Tell me about a disagreement in a review that you lost.",
+  "Some teams insist that both people agree before a change is merged. What does that cost them?",
+  "The author has been here for ten years, and you for two months. What do you do differently?",
+  "The decision goes against you. How do you behave in the week after?"
+ ],
+ "checklist": [
+  "Says how the discussion should go on, in writing or not, and why in that form",
+  "Turns the dispute into something that can be checked, such as how often the list is missing or how much it changes in a day",
+  "Says which objections should stop a release, and which should not",
+  "Says who decides if the two cannot agree, and by when",
+  "States the colleague's reason fairly, or says what would change their own mind"
+ ]
+}

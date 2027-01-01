@@ -1,0 +1,33 @@
+{
+ "id": "code-without-comments",
+ "round": "talk",
+ "title": "Code without comments",
+ "about": "Answer a reviewer who has strong views on what belongs beside the code.",
+ "topics": [
+  "Software design",
+  "Code review",
+  "Working in a team"
+ ],
+ "classic": true,
+ "prompt": "Your change decides when an order may be sent again after the exchange did not reply. In the review, a senior colleague deletes all your comments and writes: \"If code needs a comment, the code is not finished. Improve the names instead.\" How do you answer?",
+ "opening": "Is there anything in that remark that you agree with?",
+ "hints": [
+  "Think of what a reader of this code has to know. Can all of it be seen in the code?",
+  "Picture two of your own comments: one you would give up, and one you would fight for.",
+  "What becomes of a comment when somebody changes the line below it?"
+ ],
+ "probes": [
+  "Give me one sentence that you would want beside this code, or tell me why you would want none.",
+  "Two years later the exchange changes its rules. How does a reader find out that this code is out of date?",
+  "What makes code readable for you, apart from names?",
+  "Tell me about a comment that misled you, or one that saved you. What did it say?",
+  "You and this colleague will review each other for years. How do you settle it for good?"
+ ],
+ "checklist": [
+  "Says what problem the colleague's rule tries to prevent, and how they would tell whether a comment in this change is of that kind",
+  "Separates what the code does from why it does it, with an example that fits this change",
+  "Says how a written explanation can become wrong, or how its absence can hurt",
+  "Names at least one other place for the knowledge, such as a test, a name or the change history, and its limit",
+  "Says how they would reach an agreement with the colleague"
+ ]
+}

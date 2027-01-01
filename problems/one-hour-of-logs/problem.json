@@ -1,0 +1,32 @@
+{
+ "id": "one-hour-of-logs",
+ "round": "talk",
+ "title": "One hour of logs",
+ "about": "Decide what to do after logs collected more about clients than they should have.",
+ "topics": [
+  "Security",
+  "Debugging",
+  "Working in a team"
+ ],
+ "prompt": "To find a fault, a developer switched on full logging of client requests for an hour. The logs now hold names, account numbers and the login tokens that clients' programs send. They were copied to a search tool that 200 colleagues can use. What do you do?",
+ "opening": "You have just heard about it. What happens in the first ten minutes?",
+ "hints": [
+  "Suppose that the lines are deleted a minute from now. What is still dangerous?",
+  "Follow one log line from the program onwards. Where does it end up?",
+  "Next month another developer has another fault to find. What should be different by then?"
+ ],
+ "probes": [
+  "Why do you do these things in that order?",
+  "Everybody who can search the logs works here. So has anything happened at all?",
+  "Tell me about a time when something secret turned up where it did not belong.",
+  "Developers need details to find faults. What may they write to a log?",
+  "How would you find out that it is happening again?"
+ ],
+ "checklist": [
+  "Says what happens to the exposed tokens, and why deleting the lines is not enough",
+  "Treats the tokens and the personal data as two problems with different remedies",
+  "Names places that copies may have reached, such as backups, exports or messages",
+  "Says whom they would tell outside the team, and how early",
+  "Proposes a lasting change that does not rely on people being careful, and names what it costs"
+ ]
+}

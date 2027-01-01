@@ -1,0 +1,34 @@
+{
+ "id": "thirty-broker-files",
+ "round": "talk",
+ "title": "Thirty broker files",
+ "about": "Respond to two claims about programming languages before a team starts on a new tool.",
+ "topics": [
+  "Software design",
+  "Testing and delivery",
+  "Object-oriented design"
+ ],
+ "classic": true,
+ "prompt": "A new tool will read files from 30 brokers every night, check them and write one report. Half of the team wants plain Python without type annotations: \"Tests find everything that types would find.\" The other half wants Java: \"Once it compiles, it mostly works.\" What do you tell them?",
+ "opening": "Take the claim that you agree with least. What is wrong with it?",
+ "hints": [
+  "Where does the data come from, and what can a compiler know about it?",
+  "Price and quantity are both numbers. What follows from that?",
+  "Next year somebody changes the meaning of one field. What helps them to find every place, in each case?"
+ ],
+ "probes": [
+  "Which mistake in this tool would an ordinary compiler not report?",
+  "What does your choice cost in the first month?",
+  "Tell me about a fault that types would have prevented, or one that got through in spite of them.",
+  "Some people call Python with annotations the worst of both. Are they right?",
+  "The tool will be thrown away after six weeks. Does your answer change?",
+  "How far would you go in writing the rules of the business as types?"
+ ],
+ "checklist": [
+  "Says what a type check proves, and gives a mistake that it cannot see",
+  "Says what types show that a set of tests does not",
+  "Says that the brokers' files must be checked while the program runs, in either language",
+  "Ties the choice to this tool and this team, such as its lifetime, its size or what people know",
+  "Names a cost of their own choice"
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "id": "old-settlement-system",
+ "round": "talk",
+ "title": "The old settlement system",
+ "about": "Tell a project manager whether two weeks of extra work beside an old system are worth it.",
+ "topics": [
+  "Software design",
+  "Large codebases",
+  "Working in a team"
+ ],
+ "prompt": "Our new trade service must talk to a 20-year-old system that completes trades with the bank. Its fields have names like `TRDSTAT2`. A colleague wants two weeks to build a translation layer between the two. The project manager, who does not write code, asks you whether that is worth it. What do you tell them?",
+ "opening": "Explain it to me as if I were the project manager. What am I buying, or saving?",
+ "hints": [
+  "Where would somebody meet the old names a year from now, with the layer and without it?",
+  "How long will the old system live, and how much of it does the new service use?",
+  "Is there a smaller version than two weeks?"
+ ],
+ "probes": [
+  "The old system sends a status that nobody has seen before. What happens in your version?",
+  "How would you check that the two systems still understand each other after one of them changes?",
+  "What is the sign, one year later, that your advice was wrong?",
+  "Tell me about an old or outside system you had to connect to. What leaked into your code?",
+  "The manager offers three days instead of two weeks. What do you do with them?"
+ ],
+ "checklist": [
+  "Explains the choice in terms of time, risk or money, without words that a manager would not know",
+  "Names a concrete way in which the old system's details could spread, or says why they would not here",
+  "Names what the layer costs after it is built, or what its absence costs later",
+  "Ties the advice to how long the old system stays or how much of it is used",
+  "Says what happens to data that the two systems understand differently"
+ ]
+}

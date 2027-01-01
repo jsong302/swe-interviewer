@@ -1,0 +1,32 @@
+{
+ "id": "total-from-nowhere",
+ "round": "talk",
+ "title": "A total from nowhere",
+ "about": "Judge a proposed fix for a report that showed a number which was never true.",
+ "topics": [
+  "Software design",
+  "Concurrency",
+  "Performance"
+ ],
+ "prompt": "A report adds up the shares of one company held in 20,000 accounts, while trades keep changing them. Yesterday its total was not true at any moment of the day. A colleague wants account objects that can never change: each trade creates new ones. We have up to 50,000 trades a second. Is this the right fix?",
+ "opening": "How could a report arrive at a total that was never true?",
+ "hints": [
+  "Follow the report through the list. What happens behind it and ahead of it?",
+  "With the colleague's change, what does the report hold in its hands, and what does it still look up?",
+  "Work out roughly what is created each second. Then do the same for other things you might copy."
+ ],
+ "probes": [
+  "How many bytes a second does your version create, roughly?",
+  "Another program needs the newest number for one account, and the report needs all accounts to fit together. Can your design serve both?",
+  "How would you show that the fault is gone, when it appeared once in a day?",
+  "Tell me about data that changed while somebody was reading it. How was it found?",
+  "Somebody says that one lock around everything would do. What would you need to know to agree?"
+ ],
+ "checklist": [
+  "Explains how accounts read at different moments can add up to a total that never existed",
+  "Says whether unchanging account objects are enough by themselves, with a reason",
+  "Estimates what copying costs here, with a number or a clear comparison",
+  "Compares the proposal with at least one other way to give the report a consistent view",
+  "Says what the chosen fix makes slower, older or harder"
+ ]
+}

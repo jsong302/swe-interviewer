@@ -1,0 +1,33 @@
+{
+ "id": "both-transactions-committed",
+ "round": "talk",
+ "title": "Both transactions committed",
+ "about": "Explain how two correct transactions broke a limit together, and choose a way to stop it.",
+ "topics": [
+  "Databases and storage",
+  "Concurrency"
+ ],
+ "classic": true,
+ "prompt": "Two transactions run at the same moment for one client, whose open orders may total at most $1 million. Each adds up the open orders, finds $900,000, and inserts an order for $80,000. Both commit. The total is now $1,060,000, and the database reported nothing. What went wrong, and how would you prevent it?",
+ "opening": "Put the steps of the two transactions in the order in which they may have happened.",
+ "hints": [
+  "What did each transaction not know when it made its decision?",
+  "Did either of them change a row that the other one had changed?",
+  "What could you give the two transactions in common, so that they have to meet?"
+ ],
+ "probes": [
+  "Take your fix, and walk the same two transactions through it.",
+  "One client sends half of all orders. What does your fix do to that client?",
+  "Suppose the database refuses a transaction that was correct by itself. What does your program do?",
+  "Somebody wants the strictest isolation level for every transaction in the firm. What do you say?",
+  "Tell me about a time when stored data was wrong although every program had done its job.",
+  "Suppose that breaking the limit for a few seconds were acceptable. What would you build then?"
+ ],
+ "checklist": [
+  "Puts the two transactions in time order, and shows what each one could not see",
+  "Explains why the database had no reason to complain",
+  "Proposes a prevention and shows, with the same two transactions, that it works",
+  "Names what that prevention costs under load, such as waiting, repeated work or deadlocks",
+  "Says when a weaker guarantee, with a correction afterwards, would or would not be good enough"
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "id": "two-weeks-for-tests",
+ "round": "talk",
+ "title": "Two weeks for tests",
+ "about": "Decide how a team should use two weeks for testing after three faults in production.",
+ "topics": [
+  "Testing and delivery",
+  "Software design"
+ ],
+ "prompt": "Your service checks orders and passes them to exchanges. It has 900 unit tests, and they run 90% of its lines. The last three faults in production got past all of them. Your manager gives the team two weeks to improve the tests. How do you spend them?",
+ "opening": "What would you want to know before anybody writes a new test?",
+ "hints": [
+  "Take one of the three faults. What would a test have had to do in order to fail?",
+  "A line can run in a test without anybody checking what it did. What does the 90% tell you, then?",
+  "Not every part of this service costs the same when it breaks. Which parts could live with few tests?"
+ ],
+ "probes": [
+  "What do you decide not to test, and why?",
+  "Tell me about a fault that got past the tests in a system you worked on.",
+  "One colleague says that only tests of the whole program count, and another wants small ones only. What do you tell them?",
+  "When does a test cost more than it saves?",
+  "Six months later, what would show you that the two weeks were well spent?"
+ ],
+ "checklist": [
+  "Says what decides where the new tests go, such as the past faults or the cost of a failure",
+  "Explains what running 90% of the lines shows, and what it does not show",
+  "Names a fault that tests of single parts miss, and one that they find well",
+  "Says what comes last or is left out, and gives a reason",
+  "Names a cost of the tests that they propose, such as running time, false alarms or upkeep"
+ ]
+}

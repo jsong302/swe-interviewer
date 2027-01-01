@@ -1,0 +1,33 @@
+{
+ "id": "half-finished-transfers",
+ "round": "talk",
+ "title": "Half-finished transfers",
+ "about": "Decide what a system does by itself when a job in several steps stops halfway.",
+ "topics": [
+  "Distributed systems",
+  "Software design"
+ ],
+ "classic": true,
+ "prompt": "Clients change dollars into euros and send them abroad. Three services, each with its own database, do one step each: take the dollars, buy the euros, send them. This morning, 40 transfers are unfinished. The first two steps worked, and nothing confirms the third. What should the system do by itself, and when should a person step in?",
+ "opening": "Pick one of the 40 clients. Where is their money right now?",
+ "hints": [
+  "Is it the same story for all 40? What may have happened?",
+  "Which of the three steps can be taken back, and at what price?",
+  "Where would somebody look to see how far one transfer has got?"
+ ],
+ "probes": [
+  "What does the client see while the transfer is half done?",
+  "The system tries to take a step back, and that fails too. What now?",
+  "Would you change the order of the three steps?",
+  "Somebody proposes one transaction across the three databases. What do you say?",
+  "Tell me about a job that stopped halfway, and how it was put right.",
+  "How would you find out that one transfer has been stuck since Tuesday?"
+ ],
+ "checklist": [
+  "Separates failures that may pass, clear refusals, and cases where nobody knows whether the step was done",
+  "Says where the progress of each transfer is kept, so that a restart or a person can go on from there",
+  "Says what taking back a finished step costs, and how the result may differ from before",
+  "Says what the client is told while the transfer is unfinished",
+  "Gives a clear rule for handing over to a person, such as a time, an amount or a number of attempts"
+ ]
+}

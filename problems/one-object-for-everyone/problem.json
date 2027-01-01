@@ -1,0 +1,33 @@
+{
+ "id": "one-object-for-everyone",
+ "round": "talk",
+ "title": "One object for everyone",
+ "about": "Judge a proposal to let any code in a program reach the same two objects.",
+ "topics": [
+  "Software design",
+  "Object-oriented design",
+  "Testing and delivery"
+ ],
+ "classic": true,
+ "prompt": "In our order service, the settings and the risk limiter, which counts how much of today's allowance is used, are passed by hand through six layers of constructors. A colleague wants one shared instance of each instead, which any code can reach with a static call. The change removes 400 lines. Do you approve it?",
+ "opening": "What is your first reaction, and is it the same for both objects?",
+ "hints": [
+  "Look at the two objects separately. What does each one do during the day?",
+  "Imagine a new colleague who reads only the signature of a function. What can they tell about it?",
+  "Is there a way to have short code without letting everybody reach everything?"
+ ],
+ "probes": [
+  "What does a test of one small class look like with the arrangement you prefer?",
+  "A second trading desk moves into the same process, with its own limits. What has to change?",
+  "Most programs reach their logger from everywhere, and few people complain. What, if anything, makes a risk limiter different?",
+  "Tell me about a shared object in a system you worked on. What came of it?",
+  "Passing things by hand through six layers is real work too. When would you stop paying for it?"
+ ],
+ "checklist": [
+  "Separates having only one instance from letting any code reach it unannounced",
+  "Names a cost of the arrangement they chose, not only of the one they rejected",
+  "Says how a test controls the limiter, or its state, under their choice and keeps other tests out of it",
+  "Says whether it matters that an object changes while the program runs, and why",
+  "Names what would have to be different for them to decide the other way"
+ ]
+}

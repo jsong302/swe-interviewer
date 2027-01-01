@@ -1,0 +1,32 @@
+{
+ "id": "five-calls-per-trade",
+ "round": "talk",
+ "title": "Five calls per trade",
+ "about": "Judge a proposal to change how one service tells five others that a trade was done.",
+ "topics": [
+  "Distributed systems",
+  "Software design"
+ ],
+ "prompt": "When a trade is done, the trading service calls five others in turn. They keep what each client owns, how much each may still spend, fees, reports, and messages to clients. A colleague proposes to write each trade once to a shared log, which all five read at their own pace. Would you move all five?",
+ "opening": "Take the five one by one. What would you ask the team about each of them?",
+ "hints": [
+  "Which of the five would somebody miss within a second, and which only tomorrow?",
+  "Follow one trade through each version while one of the five is down.",
+  "How would you find out that a trade has reached four of them and not the fifth?"
+ ],
+ "probes": [
+  "One of the five is down for an hour. What happens in your version?",
+  "The trading service saves a trade and crashes before telling anybody. What then?",
+  "A trade reaches one of the five twice. What does it do?",
+  "Which version is easier to follow at three in the morning, when something is wrong?",
+  "What is the smallest first step that you would take, starting from today's system?",
+  "Tell me about a connection between two systems that you would build differently today."
+ ],
+ "checklist": [
+  "Asks for each receiver whether the trading service needs its answer before it goes on",
+  "Says what the chosen way costs when one receiver is slow or down",
+  "Says what a receiver does with a trade that arrives twice, late or not at all",
+  "Says how anybody would notice that a receiver has fallen behind or missed a trade",
+  "Describes a safe first step from today's system, or says why leaving it alone would be enough"
+ ]
+}

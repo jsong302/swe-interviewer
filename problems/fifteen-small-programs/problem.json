@@ -1,0 +1,33 @@
+{
+ "id": "fifteen-small-programs",
+ "round": "talk",
+ "title": "Fifteen small programs",
+ "about": "Advise a new head of operations who wants one large program divided by the end of the year.",
+ "topics": [
+  "Large codebases",
+  "System design",
+  "Working in a team"
+ ],
+ "classic": true,
+ "prompt": "Eight developers look after one large program for orders, risk and reports. It is released every two weeks. The new head of operations does not write code. They have read that modern firms run many small services, and ask you to split ours into fifteen by December. What do you tell them?",
+ "opening": "They are waiting for your answer. What do you say in the first minute?",
+ "hints": [
+  "What might have happened that made them ask? Which trouble would they like to be rid of?",
+  "What is easy inside one program and hard between two?",
+  "Is there a choice between one and fifteen?"
+ ],
+ "probes": [
+  "You may separate one piece and no more. Which one, or why none?",
+  "Suppose that two services handle an order in turn. The first accepts it, and the second is down. What does the client see?",
+  "It is three in the morning and orders are slow. How does the person on call find the cause in your version?",
+  "Tell me about a system that was split too far, or not far enough. How did people notice?",
+  "What would have to change in this team for you to give the opposite advice?"
+ ],
+ "checklist": [
+  "Asks for or names the problem that the split should solve, before judging it",
+  "Explains a cost of their advice in words that the head of operations would understand",
+  "Names something that becomes harder when a call crosses between two programs",
+  "Relates the number of services to the number of people who look after them",
+  "Offers a next step with a way to tell whether it helped"
+ ]
+}

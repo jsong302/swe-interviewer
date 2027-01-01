@@ -1,0 +1,33 @@
+{
+ "id": "home-for-client-settings",
+ "round": "talk",
+ "title": "A home for client settings",
+ "about": "Choose where a new service should keep settings that differ from client to client.",
+ "topics": [
+  "Databases and storage",
+  "Software design"
+ ],
+ "classic": true,
+ "prompt": "A new service keeps each client's settings: price alerts, screen layouts, usual order sizes. Clients have different ones, and a new kind appears every month. The team plans to use a document store, because the data has no fixed shape. All other services use a relational database. What would you choose?",
+ "opening": "Which questions about the data would you ask the team first?",
+ "hints": [
+  "Who reads these settings, how often, and by what?",
+  "The shape changes every month. Who has to cope with that, and where?",
+  "What does it take to run a second kind of database for five years?"
+ ],
+ "probes": [
+  "In a year, someone asks which clients have an alert on a certain share. How does your choice cope?",
+  "What do you do with settings that were saved in last year's shape?",
+  "One client changes a layout on two screens at once. What is stored?",
+  "Suppose the firm already ran both kinds of database equally well. Would you still choose the same?",
+  "Tell me about a choice of storage that you or your team came to regret.",
+  "What would have to happen for you to look at this decision again?"
+ ],
+ "checklist": [
+  "States or asks how the data is written and read, and uses that in the choice",
+  "Names something that the store they chose makes harder",
+  "Says where the shape of the data is checked, and what happens to old entries when it changes",
+  "Counts the cost of running one more kind of database, such as backups, skills and night calls, or says why it does not matter here",
+  "Names a change in the needs that would reverse the choice"
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "id": "still-on-track",
+ "round": "talk",
+ "title": "Still on track?",
+ "about": "Answer a manager on the morning when the remaining work no longer fits the date.",
+ "topics": [
+  "Working in a team",
+  "Testing and delivery"
+ ],
+ "classic": true,
+ "prompt": "A new exchange opens in six weeks, and your team must be connected on its first day. This morning you worked out that your team, working as it does now, needs ten more weeks. Nobody else knows yet. Your manager walks past and asks: \"Still on track?\" What do you say, and what do you do next?",
+ "opening": "Say it to me as you would say it to your manager.",
+ "hints": [
+  "What can your manager still do about it today, and no longer in five weeks?",
+  "Which parts of the work does the first day really need?",
+  "How could you test the figure of ten weeks within the next two days?"
+ ],
+ "probes": [
+  "Your manager offers you three more engineers from tomorrow. What do you say?",
+  "Which part would you refuse to leave out, even under pressure?",
+  "Tell me about the moment when you first knew that a project of yours would be late.",
+  "Some managers want to hear about a problem only together with its solution. Does that change what you say this morning?",
+  "The team offers to work weekends until the opening. Do you accept?",
+  "What could have told you this a month ago?"
+ ],
+ "checklist": [
+  "Gives the bad news in the first sentences, with the numbers and how sure they are of them",
+  "Offers real choices, such as less work, a later date or more risk, and says what each one costs",
+  "Names something that will not be cut, and says why",
+  "Says what more people or longer hours would bring here, and what they would cost",
+  "Says how everybody will see in the coming weeks whether the new plan holds"
+ ]
+}

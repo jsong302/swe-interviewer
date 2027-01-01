@@ -1,0 +1,33 @@
+{
+ "id": "one-week-for-speed",
+ "round": "talk",
+ "title": "One week for speed",
+ "about": "Plan a week of work after complaints that a service is slow, with two colleagues who disagree.",
+ "topics": [
+  "Performance",
+  "Debugging",
+  "Working in a team"
+ ],
+ "classic": true,
+ "prompt": "Traders say that our pricing service feels slow. You have one week. One engineer wants to rewrite the main calculation in C++. Another says that speed work should wait until there is a real problem. What do you do on Monday, and how do you decide what the week is for?",
+ "opening": "It feels slow, they say. What would you ask the traders first?",
+ "hints": [
+  "How would you know on Friday that the week was well spent?",
+  "Draw one request from the click to the answer. Where might the time go?",
+  "What would the C++ version gain if it took no time at all?"
+ ],
+ "probes": [
+  "The calculation turns out to be 15% of the time a trader waits. What do you tell the first engineer?",
+  "The average looks fine, and the traders still complain. Where do you look?",
+  "What would make you spend the week on something other than speed?",
+  "Tell me about an optimisation you made or saw. What did it gain, measured how?",
+  "Which decisions about speed, if any, would you make on the first day of a new system?"
+ ],
+ "checklist": [
+  "Turns the complaint into something that can be measured before choosing the work",
+  "Estimates what a change could gain from the time that is spent there, before starting it",
+  "Says what would make them stop, or spend the week on something else",
+  "Judges both colleagues' proposals by naming what evidence would support or rule out each one",
+  "Names a cost of faster code other than the time to write it"
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "id": "file-with-a-surprise",
+ "round": "talk",
+ "title": "A file with a surprise",
+ "about": "Choose a rule for loading data from outside after two opposite mistakes.",
+ "topics": [
+  "Software design",
+  "Parsing text",
+  "Working in a team"
+ ],
+ "prompt": "Every morning we load a file from an exchange. Each row describes one thing we can trade. Yesterday one row held a code we did not know. Our loader refused the whole file, and nobody could trade for an hour. Last year, a loader that accepted almost anything let wrong values through. What rule should the new loader follow?",
+ "opening": "Yesterday's mistake and last year's: which one would you rather have again?",
+ "hints": [
+  "Is every surprise the same? Try to name three different ones.",
+  "Which parts of the file does the desk depend on for an order, and which does it never look at?",
+  "Between accepting and refusing the whole file, what else could the loader do?"
+ ],
+ "probes": [
+  "The file arrives with half its usual number of rows, and each row is fine. What does your loader do?",
+  "Who finds out that something was skipped or refused, and how soon?",
+  "It is ten minutes before the opening and the loader says no. What can the person on duty do?",
+  "Tell me about a time when another system sent you something you did not expect. What did your code do?",
+  "An old piece of advice says to be generous in what you accept. What happens over ten years if everybody follows it?"
+ ],
+ "checklist": [
+  "Treats different surprises differently, or gives a reason for treating them all alike",
+  "Names the harm that their rule can still cause",
+  "Says what happens to the rest of the file when one row is bad",
+  "Says how people learn that data was skipped, changed or refused",
+  "Ties the strictness to what the data is used for"
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "id": "rules-near-the-data",
+ "round": "talk",
+ "title": "Only a wish",
+ "about": "React to a colleague's strong claim about where the rules of the business belong.",
+ "topics": [
+  "Databases and storage",
+  "Software design",
+  "Testing and delivery"
+ ],
+ "prompt": "A colleague says: \"A rule that is not in the database is only a wish.\" Your team keeps all rules in the program, where they are easy to test. Take two of them: every order belongs to an existing client, and large orders after 5 pm need a second person's approval. Where does each one belong?",
+ "opening": "How do you react to the sentence about the wish?",
+ "hints": [
+  "List everybody and everything that can write to this data.",
+  "How often will each of the two rules change, and who decides that?",
+  "Think of two requests at the same moment, or of a second program next year."
+ ],
+ "probes": [
+  "Somebody corrects data by hand at night. Which of your two rules still holds?",
+  "A client is removed while an order for that client is being entered. What happens?",
+  "The approval rule changes next month. What has to be done?",
+  "Somebody proposes to check every rule in both places, to be safe. What do you think?",
+  "Tell me how bad data once got into a database that you worked with.",
+  "You find 2,000 old orders that break the rule about clients. What do you do?"
+ ],
+ "checklist": [
+  "Gives a reason why the two rules belong in different places, or why they belong in the same one",
+  "Names other ways to change the data, such as repair scripts or a second program, and what the rules mean for them",
+  "Considers two requests at the same moment, and says whether the rule still holds",
+  "Names a cost of the place they chose, such as harder changes, harder tests, load or unclear errors",
+  "Says what the user or the calling program sees when a rule is broken"
+ ]
+}

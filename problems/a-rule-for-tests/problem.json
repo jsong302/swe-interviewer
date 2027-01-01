@@ -1,0 +1,32 @@
+{
+ "id": "a-rule-for-tests",
+ "round": "talk",
+ "title": "A rule for tests",
+ "about": "Decide on a colleague's proposal for when the whole team writes its tests.",
+ "topics": [
+  "Testing and delivery",
+  "Working in a team"
+ ],
+ "classic": true,
+ "prompt": "In your team, everybody decides for themselves when to write tests. A new colleague proposes a rule: nobody writes code until a test for it has failed. Half of the team likes the idea. You lead the team. What do you decide?",
+ "opening": "Start with yourself. What do you usually do, and why?",
+ "hints": [
+  "Compare two tasks: a fault that a client reported, and a first try at an idea that may be thrown away.",
+  "You have a test that has passed since the minute it was written. What do you not know about it?",
+  "How would anybody notice that the rule was broken, and what will people do on a busy day?"
+ ],
+ "probes": [
+  "Describe the last time you wrote the test first, or chose not to.",
+  "What does your decision cost the team in the first month?",
+  "For which piece of work would you want a different rule?",
+  "People say that writing tests first leads to a better design. How could it lead to a worse one?",
+  "The tests were all written after the code, and they all pass. How much do you trust them?"
+ ],
+ "checklist": [
+  "Reaches a decision that the team could follow tomorrow, beyond listing both sides",
+  "Says what can be learned from seeing a test fail",
+  "Compares two kinds of work, and says how much the order of test and code matters in each",
+  "Names a cost of their own decision",
+  "Keeps two questions apart: when a test is written, and whether there is one at all"
+ ]
+}

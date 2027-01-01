@@ -1,0 +1,33 @@
+{
+ "id": "two-fee-calculations",
+ "round": "talk",
+ "title": "Two fee calculations",
+ "about": "Review a change that turns a pair of almost identical modules into one.",
+ "topics": [
+  "Software design",
+  "Code review",
+  "Large codebases"
+ ],
+ "classic": true,
+ "prompt": "One module calculates trading fees for client invoices, and another for our own profit report. Each has about 80 lines, and nine tenths of them are the same. A colleague merges them into one function with two true-or-false parameters. The tests pass. What do you say in the review?",
+ "opening": "What would you want to find out before you write the first comment?",
+ "hints": [
+  "Look at the tenth that differs. Could it tell you something?",
+  "Who asks for changes to the invoice, and who asks for changes to the report?",
+  "Is there something between one function and two complete copies?"
+ ],
+ "probes": [
+  "The exchange changes its fee next month. Who edits what in the version you prefer?",
+  "A third module appears that needs almost the same calculation. What do you do?",
+  "How would you find out whether the two drifted apart on purpose or by accident?",
+  "Tell me about shared code that you later wished had stayed separate, or the other way round. What happened?",
+  "Some teams always merge when a third copy appears. What do you think of a rule that counts copies?"
+ ],
+ "checklist": [
+  "Asks why the two would change, and whether they must always give the same answer",
+  "Names a concrete fault that can follow from keeping two copies",
+  "Names a concrete fault or cost that can follow from merging them",
+  "Gives the colleague a specific suggestion for this change, beyond yes or no",
+  "Says what they could learn about the two modules that would change their opinion"
+ ]
+}

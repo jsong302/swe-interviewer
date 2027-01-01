@@ -1,0 +1,34 @@
+{
+ "id": "prices-out-orders-in",
+ "round": "talk",
+ "title": "Prices out, orders in",
+ "about": "Judge a colleague's choice of protocol for two streams between programs in one building.",
+ "topics": [
+  "Networking",
+  "Distributed systems",
+  "Performance"
+ ],
+ "classic": true,
+ "prompt": "A server sends price updates to 40 programs in the same building, and the programs send their orders back to it. A colleague says: \"We cannot afford to lose anything. TCP is reliable, so we use TCP for both.\" Would you build it that way?",
+ "opening": "What does the word reliable promise you in that sentence?",
+ "hints": [
+  "One packet is lost. Follow what the receiving program sees next, and when.",
+  "One of the 40 programs stops reading for a second. Who notices it?",
+  "Compare a price that arrives a second late with an order that arrives a second late."
+ ],
+ "probes": [
+  "The connection breaks just after a program has sent an order. What does the program know?",
+  "One of the 40 programs is much slower than the others. What happens to the rest under your choice?",
+  "People who avoid TCP often end up rebuilding it, only worse. When is that worth it?",
+  "Tell me about a fault in a network, or in how a program used one, that surprised you.",
+  "How would you notice in production that messages arrive late or not at all?",
+  "What would you change if the 40 programs were on another continent?"
+ ],
+ "checklist": [
+  "Says what TCP promises, and where the promise ends, such as at the program or when the connection breaks",
+  "Judges the two streams separately, by what a lost or late message costs",
+  "Says what a lost packet or a slow reader does under their choice",
+  "Says how a missing message would be found and repaired, or why it need not be",
+  "Names a condition that would change their choice for one of the streams"
+ ]
+}

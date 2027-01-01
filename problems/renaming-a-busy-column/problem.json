@@ -1,0 +1,32 @@
+{
+ "id": "renaming-a-busy-column",
+ "round": "talk",
+ "title": "Renaming a busy column",
+ "about": "Decide whether a colleague's script may change a large table that is always in use.",
+ "topics": [
+  "Databases and storage",
+  "Testing and delivery",
+  "Working in a team"
+ ],
+ "prompt": "An orders table has 300 million rows and is in use day and night. During a release, old and new versions of the program run side by side for about an hour. A colleague wants to rename the column `size` to `quantity` and make it `NOT NULL`, in one script just before the release. Do you approve it?",
+ "opening": "Start with the minute in which the script runs. Who is using the table, and what do they see?",
+ "hints": [
+  "Follow one old program and one new program through the hour of the release.",
+  "Some changes to a table are instant and others have to look at every row. Which are these?",
+  "Suppose the new version is bad and has to be taken back. What does the old one find?"
+ ],
+ "probes": [
+  "At which point in your plan can you no longer go back?",
+  "The script has been waiting for ten minutes and has changed nothing yet. What might the users notice?",
+  "Suppose the business could live with a stop of five minutes on Sunday. Would that change your answer?",
+  "How would you find out whether anything still uses the old name?",
+  "Tell me about a change to a live database that did not go as planned."
+ ],
+ "checklist": [
+  "Says what happens to programs of the old version at the moment the column changes",
+  "Separates the changes that both versions survive from those that one of them does not, and orders the work by that",
+  "Says how a step could make other queries wait, for example through a lock or a check of every row",
+  "Says how the plan is undone if the release fails, and from which point that gets hard",
+  "Weighs a plan of many steps against something simpler, such as a short planned stop or leaving the name alone"
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "id": "new-fees-tonight",
+ "round": "talk",
+ "title": "New fees tonight",
+ "about": "Respond to a colleague's plan for putting a rewritten fee calculation into use.",
+ "topics": [
+  "Testing and delivery",
+  "Databases and storage"
+ ],
+ "prompt": "You have rewritten the code that works out the fee for each trade. Other systems store the fees all day and bill clients from them. A colleague says: \"We give it to everybody tonight. If it is wrong, we go back to yesterday's version.\" Do you agree?",
+ "opening": "Suppose that it is wrong. Walk me through tomorrow.",
+ "hints": [
+  "Yesterday's version is running again. What is still not as it was yesterday?",
+  "How could you compare the new fees with the old ones before a client sees any?",
+  "Who would get it first, and what would you look at before everybody else does?"
+ ],
+ "probes": [
+  "How long would it take until somebody knew that the fees were wrong?",
+  "What does your choice cost, and who pays for it?",
+  "Tell me about a release that you had to take back, or could not take back.",
+  "Your colleague says that two versions side by side confuse people more than one bad day. When are they right?",
+  "The new version also changes a table that other programs read. What does that do to your plan?",
+  "Old code that was kept just in case often stays for years. How would you deal with that here?"
+ ],
+ "checklist": [
+  "Says what remains after going back, such as stored fees or bills that were sent",
+  "Says how a wrong fee would be noticed, and how soon",
+  "Says how far a mistake can spread under their plan before somebody stops it",
+  "Names a cost of their own plan",
+  "Names a kind of change that they would release in a different way"
+ ]
+}

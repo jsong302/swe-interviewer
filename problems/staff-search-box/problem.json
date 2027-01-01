@@ -1,0 +1,34 @@
+{
+ "id": "staff-search-box",
+ "round": "talk",
+ "title": "A search box for staff",
+ "about": "Answer a colleague who defends how an internal search tool puts its query together.",
+ "topics": [
+  "Security",
+  "Databases and storage",
+  "Code review"
+ ],
+ "classic": true,
+ "prompt": "A small internal tool lets staff search trades by client name. The code pastes the typed text into the SQL statement. You object in the review. The author answers: \"Only our own staff can reach it, and I remove all quotation marks first.\" What do you say?",
+ "opening": "Which half of that answer would you take up first?",
+ "hints": [
+  "Follow the typed text on its way. Who decides where it ends and where the statement goes on?",
+  "Which clients could nobody ever find with the author's version?",
+  "Imagine a search by account number, where the statement has no quotation marks around the value."
+ ],
+ "probes": [
+  "Which risks does your version remove, and which are left?",
+  "Nobody outside can open the tool. Who could still get a harmful text into it?",
+  "Staff now want to choose which column the results are sorted by. How do you build that?",
+  "Tell me about a place where you found text from outside in a query, a command or a page.",
+  "The tool can only read from the database. Is this still worth a day of work?",
+  "Next, the tool will start another program and hand it the client name. What do you watch for?"
+ ],
+ "checklist": [
+  "Explains the cause: text that was meant as a value can become part of the statement",
+  "Gives an input that breaks the author's version, whether it does harm or only returns a wrong result",
+  "Says how values reach the database in their own version, and what cannot be passed that way",
+  "Names a way in which an internal tool can receive harmful text",
+  "Names a second limit on the damage, and says what it would not stop"
+ ]
+}

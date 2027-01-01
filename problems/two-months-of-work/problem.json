@@ -1,0 +1,34 @@
+{
+ "id": "two-months-of-work",
+ "round": "talk",
+ "title": "Two months of work",
+ "about": "Settle how two engineers should bring a long change together with everybody else's work.",
+ "topics": [
+  "Testing and delivery",
+  "Working in a team",
+  "Code review"
+ ],
+ "classic": true,
+ "prompt": "Your system keeps track of how many shares the firm holds. Changing how it does this will take two engineers two months. One wants a separate branch, merged at the end. The other wants to merge into the main line every day, even though the work is unfinished. Which do you choose?",
+ "opening": "What is the first thing you would ask the two of them?",
+ "hints": [
+  "Ten other people change the same system during these two months. What does each plan mean for them?",
+  "Whatever is in the main line goes out with the next release. What has to be true for unfinished work to be harmless there?",
+  "Picture the last week of each plan. What are the two engineers doing?"
+ ],
+ "probes": [
+  "What must already be in place before your choice is safe?",
+  "Tell me about a merge, or an unfinished piece of work, that caused trouble for you.",
+  "The merge tool reports no conflicts. What could still be wrong?",
+  "When does a reviewer see the whole of this change under your plan?",
+  "After one month the work is cancelled. What is there to clean up?",
+  "An engineer whom you respect has done the opposite for ten years, with success. What do they know that your answer leaves out?"
+ ],
+ "checklist": [
+  "Compares when each plan would show that the pieces do not fit together",
+  "Says what keeps unfinished work harmless, or what keeps a branch from drifting away",
+  "Explains how code can merge without a conflict and still be wrong",
+  "Names a cost of their own choice",
+  "Says where the other way has an advantage, and whether that could change their decision"
+ ]
+}

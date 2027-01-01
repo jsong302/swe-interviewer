@@ -1,0 +1,34 @@
+{
+ "id": "fifteen-year-old-program",
+ "round": "talk",
+ "title": "Fifteen years old",
+ "about": "Explain to a manager who does not write code what to do about a program that everybody fears.",
+ "topics": [
+  "Working in a team",
+  "Large codebases",
+  "Software design"
+ ],
+ "classic": true,
+ "prompt": "A 15-year-old program works out what every client owes at the end of the day. Its authors have left. Small changes take three weeks, because everybody is afraid of it. The head of operations, who does not write code, asks: \"Why don't you simply write a new one?\" What do you answer?",
+ "opening": "I am the head of operations, and I have five minutes. Go ahead.",
+ "hints": [
+  "What does the program know that nobody has written down?",
+  "A new program takes a year. The rules for clients change four times in that year. What happens?",
+  "How could you show operations that changed code still gives the right results?"
+ ],
+ "probes": [
+  "What will operations have from your plan after two months?",
+  "Tell me about the first thing you did with an old system that you had to change.",
+  "Old and new results differ for one client by four pence. What do you do?",
+  "Engineers often like new programs better than old ones, and some fear any large change. How do you know that your answer is not just your taste?",
+  "Which fact would make you choose the other way?",
+  "When would you leave the program exactly as it is?"
+ ],
+ "checklist": [
+  "Answers in words that a person who does not write code can follow, with time, money or risk",
+  "Names the trouble that has to be solved, beyond the age of the code",
+  "Says how results are compared before anybody relies on a change",
+  "Names the main risk of their own plan, and what the plan costs while it runs",
+  "Names a condition under which they would choose the other way"
+ ]
+}

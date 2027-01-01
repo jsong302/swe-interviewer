@@ -1,0 +1,33 @@
+{
+ "id": "thirty-kinds-of-strategy",
+ "round": "talk",
+ "title": "Thirty kinds of strategy",
+ "about": "Decide how to add one more variant to a family of classes that has started to cause trouble.",
+ "topics": [
+  "Software design",
+  "Object-oriented design",
+  "Large codebases"
+ ],
+ "classic": true,
+ "prompt": "We have a base class `Strategy` with 30 subclasses. It handles starting, sending orders and stopping, and each subclass overrides what it needs. Last month a change to the base class broke two strategies that nobody had touched. A new strategy is due next week. How would you build it?",
+ "opening": "Start with last month. What do you think made that possible?",
+ "hints": [
+  "List what a subclass can rely on today. Is it written down anywhere?",
+  "Which parts do all 30 share, and which parts does each one choose?",
+  "The new one is due next week. What can wait until after that, and what does waiting cost?"
+ ],
+ "probes": [
+  "Ten of the strategies need the same extra check before each order. Where does it go in your design?",
+  "A new colleague wants to know what happens when a strategy starts. How many files do they open?",
+  "What would you do with the 30 classes that already exist?",
+  "Tell me about a class hierarchy that you had to live with. How did it age?",
+  "Somebody says that your approach only moves the trouble to another place. What is true in that?"
+ ],
+ "checklist": [
+  "Explains how a change in a base class can break a subclass whose own code did not change",
+  "Describes concretely what the new strategy is given, what it provides itself and who calls whom",
+  "Names a cost of the structure they chose, such as more small parts or a tighter tie between classes",
+  "Gives a plan for the existing 30 that fits the time available, with a reason",
+  "Names a fact about these classes, or a new requirement, that would make them change their design"
+ ]
+}

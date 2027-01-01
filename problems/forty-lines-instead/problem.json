@@ -1,0 +1,33 @@
+{
+ "id": "forty-lines-instead",
+ "round": "talk",
+ "title": "Forty lines of our own",
+ "about": "Judge a colleague's own scheme for protecting orders that travel over the internet.",
+ "topics": [
+  "Security",
+  "Networking",
+  "Code review"
+ ],
+ "prompt": "Your firm sends orders to a partner over the internet. So that nobody can change them on the way, a colleague wants to send a hash of a shared secret key and the message with each one. \"The hash function is unbroken, it is forty lines, and we need no library.\" Do you approve it?",
+ "opening": "Before we judge it, what should these forty lines protect you from?",
+ "hints": [
+  "An attacker can record everything that passes. What could they do with a message that they cannot change?",
+  "Next year, somebody who knows the key leaves the firm. What happens then?",
+  "Assume that the hash function is perfect. What else in the scheme could go wrong?"
+ ],
+ "probes": [
+  "Your colleague shows you thirty tests, and all pass. What do they prove?",
+  "What would a ready-made solution cost you, and what would it still not protect?",
+  "Well-known libraries have had serious holes too. Why trust one more than forty lines that all of us can read?",
+  "Tell me about a time when you talked somebody out of building something themselves, or were talked out of it.",
+  "The partner says that your order was for 1,000 shares, and you say 100. Could this scheme show who is right?",
+  "What would change your mind about the proposal?"
+ ],
+ "checklist": [
+  "States what has to be prevented, such as changing, reading, repeating or inventing messages",
+  "Describes an attack or a fault that works although the hash function is sound",
+  "Names an established way to do this, and something that it does not cover",
+  "Speaks about the life of the key: who holds it, where, and how it is replaced",
+  "Says what kind of review or evidence would be enough to trust a scheme"
+ ]
+}

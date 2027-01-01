@@ -1,0 +1,34 @@
+{
+ "id": "slower-on-more-cores",
+ "round": "talk",
+ "title": "Slower on more cores",
+ "about": "Explain to a manager why a report takes longer on a bigger machine, and what to do.",
+ "topics": [
+  "Concurrency",
+  "Performance",
+  "Debugging"
+ ],
+ "classic": true,
+ "prompt": "An end-of-day report took 40 minutes with four threads. It was moved to a new machine with 32 cores, and now runs with 64 threads. It takes 55 minutes. Your manager, who paid for the machine, asks why more computer made it slower. What do you say, and what do you do next?",
+ "opening": "I am your manager. I paid for 32 cores. Why am I waiting longer?",
+ "hints": [
+  "What do all the threads need at the same time?",
+  "Two things changed in the move. How would you tell them apart?",
+  "How can a thread be busy, or waiting, without getting on with the report?"
+ ],
+ "probes": [
+  "Which number would you look at first?",
+  "The cores are only 20 per cent busy. What does that suggest?",
+  "Now suppose that all cores are fully busy. What does that suggest?",
+  "Somebody suggests trying 8, 16 and 32 threads, and keeping the best. What do you say?",
+  "Tell me about something that you made faster, and what had really been slowing it down.",
+  "The report has to be ready in 20 minutes. What would you change?"
+ ],
+ "checklist": [
+  "Explains to the manager, without jargon, how more workers can finish later",
+  "Treats the new machine and the new number of threads as two separate changes",
+  "Names at least two possible causes, and a measurement that would tell them apart",
+  "Says what they would try first, and what result they expect",
+  "Says what would be good enough, or when more effort on the report stops being worth it"
+ ]
+}
