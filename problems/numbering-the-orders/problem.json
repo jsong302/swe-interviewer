@@ -1,0 +1,35 @@
+{
+ "id": "numbering-the-orders",
+ "round": "language",
+ "kind": "predict",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Numbering the orders",
+ "about": "Follow small functions that add fees and number orders, and work out what each call returns.",
+ "topics": [
+  "C++",
+  "Object-oriented design"
+ ],
+ "prompt": "This program makes small functions that add a fee to a price, give numbers to orders and add up sizes. It keeps some of them, hands them around and calls them.\n\nWrite exactly what it prints. Then be ready to explain each line.",
+ "output": "A 102\nB 3 3 5\nC 5 4 6 7\nD 12 14 0\nE 13\n",
+ "opening": "Begin with `cost`. What does it know about `price` and about `fee` when it is called?",
+ "hints": [
+  "For each function object, write down which values are its own, and which belong to `main`.",
+  "How many separate counters called `id` exist when line B is printed?",
+  "What does `twice` receive: the function object itself, or something else? Is it the same in both calls?"
+ ],
+ "probes": [
+  "Why does the lambda in `next` need the word `mutable`, when it may change `sent` without it?",
+  "When could `&sent` become a serious fault, if the function object were kept for longer?",
+  "What can it cost to store a lambda in a `std::function`, and to call it from there?",
+  "How would you let several parts of a program number orders from one counter?"
+ ],
+ "checklist": [
+  "Says that a value is captured when the lambda is created, while a captured reference shows later changes",
+  "Says that copying a lambda or a `std::function` copies its own state, so each copy counts on from there by itself",
+  "Sees that all copies still share the one `sent` in `main`",
+  "Explains that `twice(next)` works on a copy, while `std::ref` makes it use the original",
+  "Sees that each function in the vector has its own total, and that `total` in `main` is not touched"
+ ]
+}

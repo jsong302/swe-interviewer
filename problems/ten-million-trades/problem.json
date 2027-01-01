@@ -1,0 +1,35 @@
+{
+ "id": "ten-million-trades",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "explain",
+ "title": "Ten million trades",
+ "about": "Explain why one day of trades needs so much memory in Python, and choose how to store it.",
+ "topics": [
+  "Python",
+  "Performance",
+  "Data structures"
+ ],
+ "prompt": "A research service loads one day of trades: 10 million of them, sorted by time. The time is a whole number of nanoseconds since 1970, the price is a decimal number, and the size is a whole number, usually in the thousands.\n\nSomebody expected 200 MB: 8 bytes for the time, 8 for the price and 4 for the size. On 64-bit Linux with Python 3.13 the list takes about 2.2 GB. `sys.getsizeof(trades[0])` says 48 bytes, which does not explain it either.\n\nWhere does the memory go? Adding `__slots__` to `Trade` saves only about 15%. Why so little?\n\nThe service must soon hold ten days at once. Which ways to store the trades would you consider, roughly how much does each save, and what do you give up? Most of the work looks like `traded_value`, but one part of the program goes through single trades.",
+ "opening": "Take one trade in this list. Which separate objects does Python keep in memory for it?",
+ "hints": [
+  "Draw one trade with an arrow for every reference. How many boxes are there, and which of them did `getsizeof` measure?",
+  "`__slots__` changes how a `Trade` keeps its three references. What does it do to the things they point at?",
+  "What if each of the three columns were one object, instead of ten million?"
+ ],
+ "probes": [
+  "Many trades have the same price. Can you use that without changing the class?",
+  "What does it cost to read a single value out of an `array` or a numpy column, compared with an attribute?",
+  "How would you measure the memory per trade yourself, without trusting `getsizeof`?",
+  "What do ten million small objects mean for the garbage collector?"
+ ],
+ "checklist": [
+  "Says that a trade is several objects: the instance, an int for the time, a float and an int for the size, plus a reference in the list",
+  "Says that `getsizeof` counts one object and not what it refers to",
+  "Explains that `__slots__` only makes the instance smaller, while the numbers stay separate objects of about 24 to 36 bytes each",
+  "Suggests columns in `array` or numpy, near 20 bytes per trade, and names a price: no objects to pass around, and extra work to turn a stored value into a Python object at each single read",
+  "Compares tuples fairly: they save about as much as slots and lose the names, unless they are named tuples"
+ ]
+}

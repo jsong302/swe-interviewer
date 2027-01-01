@@ -1,0 +1,35 @@
+{
+ "id": "small-book-changes",
+ "round": "language",
+ "kind": "predict",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Changes to a small book",
+ "about": "Work out what a small order book holds after each step of a short program.",
+ "topics": [
+  "C++",
+  "Debugging"
+ ],
+ "prompt": "This program keeps the sizes at three price levels, and changes some numbers in several ways. It prints the sizes, or a few other values, after each step.\n\nWrite exactly what it prints. Then be ready to explain each line.",
+ "output": "A 12 20 30\nB 16 24 34\nC 11 30 34\nD 27 35\nE 100 104 101\n",
+ "opening": "Look at the first two lines that use `book.best()`. What are `a` and `b`?",
+ "hints": [
+  "For each new name, ask one question: is it a new object, or another name for an object that exists already?",
+  "What is `T` in each of the two calls to `cut`?",
+  "A copy of a pointer is a new pointer. What does it point to?"
+ ],
+ "probes": [
+  "Would the program compile if `left` were declared with `const auto&`?",
+  "You read a large object in a loop. What do you write before the name, and why?",
+  "What exactly is copied in the line that declares `bid` and `ask`?",
+  "Where have you seen this kind of mistake cost time or money, rather than give a wrong answer?"
+ ],
+ "checklist": [
+  "Says that plain `auto` makes a new object, even when the function returns a reference, while `auto&` gives another name for the old one",
+  "Separates the two loops: the first changes copies, the second changes the sizes in the book",
+  "Says that `cut(b)` deduces `int` although `b` is a reference, and that only `cut<int&>` reaches the book",
+  "Sees that a copied pointer still points into the book",
+  "Explains line D: `left` is a new `int` that is not `const`, while `last` shows the later change"
+ ]
+}

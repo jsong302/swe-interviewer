@@ -1,0 +1,36 @@
+{
+ "id": "levels-and-order-ids",
+ "round": "language",
+ "kind": "explain",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Price levels and order ids",
+ "about": "Choose how to store the price levels of an order book and its orders by id, and defend the choice.",
+ "classic": true,
+ "topics": [
+  "C++",
+  "Data structures",
+  "Performance"
+ ],
+ "prompt": "You keep the order book of one busy stock in a single thread. Prices are whole numbers of ticks, the smallest step of a price.\n\nFor each side you need its price levels in order. Each level holds the total size waiting at that price. After every message, the strategy reads the best price. Nearly all changes happen within ten levels of the best price, but a few levels lie far away.\n\nYou also need to find an order by its id, because most messages cancel or change an order. Up to 200,000 orders are open at once. Ids are 64-bit whole numbers.\n\nCompare an ordered map, a hash map, a sorted vector and a plain array with one slot for each price. Which would you use for the levels, and which for the orders? Give the real costs, and say what happens to pointers and iterators that you keep when the container changes.",
+ "opening": "Let us start with the price levels. What do we do with them most often?",
+ "hints": [
+  "For each container, where in memory is the next element? What does that mean for a loop, and for a search?",
+  "Where in a sorted vector do most of the changes happen here? Can you arrange it so that they are cheap?",
+  "Suppose an order keeps a pointer to its price level. For each container, which change makes that pointer useless?"
+ ],
+ "probes": [
+  "The price moves 20% in one day. What happens to each of your designs?",
+  "Most messages take 100 nanoseconds, and a few take a millisecond. Which of these containers could do that, and why?",
+  "How would you find and remove one order in the middle of the queue at its price?",
+  "What would you measure before you replace a working `std::map`, and with which data?"
+ ],
+ "checklist": [
+  "Starts from how the data is used: changes near the best price, a read of the best price after each message, and searches by id",
+  "Compares memory and not only big O: `std::map` and `std::unordered_map` normally keep each element in its own node, while a vector and an array are contiguous",
+  "Chooses a container for the levels with reasons from this use, such as a sorted vector with the best price at the end, and names its weak point",
+  "Chooses a container for the orders with reasons, normally a hash map, and then deals with rehashing, for example with `reserve` before the open",
+  "Says correctly what stays valid: everything but the erased element in a map, pointers but not iterators after a rehash, and in a vector only what lies before the change, unless it has to take a larger block"
+ ]
+}

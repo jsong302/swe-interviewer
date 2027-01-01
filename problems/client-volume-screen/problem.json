@@ -1,0 +1,546 @@
+{
+ "id": "client-volume-screen",
+ "round": "language",
+ "kind": "code",
+ "languages": [
+  "cpp"
+ ],
+ "title": "Client volume screen",
+ "about": "Repair the figures on a screen that shows how much each client has traded and may still trade.",
+ "topics": [
+  "C++",
+  "Debugging",
+  "Data structures"
+ ],
+ "entry": {
+  "java_class": "ClientVolumes"
+ },
+ "starter": {
+  "cpp": "#include <map>\n#include <string>\n#include <vector>\n\nclass ClientVolumes {\npublic:\n    explicit ClientVolumes(int usualLimit) : usualLimit_(usualLimit) {}\n\n    void setUsualLimit(int limit) { usualLimit_ = limit; }\n    void setLimit(const std::string& client, int limit) { limits_[client] = limit; }\n\n    // The most shares that this client may trade today.\n    int limit(const std::string& client) {\n        int& limit = limits_[client];\n        if (limit == 0) limit = usualLimit_;\n        return limit;\n    }\n    int volume(const std::string& client) { return volumes_[client]; }\n\n    // Accepts the trade and returns true, or refuses it because it would pass the limit.\n    bool trade(const std::string& client, int size) {\n        int& volume = volumes_[client];\n        if (volume + size > limit(client)) return false;\n        volume += size;\n        total_ += size;\n        return true;\n    }\n\n    std::vector<std::string> clients() const {\n        std::vector<std::string> names;\n        for (const auto& [name, volume] : volumes_) names.push_back(name);\n        return names;\n    }\n    int average() const { return volumes_.empty() ? 0 : total_ / static_cast<int>(volumes_.size()); }\n\nprivate:\n    int usualLimit_;\n    int total_ = 0;                       // accepted shares of all clients\n    std::map<std::string, int> limits_;   // the clients that have a limit of their own\n    std::map<std::string, int> volumes_;  // accepted shares of each client\n};\n"
+ },
+ "stages": [
+  {
+   "title": "Client volume screen",
+   "prompt": "A screen shows how many shares each client has traded today. Staff can also type in any client name, and see its volume and its limit.\n\nThree things are reported. The average volume for each client falls, although nobody has traded. Clients without a single trade appear in the list of clients. And after the desk raises the usual limit, some clients without a limit of their own still get the old one. All three happen more often on days when many people use the screen.\n\nRepair `ClientVolumes`, so that these rules always hold:\n\n`limit` returns the client's own limit, if `setLimit` has set one. Otherwise it returns the usual limit as it is at that moment. A later `setLimit` for the same client replaces the earlier one.\n\n`trade` accepts a trade if the client's volume would not be above the limit afterwards, and returns true. Otherwise it returns false, and the trade counts for nothing.\n\n`volume` returns the accepted shares of a client, or 0 if there are none.\n\n`clients` lists the clients with at least one accepted trade, in alphabetical order.\n\n`average` returns all accepted shares divided by the number of those clients, rounded down. It returns 0 if there are none.\n\nA limit that is lowered does not change trades that were already accepted.\n\nNames are 1 to 10 capital letters. Limits and sizes are from 1 to 1,000,000. There are at most 1,000 calls.",
+   "signatures": {
+    "cpp": "class ClientVolumes {\n    explicit ClientVolumes(int usualLimit);\n    void setUsualLimit(int limit);\n    void setLimit(const std::string& client, int limit);\n    int limit(const std::string& client);\n    int volume(const std::string& client);\n    bool trade(const std::string& client, int size);\n    std::vector<std::string> clients() const;\n    int average() const;\n};\n// You may change how these are declared, if the same calls still work."
+   },
+   "examples": [
+    {
+     "init": [
+      100
+     ],
+     "calls": [
+      [
+       "trade",
+       [
+        "ASH",
+        60
+       ]
+      ],
+      [
+       "trade",
+       [
+        "BAY",
+        20
+       ]
+      ],
+      [
+       "average",
+       []
+      ],
+      [
+       "clients",
+       []
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      40,
+      [
+       "ASH",
+       "BAY"
+      ]
+     ]
+    },
+    {
+     "init": [
+      100
+     ],
+     "calls": [
+      [
+       "trade",
+       [
+        "ASH",
+        60
+       ]
+      ],
+      [
+       "volume",
+       [
+        "COD"
+       ]
+      ],
+      [
+       "average",
+       []
+      ],
+      [
+       "clients",
+       []
+      ]
+     ],
+     "expected": [
+      true,
+      0,
+      60,
+      [
+       "ASH"
+      ]
+     ]
+    },
+    {
+     "init": [
+      100
+     ],
+     "calls": [
+      [
+       "limit",
+       [
+        "ASH"
+       ]
+      ],
+      [
+       "setUsualLimit",
+       [
+        150
+       ]
+      ],
+      [
+       "limit",
+       [
+        "ASH"
+       ]
+      ],
+      [
+       "limit",
+       [
+        "BAY"
+       ]
+      ]
+     ],
+     "expected": [
+      100,
+      null,
+      150,
+      150
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [
+      100
+     ],
+     "calls": [
+      [
+       "trade",
+       [
+        "ASH",
+        60
+       ]
+      ],
+      [
+       "trade",
+       [
+        "ASK",
+        50
+       ]
+      ],
+      [
+       "trade",
+       [
+        "ASHBY",
+        10
+       ]
+      ],
+      [
+       "volume",
+       [
+        "ASH"
+       ]
+      ],
+      [
+       "volume",
+       [
+        "ASK"
+       ]
+      ],
+      [
+       "clients",
+       []
+      ],
+      [
+       "average",
+       []
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      true,
+      60,
+      50,
+      [
+       "ASH",
+       "ASHBY",
+       "ASK"
+      ],
+      40
+     ]
+    },
+    {
+     "init": [
+      50
+     ],
+     "calls": [
+      [
+       "trade",
+       [
+        "ASH",
+        60
+       ]
+      ],
+      [
+       "clients",
+       []
+      ],
+      [
+       "average",
+       []
+      ],
+      [
+       "trade",
+       [
+        "ASH",
+        50
+       ]
+      ],
+      [
+       "average",
+       []
+      ]
+     ],
+     "expected": [
+      false,
+      [],
+      0,
+      true,
+      50
+     ]
+    },
+    {
+     "init": [
+      50
+     ],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "BAY",
+        80
+       ]
+      ],
+      [
+       "trade",
+       [
+        "BAY",
+        80
+       ]
+      ],
+      [
+       "trade",
+       [
+        "BAY",
+        1
+       ]
+      ],
+      [
+       "setUsualLimit",
+       [
+        200
+       ]
+      ],
+      [
+       "limit",
+       [
+        "BAY"
+       ]
+      ],
+      [
+       "volume",
+       [
+        "BAY"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      true,
+      false,
+      null,
+      80,
+      80
+     ]
+    },
+    {
+     "init": [
+      50
+     ],
+     "calls": [
+      [
+       "average",
+       []
+      ],
+      [
+       "clients",
+       []
+      ],
+      [
+       "volume",
+       [
+        "ELM"
+       ]
+      ],
+      [
+       "average",
+       []
+      ],
+      [
+       "clients",
+       []
+      ]
+     ],
+     "expected": [
+      0,
+      [],
+      0,
+      0,
+      []
+     ]
+    },
+    {
+     "init": [
+      50
+     ],
+     "calls": [
+      [
+       "trade",
+       [
+        "ELM",
+        50
+       ]
+      ],
+      [
+       "setUsualLimit",
+       [
+        90
+       ]
+      ],
+      [
+       "trade",
+       [
+        "ELM",
+        40
+       ]
+      ],
+      [
+       "limit",
+       [
+        "ELM"
+       ]
+      ],
+      [
+       "volume",
+       [
+        "ELM"
+       ]
+      ]
+     ],
+     "expected": [
+      true,
+      null,
+      true,
+      90,
+      90
+     ]
+    },
+    {
+     "init": [
+      90
+     ],
+     "calls": [
+      [
+       "trade",
+       [
+        "ASH",
+        25
+       ]
+      ],
+      [
+       "trade",
+       [
+        "BAY",
+        30
+       ]
+      ],
+      [
+       "volume",
+       [
+        "COD"
+       ]
+      ],
+      [
+       "limit",
+       [
+        "DOE"
+       ]
+      ],
+      [
+       "trade",
+       [
+        "DOE",
+        91
+       ]
+      ],
+      [
+       "average",
+       []
+      ],
+      [
+       "clients",
+       []
+      ]
+     ],
+     "expected": [
+      true,
+      true,
+      0,
+      90,
+      false,
+      27,
+      [
+       "ASH",
+       "BAY"
+      ]
+     ]
+    },
+    {
+     "init": [
+      90
+     ],
+     "calls": [
+      [
+       "trade",
+       [
+        "ASH",
+        80
+       ]
+      ],
+      [
+       "setLimit",
+       [
+        "ASH",
+        30
+       ]
+      ],
+      [
+       "volume",
+       [
+        "ASH"
+       ]
+      ],
+      [
+       "trade",
+       [
+        "ASH",
+        1
+       ]
+      ],
+      [
+       "average",
+       []
+      ]
+     ],
+     "expected": [
+      true,
+      null,
+      80,
+      false,
+      80
+     ]
+    },
+    {
+     "init": [
+      100
+     ],
+     "calls": [
+      [
+       "setLimit",
+       [
+        "ASH",
+        80
+       ]
+      ],
+      [
+       "setLimit",
+       [
+        "ASH",
+        30
+       ]
+      ],
+      [
+       "limit",
+       [
+        "ASH"
+       ]
+      ],
+      [
+       "trade",
+       [
+        "ASH",
+        40
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      30,
+      false
+     ]
+    }
+   ]
+  }
+ ],
+ "opening": "Somebody types the name of a client who has never traded. Follow that call through the class. What is different afterwards?",
+ "hints": [
+  "Which functions here should leave the object as it was? How could the compiler check that for you?",
+  "What does `volumes_[client]` do when the client is not there?",
+  "A trade is refused. Compare the object before and after that call."
+ ],
+ "probes": [
+  "How would you stop a colleague from bringing this fault back?",
+  "Two threads call `volume` at the same time, and nobody writes. Is that safe before your change, and after it?",
+  "What would change if the maps were hash maps?",
+  "How often does your `trade` search for the same client, and would you care?"
+ ],
+ "checklist": [
+  "Says that `operator[]` of a map adds the missing key with the value 0",
+  "Finds all three places: the volume, the limit, and the trade that is refused",
+  "Searches with `find`, or another way that adds nothing, rather than hiding clients with a volume of 0",
+  "Sees that `limit` also stores the usual limit, so the client keeps an old value",
+  "Makes the functions that only answer `const`, so that the compiler rejects the mistake"
+ ]
+}

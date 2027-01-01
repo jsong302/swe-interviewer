@@ -1,0 +1,36 @@
+{
+ "id": "sizes-by-side",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "predict",
+ "title": "Sizes by side",
+ "classic": true,
+ "about": "Work out what a program prints after it has noted some order sizes in several places.",
+ "topics": [
+  "Python",
+  "Debugging",
+  "Data structures"
+ ],
+ "prompt": "This program notes the sizes of some orders, by time and by side of the market. What does it print?",
+ "opening": "Take the first `print`. Which calls of `note` came before it, and what did each of them return?",
+ "hints": [
+  "Draw a box for every list that is created. Names, and places inside other lists, are only arrows to a box.",
+  "`def` is a statement that runs. What does it work out once, and what does it work out on every call?",
+  "For each line, decide: does it change a box, or does it move an arrow to another box?"
+ ],
+ "probes": [
+  "How would you build `hours` so that the rows are independent?",
+  "Why does `[0] * 2` cause no trouble inside one row?",
+  "Is there a good reason to let calls share a default value on purpose?",
+  "Which tests would have found these faults before production?"
+ ],
+ "checklist": [
+  "Says that a default value is created once, when `def` runs, so two calls of `note` return the same list",
+  "Says that `*` and `dict.fromkeys` repeat a reference to one list and do not copy it",
+  "Tells a change of a list (`append`, `+=`, writing to an index) from giving a name or a place another list",
+  "Says that `lot` was read when `def` ran, so the later value has no effect on `shares`"
+ ],
+ "output": "[100, 300] [250, 50] [100, 300]\n800\n[[4, 5], [0, 5, 7], [4, 5]]\n{'buy': [30], 'sell': [10, 20, 40]}"
+}

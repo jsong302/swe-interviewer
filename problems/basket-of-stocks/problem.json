@@ -1,0 +1,562 @@
+{
+ "id": "basket-of-stocks",
+ "round": "language",
+ "kind": "code",
+ "languages": [
+  "java"
+ ],
+ "title": "A basket of stocks",
+ "about": "Repair a small class whose objects should show the same contents for the whole day.",
+ "topics": [
+  "Java",
+  "Object-oriented design",
+  "Debugging"
+ ],
+ "classic": true,
+ "opening": "Who can still reach the data of a basket after it was created? Show me each way.",
+ "hints": [
+  "`final` on a field stops one thing only. What can still happen to the object that the field points to?",
+  "Follow the array from the code that builds a basket, through the basket, to a screen that shows it. How many arrays are there?",
+  "Check all three places where data goes in or comes out, and then look at `with` once more."
+ ],
+ "probes": [
+  "What does your version cost for a basket of 2,000 stocks that is read very often? How could you offer the lots more cheaply?",
+  "Somebody rewrites the class as a `record` with the same two parts. Which of the faults are gone, and which stay?",
+  "What do other threads gain from a basket that can never change?",
+  "Suppose the entries of the list were objects that can change themselves. Is your basket still safe?"
+ ],
+ "checklist": [
+  "Explains that `final` protects the reference and not the list or the array behind it",
+  "Copies the list and the array in the constructor, and does not only wrap the caller's list",
+  "Hands out nothing that leads back to the inside: a copy of the array, and a copy or an unmodifiable list",
+  "Finds that `with` writes into the old basket, and changes a copy instead",
+  "Tests it by changing what went in and what came out, and then reading the basket again"
+ ],
+ "entry": {
+  "java_class": "BasketUsers"
+ },
+ "starter": {
+  "java": "import java.util.*;\n\n/** How many lots of each stock to buy. */\nfinal class Basket {\n    private final List<String> stocks;\n    private final int[] lots;\n\n    Basket(List<String> stocks, int[] lots) {\n        this.stocks = stocks;\n        this.lots = lots;\n    }\n\n    List<String> stocks() { return stocks; }\n\n    int[] lots() { return lots; }\n\n    /** The same basket, but with other lots at one position. */\n    Basket with(int at, int newLots) {\n        lots[at] = newLots;\n        return new Basket(stocks, lots);\n    }\n\n    @Override public String toString() {\n        StringJoiner text = new StringJoiner(\", \");\n        for (int i = 0; i < lots.length; i++) text.add(stocks.get(i) + \" \" + lots[i]);\n        return text.toString();\n    }\n}\n\n/** Connects your class to the tests. Leave it as it is. */\nclass BasketUsers {\n    private final List<String> stocks;\n    private final int[] lots;\n    private final List<Basket> baskets = new ArrayList<>();\n\n    BasketUsers(List<String> stocks, int[] lots) {\n        this.stocks = stocks;\n        this.lots = lots;\n        baskets.add(new Basket(stocks, lots));\n    }\n\n    /** Makes one more basket from an old one. */\n    void with(int basket, int at, int newLots) {\n        baskets.add(baskets.get(basket).with(at, newLots));\n    }\n\n    /** The builder goes on working with its own list and array. */\n    void build(int at, String stock, int newLots) {\n        stocks.set(at, stock);\n        lots[at] = newLots;\n    }\n\n    /** A screen asks a basket for its contents and writes into what it got. */\n    void screen(int basket, int at, String stock, int newLots) {\n        try {\n            baskets.get(basket).stocks().set(at, stock);\n        } catch (UnsupportedOperationException e) {\n            // also fine\n        }\n        baskets.get(basket).lots()[at] = newLots;\n    }\n\n    /** What a reader finds in the list and the array of one basket. */\n    List<String> read(int basket) {\n        List<String> stocks = baskets.get(basket).stocks();\n        int[] lots = baskets.get(basket).lots();\n        List<String> lines = new ArrayList<>();\n        for (int i = 0; i < stocks.size(); i++) lines.add(stocks.get(i) + \" \" + lots[i]);\n        return lines;\n    }\n\n    /** The text of every basket. */\n    List<String> show() {\n        List<String> lines = new ArrayList<>();\n        for (Basket basket : baskets) lines.add(basket.toString());\n        return lines;\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "title": "A basket of stocks",
+   "prompt": "A `Basket` says how many lots (units of trading) of each stock a fund wants to buy. Position `i` of the list and of the array belong together. A basket is checked once in the morning and then used by many parts of the program.\n\nSo a basket must never change after it was created. Its contents stay the same, whatever other code does with the list and the array that the basket was made from, or with those that it gives out. `with(at, newLots)` returns a new basket with other lots at position `at`, and leaves the old one as it was.\n\nToday, a basket that passed the check was sent with other numbers. Repair `Basket`. Keep its constructor, its methods and their types. `stocks()` may return a list that refuses changes with an `UnsupportedOperationException`. The array from `lots()` is always open to changes, and they must not reach the basket.\n\nA basket has at least one stock, no entry is `null`, and every position is valid. The name of a stock can be any text. The class `BasketUsers` connects your class to the tests. Basket 0 is the first one, and each call of its `with` adds another. `read(b)` returns what `stocks()` and `lots()` of basket `b` contain, and `show()` returns the text of every basket.",
+   "signatures": {
+    "java": "Basket(List<String> stocks, int[] lots); List<String> stocks(); int[] lots(); Basket with(int at, int newLots)"
+   },
+   "examples": [
+    {
+     "init": [
+      [
+       "AB",
+       "CD"
+      ],
+      [
+       3,
+       5
+      ]
+     ],
+     "calls": [
+      [
+       "show",
+       []
+      ],
+      [
+       "build",
+       [
+        0,
+        "EF",
+        9
+       ]
+      ],
+      [
+       "show",
+       []
+      ]
+     ],
+     "expected": [
+      [
+       "AB 3, CD 5"
+      ],
+      null,
+      [
+       "AB 3, CD 5"
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       "AB",
+       "CD"
+      ],
+      [
+       3,
+       5
+      ]
+     ],
+     "calls": [
+      [
+       "with",
+       [
+        0,
+        1,
+        7
+       ]
+      ],
+      [
+       "show",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      [
+       "AB 3, CD 5",
+       "AB 3, CD 7"
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       "AB"
+      ],
+      [
+       4
+      ]
+     ],
+     "calls": [
+      [
+       "screen",
+       [
+        0,
+        0,
+        "XY",
+        1
+       ]
+      ],
+      [
+       "read",
+       [
+        0
+       ]
+      ],
+      [
+       "show",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      [
+       "AB 4"
+      ],
+      [
+       "AB 4"
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [
+      [
+       "AB",
+       "CD"
+      ],
+      [
+       3,
+       5
+      ]
+     ],
+     "calls": [
+      [
+       "with",
+       [
+        0,
+        0,
+        1
+       ]
+      ],
+      [
+       "screen",
+       [
+        1,
+        1,
+        "XY",
+        8
+       ]
+      ],
+      [
+       "show",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       "AB 3, CD 5",
+       "AB 1, CD 5"
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       "AB"
+      ],
+      [
+       2
+      ]
+     ],
+     "calls": [
+      [
+       "with",
+       [
+        0,
+        0,
+        3
+       ]
+      ],
+      [
+       "with",
+       [
+        1,
+        0,
+        4
+       ]
+      ],
+      [
+       "with",
+       [
+        0,
+        0,
+        5
+       ]
+      ],
+      [
+       "show",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       "AB 2",
+       "AB 3",
+       "AB 4",
+       "AB 5"
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       "AB",
+       "AB"
+      ],
+      [
+       0,
+       -2
+      ]
+     ],
+     "calls": [
+      [
+       "build",
+       [
+        1,
+        "CD",
+        6
+       ]
+      ],
+      [
+       "with",
+       [
+        0,
+        0,
+        9
+       ]
+      ],
+      [
+       "build",
+       [
+        0,
+        "EF",
+        7
+       ]
+      ],
+      [
+       "show",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      [
+       "AB 0, AB -2",
+       "AB 9, AB -2"
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       "BRK B"
+      ],
+      [
+       3
+      ]
+     ],
+     "calls": [
+      [
+       "with",
+       [
+        0,
+        0,
+        8
+       ]
+      ],
+      [
+       "read",
+       [
+        1
+       ]
+      ],
+      [
+       "show",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      [
+       "BRK B 8"
+      ],
+      [
+       "BRK B 3",
+       "BRK B 8"
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       "A, 1",
+       "CD"
+      ],
+      [
+       3,
+       5
+      ]
+     ],
+     "calls": [
+      [
+       "read",
+       [
+        0
+       ]
+      ],
+      [
+       "build",
+       [
+        0,
+        "EF",
+        9
+       ]
+      ],
+      [
+       "read",
+       [
+        0
+       ]
+      ],
+      [
+       "with",
+       [
+        0,
+        1,
+        7
+       ]
+      ],
+      [
+       "screen",
+       [
+        1,
+        0,
+        "GH",
+        2
+       ]
+      ],
+      [
+       "read",
+       [
+        1
+       ]
+      ],
+      [
+       "read",
+       [
+        0
+       ]
+      ]
+     ],
+     "expected": [
+      [
+       "A, 1 3",
+       "CD 5"
+      ],
+      null,
+      [
+       "A, 1 3",
+       "CD 5"
+      ],
+      null,
+      null,
+      [
+       "A, 1 3",
+       "CD 7"
+      ],
+      [
+       "A, 1 3",
+       "CD 5"
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       "AB"
+      ],
+      [
+       2
+      ]
+     ],
+     "calls": [
+      [
+       "with",
+       [
+        0,
+        0,
+        2
+       ]
+      ],
+      [
+       "screen",
+       [
+        0,
+        0,
+        "CD",
+        6
+       ]
+      ],
+      [
+       "show",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       "AB 2",
+       "AB 2"
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       "AB"
+      ],
+      [
+       2
+      ]
+     ],
+     "calls": [
+      [
+       "with",
+       [
+        0,
+        0,
+        3
+       ]
+      ],
+      [
+       "screen",
+       [
+        1,
+        0,
+        "AB",
+        6
+       ]
+      ],
+      [
+       "show",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      [
+       "AB 2",
+       "AB 3"
+      ]
+     ]
+    },
+    {
+     "init": [
+      [
+       "AB",
+       "AB"
+      ],
+      [
+       3,
+       5
+      ]
+     ],
+     "calls": [
+      [
+       "read",
+       [
+        0
+       ]
+      ],
+      [
+       "with",
+       [
+        0,
+        1,
+        7
+       ]
+      ],
+      [
+       "read",
+       [
+        1
+       ]
+      ]
+     ],
+     "expected": [
+      [
+       "AB 3",
+       "AB 5"
+      ],
+      null,
+      [
+       "AB 3",
+       "AB 7"
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

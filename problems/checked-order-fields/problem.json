@@ -1,0 +1,340 @@
+{
+ "id": "checked-order-fields",
+ "round": "language",
+ "languages": [
+  "python"
+ ],
+ "kind": "code",
+ "title": "Checked order fields",
+ "about": "Write a small reusable checker that lets a class refuse bad sizes and prices.",
+ "topics": [
+  "Python",
+  "Object-oriented design"
+ ],
+ "opening": "Before you write it: when Python runs `order.size = 500`, how could an object in the class `Order` get a say in that?",
+ "hints": [
+  "`size = Checked(1, 100)` puts one object into the class. Which special methods of that object does Python call when `order.size` is read or assigned?",
+  "There is one `Checked` object for all orders. Where can each order's own value live, so that it goes away with the order?",
+  "The object must know that it is called `size`. Python tells it once, when the class is created. Through which method?"
+ ],
+ "probes": [
+  "When would you use a property instead, and when your `Checked`?",
+  "What happens in your version when somebody reads `Order.size`, on the class itself?",
+  "What must change if `Order` has `__slots__`?",
+  "What does your check cost on every assignment, and where would you leave it out?"
+ ],
+ "checklist": [
+  "Writes a descriptor with `__get__` and `__set__`, and can say that Python calls them because the object sits in the class",
+  "Keeps each value on the order itself, not on the shared `Checked` object",
+  "Gets the name of the field from `__set_name__` instead of asking for it twice",
+  "Checks before storing, so that a refused value leaves the old one in place",
+  "Raises `AttributeError` for a field that was never set"
+ ],
+ "entry": {
+  "python": "run"
+ },
+ "starter": {
+  "python": "class Checked:\n    \"\"\"In the body of a class: `size = Checked(1, 100)`.\"\"\"\n\n    def __init__(self, low, high):\n        self.low = low\n        self.high = high\n\n\n# The code below connects your work to the tests. Leave it as it is.\nclass Order:\n    size = Checked(1, 100)\n    price = Checked(10, 5000)\n    shown = Checked(1, 100)\n\n    def __init__(self, gone):\n        self.gone = gone\n\n    def __del__(self):\n        self.gone.append(\"gone\")\n\n    def __eq__(self, other):\n        return (self.size, self.price, self.shown) == (other.size, other.price, other.shown)\n\n\ndef run(count, steps):\n    gone = []\n    orders = [Order(gone) for _ in range(count)]\n\n    def answer(number, field, value):\n        order = orders[number]\n        try:\n            if value is None:\n                got = order.size if field == \"size\" else order.price if field == \"price\" else order.shown\n                return got if isinstance(got, int) else f\"not a whole number: {got!r}\"\n            if field == \"size\":\n                order.size = value\n            elif field == \"price\":\n                order.price = value\n            else:\n                order.shown = value\n            return \"set\"\n        except (ValueError, AttributeError) as error:\n            error.with_traceback(None)  # so that the error does not hold on to the order\n            return str(error) if isinstance(error, ValueError) else \"AttributeError\"\n\n    answers = [answer(*step) for step in steps]\n    orders.clear()\n    return {\"answers\": answers, \"still in memory\": count - len(gone)}\n"
+ },
+ "stages": [
+  {
+   "title": "Checked order fields",
+   "prompt": "Many classes in a trading system need the same check: a value must lie between two limits. Finish `Checked`, so that a class can say so in one line for each field:\n\n`size = Checked(1, 100)`\n\nFrom then on `order.size = 50` and `order.size` work as for any other attribute, with these rules:\n\nBoth limits are allowed values. Assigning a value outside them raises a `ValueError` with exactly this text: `size must be from 1 to 100`. It starts with the name that the field has in its class, and nobody passes that name to `Checked`.\n\nAfter a refused assignment the field is as it was before.\n\nEvery object has its own values. A class may have several such fields, and each field is separate, even if two have the same limits.\n\nReading a field that was never set raises an `AttributeError`. The text does not matter.\n\nIt must also work in a class that defines `__eq__`. You may assume that no class uses names of its own that start with a single underscore. `Checked` must not keep an object in memory that nobody else uses.\n\nAll values are whole numbers. The tests call `run(count, steps)` in the starter code. It creates `count` orders with no values. Their fields are `size`, `price` and `shown`, the part of the size that other traders can see. A step `[number, field, value]` sets a field of one order, where `number` counts from 0, or reads it if `value` is `null` (`None` in Python). `run` returns one answer for each step: `\"set\"`, the value that was read, the text of the `ValueError`, or `\"AttributeError\"`. Then it lets go of all orders and counts how many are still in memory.",
+   "signatures": {
+    "python": "class Checked: Checked(low, high)\nrun(count, steps) -> dict"
+   },
+   "examples": [
+    {
+     "args": [
+      2,
+      [
+       [
+        0,
+        "size",
+        50
+       ],
+       [
+        1,
+        "size",
+        7
+       ],
+       [
+        0,
+        "size",
+        null
+       ],
+       [
+        1,
+        "size",
+        null
+       ]
+      ]
+     ],
+     "expected": {
+      "answers": [
+       "set",
+       "set",
+       50,
+       7
+      ],
+      "still in memory": 0
+     }
+    },
+    {
+     "args": [
+      1,
+      [
+       [
+        0,
+        "price",
+        700
+       ],
+       [
+        0,
+        "price",
+        9
+       ],
+       [
+        0,
+        "price",
+        null
+       ],
+       [
+        0,
+        "size",
+        null
+       ]
+      ]
+     ],
+     "expected": {
+      "answers": [
+       "set",
+       "price must be from 10 to 5000",
+       700,
+       "AttributeError"
+      ],
+      "still in memory": 0
+     }
+    },
+    {
+     "args": [
+      1,
+      [
+       [
+        0,
+        "size",
+        0
+       ],
+       [
+        0,
+        "size",
+        1
+       ],
+       [
+        0,
+        "price",
+        10
+       ],
+       [
+        0,
+        "size",
+        null
+       ]
+      ]
+     ],
+     "expected": {
+      "answers": [
+       "size must be from 1 to 100",
+       "set",
+       "set",
+       1
+      ],
+      "still in memory": 0
+     }
+    }
+   ],
+   "edge": [
+    {
+     "args": [
+      1,
+      [
+       [
+        0,
+        "size",
+        100
+       ],
+       [
+        0,
+        "size",
+        101
+       ],
+       [
+        0,
+        "size",
+        null
+       ],
+       [
+        0,
+        "price",
+        5000
+       ],
+       [
+        0,
+        "price",
+        5001
+       ],
+       [
+        0,
+        "price",
+        null
+       ]
+      ]
+     ],
+     "expected": {
+      "answers": [
+       "set",
+       "size must be from 1 to 100",
+       100,
+       "set",
+       "price must be from 10 to 5000",
+       5000
+      ],
+      "still in memory": 0
+     }
+    },
+    {
+     "args": [
+      1,
+      [
+       [
+        0,
+        "size",
+        80
+       ],
+       [
+        0,
+        "shown",
+        null
+       ],
+       [
+        0,
+        "shown",
+        20
+       ],
+       [
+        0,
+        "size",
+        null
+       ],
+       [
+        0,
+        "shown",
+        null
+       ]
+      ]
+     ],
+     "expected": {
+      "answers": [
+       "set",
+       "AttributeError",
+       "set",
+       80,
+       20
+      ],
+      "still in memory": 0
+     }
+    },
+    {
+     "args": [
+      3,
+      [
+       [
+        2,
+        "size",
+        5
+       ],
+       [
+        0,
+        "size",
+        null
+       ],
+       [
+        1,
+        "price",
+        null
+       ],
+       [
+        2,
+        "size",
+        null
+       ]
+      ]
+     ],
+     "expected": {
+      "answers": [
+       "set",
+       "AttributeError",
+       "AttributeError",
+       5
+      ],
+      "still in memory": 0
+     }
+    },
+    {
+     "args": [
+      2,
+      [
+       [
+        0,
+        "size",
+        5
+       ],
+       [
+        0,
+        "price",
+        20
+       ],
+       [
+        1,
+        "size",
+        5
+       ],
+       [
+        1,
+        "price",
+        20
+       ],
+       [
+        0,
+        "size",
+        6
+       ],
+       [
+        1,
+        "size",
+        null
+       ],
+       [
+        0,
+        "size",
+        null
+       ]
+      ]
+     ],
+     "expected": {
+      "answers": [
+       "set",
+       "set",
+       "set",
+       "set",
+       "set",
+       5,
+       6
+      ],
+      "still in memory": 0
+     }
+    }
+   ]
+  }
+ ]
+}
