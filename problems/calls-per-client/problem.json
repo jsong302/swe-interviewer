@@ -1,0 +1,377 @@
+{
+ "id": "calls-per-client",
+ "round": "review",
+ "title": "Calls per client",
+ "classic": true,
+ "about": "Find out why some clients get far fewer calls than they may make, then review a shared limit.",
+ "topics": ["Debugging", "Code review", "Distributed systems", "Networking"],
+ "entry": {
+  "python": "CallLimiter",
+  "java_class": "CallLimiter"
+ },
+ "stages": [
+  {
+   "title": "Find out why some clients get too few calls",
+   "prompt": "A service limits how often each client may call it. `CallLimiter(perSecond, burst)` is made once, with the same limits for every client.\n\nEach client has an allowance, which starts at `burst` calls. Every allowed call takes one call out of it. The allowance grows back evenly all the time, by `perSecond` calls in 1,000 ms, and never above `burst`. So it can hold parts of a call: with `perSecond` 10, half a call comes back in 50 ms.\n\n`allow(name, now)` returns true and takes one call if the allowance of this client is at least one whole call. Otherwise it returns false and takes nothing. `now` is the time in whole ms.\n\n`waitMs(name, now)` returns the smallest whole number of ms after which a call of this client would be allowed, if it makes no other call before. It returns 0 if a call is allowed right now, and for a client that has never called.\n\n`tidy(now)` forgets every client whose allowance is full again, because such a client is no different from a new one. It returns how many clients are left. It runs now and then to save memory.\n\nThe answers must be exact: a call is allowed from the first ms at which the allowance has reached one whole call. `now` never goes down from one call to the next, for all clients together, and is from 0 to 1,000,000,000,000. `perSecond` and `burst` are whole numbers from 1 to 10,000. All calls come from one thread.\n\nWhat was reported: with `perSecond` 10 and `burst` 5, a client that calls every 99 ms gets only about every second call through. It should lose about one in a hundred. A client that calls every 100 ms loses nothing, and one that tries every single ms gets almost exactly 10 calls a second. Nobody has ever got more than the limit. Find the cause and fix it with a small change.",
+   "signatures": {
+    "python": "CallLimiter(per_second, burst); allow(name, now) -> bool; waitMs(name, now) -> int; tidy(now) -> int",
+    "java": "CallLimiter(long perSecond, long burst); boolean allow(String name, long now); long waitMs(String name, long now); int tidy(long now)",
+    "cpp": "CallLimiter(long long perSecond, long long burst); bool allow(const std::string& name, long long now); long long waitMs(const std::string& name, long long now); std::size_t tidy(long long now)"
+   },
+   "examples": [
+    {
+     "init": [10, 2],
+     "calls": [
+      ["allow", ["ann", 0]],
+      ["allow", ["ann", 0]],
+      ["allow", ["ann", 0]],
+      ["waitMs", ["ann", 0]],
+      ["allow", ["ann", 99]],
+      ["waitMs", ["ann", 99]],
+      ["allow", ["ann", 100]],
+      ["allow", ["bob", 100]],
+      ["waitMs", ["bob", 100]],
+      ["tidy", [200]],
+      ["tidy", [300]]
+     ],
+     "expected": [true, true, false, 100, false, 1, true, true, 0, 1, 0]
+    },
+    {
+     "init": [10, 2],
+     "calls": [
+      ["allow", ["ann", 0]],
+      ["allow", ["ann", 0]],
+      ["allow", ["ann", 99]],
+      ["allow", ["ann", 198]],
+      ["allow", ["ann", 297]],
+      ["waitMs", ["ann", 297]],
+      ["allow", ["ann", 396]],
+      ["allow", ["ann", 495]]
+     ],
+     "expected": [true, true, false, true, true, 3, true, true]
+    },
+    {
+     "init": [4, 3],
+     "calls": [
+      ["allow", ["ann", 1000]],
+      ["allow", ["ann", 1000]],
+      ["allow", ["ann", 1000]],
+      ["allow", ["ann", 1000]],
+      ["allow", ["ann", 1500]],
+      ["allow", ["ann", 1500]],
+      ["allow", ["ann", 1500]],
+      ["tidy", [2000]],
+      ["tidy", [2250]],
+      ["waitMs", ["ann", 2250]]
+     ],
+     "expected": [true, true, true, false, true, true, false, 1, 0, 0]
+    }
+   ],
+   "edge": [
+    {
+     "init": [3, 2],
+     "calls": [
+      ["allow", ["ann", 0]],
+      ["allow", ["ann", 0]],
+      ["waitMs", ["ann", 0]],
+      ["allow", ["ann", 333]],
+      ["waitMs", ["ann", 333]],
+      ["allow", ["ann", 334]],
+      ["allow", ["ann", 667]],
+      ["allow", ["ann", 1000]],
+      ["allow", ["ann", 1001]],
+      ["allow", ["ann", 1334]],
+      ["waitMs", ["ann", 1334]]
+     ],
+     "expected": [true, true, 334, false, 1, true, true, true, false, true, 333]
+    },
+    {
+     "init": [3, 2],
+     "calls": [
+      ["allow", ["ann", 0]],
+      ["allow", ["ann", 0]],
+      ["waitMs", ["ann", 100]],
+      ["waitMs", ["ann", 200]],
+      ["waitMs", ["ann", 300]],
+      ["allow", ["ann", 600]],
+      ["allow", ["ann", 700]]
+     ],
+     "expected": [true, true, 234, 134, 34, true, true]
+    },
+    {
+     "init": [10, 2],
+     "calls": [
+      ["allow", ["ann", 0]],
+      ["allow", ["ann", 0]],
+      ["allow", ["ann", 190]],
+      ["allow", ["ann", 200]],
+      ["allow", ["ann", 290]],
+      ["allow", ["ann", 380]],
+      ["allow", ["ann", 1000]],
+      ["allow", ["ann", 1000]],
+      ["allow", ["ann", 1000]],
+      ["allow", ["ann", 1099]]
+     ],
+     "expected": [true, true, true, true, false, true, true, true, false, false]
+    },
+    {
+     "init": [10, 1],
+     "calls": [["allow", ["ann", 0]], ["tidy", [99]], ["tidy", [100]], ["allow", ["ann", 150]], ["tidy", [200]], ["tidy", [250]]],
+     "expected": [true, 1, 0, true, 1, 0]
+    },
+    {
+     "init": [10000, 1],
+     "calls": [["allow", ["ann", 0]], ["allow", ["ann", 0]], ["waitMs", ["ann", 0]], ["allow", ["ann", 1]], ["allow", ["ann", 1]]],
+     "expected": [true, false, 1, true, false]
+    },
+    {
+     "init": [1, 10000],
+     "calls": [
+      ["allow", ["ann", 999999999000]],
+      ["waitMs", ["ann", 999999999000]],
+      ["waitMs", ["bob", 999999999000]],
+      ["tidy", [999999999999]],
+      ["tidy", [1000000000000]]
+     ],
+     "expected": [true, 0, 0, 1, 0]
+    },
+    {
+     "init": [10000, 1],
+     "calls": [["allow", ["ann", 0]], ["allow", ["ann", 300000]], ["waitMs", ["ann", 300000]], ["tidy", [300001]]],
+     "expected": [true, true, 1, 0]
+    },
+    {
+     "init": [1, 1],
+     "calls": [["allow", ["ann", 0]], ["allow", ["ann", 4294967296]], ["waitMs", ["ann", 4294967296]]],
+     "expected": [true, true, 1000]
+    },
+    {
+     "init": [10000, 10000],
+     "calls": [["allow", ["ann", 0]], ["allow", ["ann", 1000000000000]], ["allow", ["ann", 1000000000000]], ["tidy", [1000000000000]]],
+     "expected": [true, true, true, 1]
+    },
+    {
+     "init": [10, 1],
+     "calls": [
+      ["allow", ["ann", 0]],
+      ["waitMs", ["ann", 100]],
+      ["allow", ["ann", 199]],
+      ["allow", ["ann", 200]],
+      ["waitMs", ["ann", 200]],
+      ["allow", ["ann", 299]]
+     ],
+     "expected": [true, 0, true, false, 99, true]
+    },
+    {
+     "init": [300, 10000],
+     "calls": [
+      ["allow", ["ann", 0]],
+      ["allow", ["ann", 1]],
+      ["allow", ["ann", 2]],
+      ["allow", ["ann", 3]],
+      ["allow", ["ann", 4]],
+      ["allow", ["ann", 5]],
+      ["tidy", [20]]
+     ],
+     "expected": [true, true, true, true, true, true, 0]
+    }
+   ],
+   "opening": "Calling every ms works, every 100 ms works, and every 99 ms loses half. What is special about 99?",
+   "hints": [
+    "Work through the failing example by hand. Write down both fields of the client after every call.",
+    "For one client, add up the time that has passed and the allowance it was given for that time. At which call do the two stop matching?",
+    "What happens to the allowance when the time between two calls is worth one and nine tenths of a call?",
+    "Once you have a fix, try it with 3 calls a second, and with a client that was away for a long time."
+   ],
+   "probes": [
+    "Does your fix stay exact after a million calls? How do you know?",
+    "What is the largest number your program works with, and does it fit?",
+    "How many clients can it remember, and what happens if somebody makes up a new name for every call?",
+    "Several threads now call it at once. What would you change?"
+   ]
+  }
+ ],
+ "review": {
+  "title": "api/limit: one limit for all servers",
+  "context": "The service runs on eight servers, and a load balancer spreads the calls of each client over all of them. Until now every server had a limiter of its own, so a client could make up to eight times as many calls as agreed. This change counts in one store that all servers share.\n\nThe new rule is agreed with the clients: in each minute of the clock, one account may make at most `per_minute` / `perMinute` calls, together on all servers. The clocks of the servers agree well enough. `now` is in ms. An account is known by its secret key. `client_name` / `clientName` is a free text that the client's program sends along to make our logs easier to read.\n\nThe store is a separate program that keeps numbers in memory. Each of its commands is one step: `get` reads a number (nothing if the key does not exist), `set` writes one, and `add` adds to one and returns the result. `set` and `add` can also be told for how long to keep a key. Without that, a key stays until somebody deletes it. The store also holds the logins of all users. When its memory is full, it refuses to write.\n\nA command normally takes 0.3 ms. If the store does not answer, the command waits for 5 seconds and then raises `StoreDown`. A shorter wait can be given with each command. A write that the store refuses raises `StoreDown` at once. The store is away for a few minutes every month.\n\nThe limit is there to keep one client from using up the service. It must never be the reason why the service itself does not answer: while the calls cannot be counted, they are answered without a limit. Clients must get an answer within 200 ms.",
+  "file": {"python": "api/limit.py", "java": "Api.java", "cpp": "api.h"},
+  "entry": {"python": "ApiScript", "java_class": "ApiScript"},
+  "diff": {
+   "python": [
+    ["+", "class SharedLimit:"],
+    ["+", "    \"\"\"At most per_minute calls for each client in one minute of the clock.\"\"\""],
+    ["+", ""],
+    ["+", "    def __init__(self, store, per_minute):"],
+    ["+", "        self.store = store"],
+    ["+", "        self.per_minute = per_minute"],
+    ["+", ""],
+    ["+", "    def allow(self, client, now):"],
+    ["+", "        key = f\"calls:{client}:{now // 60_000}\""],
+    ["+", "        used = self.store.get(key) or 0"],
+    ["+", "        if used >= self.per_minute:"],
+    ["+", "            return False"],
+    ["+", "        self.store.set(key, used + 1)"],
+    ["+", "        return True"],
+    [" ", ""],
+    [" ", "class Api:"],
+    ["-", "    def __init__(self, accounts, limiter, service):"],
+    ["+", "    def __init__(self, accounts, limit, service):"],
+    [" ", "        self.accounts = accounts"],
+    ["-", "        self.limiter = limiter"],
+    ["+", "        self.limit = limit"],
+    [" ", "        self.service = service"],
+    [" ", ""],
+    [" ", "    def handle(self, request, now):"],
+    [" ", "        account = self.accounts.get(request.api_key)"],
+    [" ", "        if account is None:"],
+    [" ", "            return 401, \"unknown key\""],
+    ["-", "        if not self.limiter.allow(account.id, now):"],
+    ["+", "        if not self.limit.allow(request.client_name, now):"],
+    [" ", "            log.info(\"refused a call of %s\", account.id)"],
+    [" ", "            return 429, \"too many calls\""],
+    [" ", "        return 200, self.service.answer(account, request)"]
+   ],
+   "java": [
+    ["+", "/** At most perMinute calls for each client in one minute of the clock. */"],
+    ["+", "class SharedLimit {"],
+    ["+", "    private final Store store;"],
+    ["+", "    private final long perMinute;"],
+    ["+", ""],
+    ["+", "    SharedLimit(Store store, long perMinute) {"],
+    ["+", "        this.store = store;"],
+    ["+", "        this.perMinute = perMinute;"],
+    ["+", "    }"],
+    ["+", ""],
+    ["+", "    boolean allow(String client, long now) {"],
+    ["+", "        String key = \"calls:\" + client + \":\" + now / 60_000;"],
+    ["+", "        Long used = store.get(key);"],
+    ["+", "        if (used != null && used >= perMinute) return false;"],
+    ["+", "        store.set(key, used == null ? 1 : used + 1);"],
+    ["+", "        return true;"],
+    ["+", "    }"],
+    ["+", "}"],
+    ["+", ""],
+    [" ", "class Api {"],
+    [" ", "    private final Map<String, Account> accounts;"],
+    ["-", "    private final CallLimiter limiter;"],
+    ["+", "    private final SharedLimit limit;"],
+    [" ", "    private final Service service;"],
+    [" ", ""],
+    [" ", "    Response handle(Request request, long now) {"],
+    [" ", "        Account account = accounts.get(request.apiKey());"],
+    [" ", "        if (account == null) return new Response(401, \"unknown key\");"],
+    ["-", "        if (!limiter.allow(account.id(), now)) {"],
+    ["+", "        if (!limit.allow(request.clientName(), now)) {"],
+    [" ", "            LOG.log(System.Logger.Level.DEBUG, \"refused a call of {0}\", account.id());"],
+    [" ", "            return new Response(429, \"too many calls\");"],
+    [" ", "        }"],
+    [" ", "        return new Response(200, service.answer(account, request));"],
+    [" ", "    }"]
+   ],
+   "cpp": [
+    ["+", "/** At most perMinute calls for each client in one minute of the clock. */"],
+    ["+", "class SharedLimit {"],
+    ["+", "public:"],
+    ["+", "    SharedLimit(Store& store, long long perMinute) : store_(store), perMinute_(perMinute) {}"],
+    ["+", ""],
+    ["+", "    bool allow(const std::string& client, long long now) {"],
+    ["+", "        const std::string key = \"calls:\" + client + \":\" + std::to_string(now / 60'000);"],
+    ["+", "        const long long used = store_.get(key).value_or(0);"],
+    ["+", "        if (used >= perMinute_) return false;"],
+    ["+", "        store_.set(key, used + 1);"],
+    ["+", "        return true;"],
+    ["+", "    }"],
+    ["+", ""],
+    ["+", "private:"],
+    ["+", "    Store& store_;"],
+    ["+", "    const long long perMinute_;"],
+    ["+", "};"],
+    ["+", ""],
+    [" ", "class Api {"],
+    [" ", "public:"],
+    [" ", "    Response handle(const Request& request, long long now) {"],
+    [" ", "        const auto account = accounts_.find(request.apiKey);"],
+    [" ", "        if (account == accounts_.end()) return {401, \"unknown key\"};"],
+    ["-", "        if (!limiter_.allow(account->second.id, now)) {"],
+    ["+", "        if (!limit_.allow(request.clientName, now)) {"],
+    [" ", "            logInfo(\"refused a call of \" + account->second.id);"],
+    [" ", "            return {429, \"too many calls\"};"],
+    [" ", "        }"],
+    [" ", "        return {200, service_.answer(account->second, request)};"],
+    [" ", "    }"],
+    [" ", ""],
+    [" ", "private:"],
+    [" ", "    const std::map<std::string, Account> accounts_;"],
+    ["-", "    CallLimiter limiter_;"],
+    ["+", "    SharedLimit limit_;"],
+    [" ", "    Service service_;"],
+    [" ", "};"]
+   ]
+  },
+  "issues": [
+   {
+    "title": "Without the store the service answers nobody",
+    "severity": "must",
+    "why": "`StoreDown` passes through `allow` and `handle`, so every call fails while the store is away. They should be answered without a limit.",
+    "lines": {"python": [10, 29], "java": [13, 30], "cpp": [8, 25]},
+    "case": {
+     "init": [5],
+     "calls": [
+      ["call", ["key1", "x", 1000]],
+      ["storeDown", [true]],
+      ["call", ["key1", "x", 2000]],
+      ["storeDown", [false]],
+      ["call", ["key1", "x", 3000]]
+     ],
+     "expected": [200, null, 200, null, 200]
+    }
+   },
+   {
+    "title": "Counts by a name that the client can choose",
+    "severity": "must",
+    "why": "The old code counted by account. A client that sends a new name with each call is never limited, and two clients with the same name use up each other's calls.",
+    "lines": {"python": [29], "java": [30], "cpp": [25]},
+    "case": {
+     "init": [1],
+     "calls": [["call", ["key1", "x", 1000]], ["call", ["key1", "y", 2000]], ["call", ["key2", "x", 3000]]],
+     "expected": [200, 429, 200]
+    }
+   },
+   {
+    "title": "Calls at the same time are counted once",
+    "severity": "must",
+    "why": "Reading and writing are two separate steps. Two servers can read the same number and both write that number plus one, so a busy client gets more calls than agreed.",
+    "lines": {"python": [10, 13], "java": [13, 15], "cpp": [8, 10]},
+    "argument": "Server A reads 41. Before it writes, server B reads 41 too. Both allow the call and both write 42. With eight servers this happens most for a client that sends many calls at once, which is exactly the one that the limit is for. A lock inside one server does not help. One `add` counts and returns the new number in a single step, and the call is allowed if that number is at most the limit."
+   },
+   {
+    "title": "A slow store holds each call for seconds",
+    "severity": "must",
+    "why": "No shorter wait is given, so each command can take 5 seconds, and an allowed call needs two of them. Clients must get an answer within 200 ms.",
+    "lines": {"python": [10, 13], "java": [13, 15], "cpp": [8, 10]},
+    "argument": "Catching the error is not enough, because it comes far too late. Meanwhile the waiting calls hold their threads and connections, and soon a server has none left for new calls. The answer normally takes 0.3 ms, so a wait of about 20 ms is plenty. After several failures in a row, stop asking for a few seconds, and raise an alarm, because nobody is limited during that time."
+   },
+   {
+    "title": "Old counters fill the memory of the store",
+    "severity": "must",
+    "why": "Every client gets a new key each minute, and nothing ever removes one. When the memory is full, the store refuses to write, and then the logins of all users are affected too.",
+    "lines": {"python": [9, 13], "java": [12, 15], "cpp": [7, 10]},
+    "case": {
+     "init": [5],
+     "calls": [["call", ["key1", "x", 1000]], ["call", ["key2", "x", 61000]], ["keysAt", [3600000]]],
+     "expected": [200, 200, 0]
+    }
+   }
+  ]
+ },
+ "checklist": [
+  "Uses the three rates in the report to find out which amount gets lost",
+  "Explains why the limit is never exceeded although clients get too little",
+  "Chooses a fix that stays exact when 1,000 ms cannot be divided by the limit",
+  "Checks the fix after a long pause, with a full allowance",
+  "Checks the size of the numbers after changing the unit",
+  "In the review, reads the calls to the store as steps that other servers can come between",
+  "In the review, asks what the service does when the store is slow or away",
+  "In the review, notices whose count is used and who controls that value"
+ ]
+}

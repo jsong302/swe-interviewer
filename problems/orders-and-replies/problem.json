@@ -1,0 +1,433 @@
+{
+ "id": "orders-and-replies",
+ "round": "review",
+ "title": "Orders and replies",
+ "about": "Find out why the open quantity of some orders is wrong, then review a button that stops all trading.",
+ "topics": ["Debugging", "Code review", "Object-oriented design", "Distributed systems"],
+ "entry": {
+  "python": "OrderTracker",
+  "java_class": "OrderTracker"
+ },
+ "stages": [
+  {
+   "title": "Find out why some open quantities are wrong",
+   "prompt": "`OrderTracker` follows our orders at an exchange. We send requests, and the exchange answers with messages. Both take time to arrive, so an order can trade while a request is on its way.\n\n`send(id, size)` is called when we send a new order for `size` units. `accepted(id)` means that the exchange has it. In this exercise every order is accepted. `filled(id, qty)` means that `qty` more units of the order have traded.\n\n`askChange(id, size)` is called when we want to ask for a new size. The size of an order always includes what has already traded. `askCancel(id)` is the same for a cancel. Both return true if the request may be sent, and it then counts as sent. They return false and change nothing if the order is not accepted yet, is done, or has a cancel request that is not answered yet.\n\nSeveral requests for one order can be on their way at once. The exchange handles them in the order in which we made them, and answers each one exactly once, in the same order. `confirmed(id)` means that it has done what the oldest unanswered request of this order asked. `refused(id)` means that it has not, and that this request has no effect. It may refuse any request, for example because a size is too large. It still handles the later ones.\n\nAn order is done when its whole size has traded, when a cancel is confirmed, or when a change is confirmed to a size that is not larger than what has already traded. Nothing trades after that, and the exchange refuses all requests that are left.\n\n`openQty(id)` returns the size minus what has traded, as far as the messages so far tell, and 0 when the order is done. A request without an answer does not count. `status(id)` returns the first of these that applies: `\"done\"`, `\"sent\"` (not accepted yet), `\"cancel requested\"`, `\"change requested\"` (requests without an answer), `\"part filled\"`, `\"open\"`.\n\nEvery message arrives once and in the right order. Sizes are whole numbers from 1 to 1,000,000,000,000, and `qty` is at least 1. An id is never used for two orders, and no call uses an id before `send`.\n\nWhat was reported: each evening our open quantities are compared with those of the exchange. A few orders are wrong, some too high and some too low, and they stay wrong until the end. One order was still open here hours after the exchange had finished it. Another was shown as done while it still traded. Yet most orders that were changed are right, even if they were changed several times or traded while a change was on its way. Find the cause and fix it with a small change.",
+   "signatures": {
+    "python": "send(id, size) -> None; accepted(id) -> None; filled(id, qty) -> None; askChange(id, size) -> bool; askCancel(id) -> bool; confirmed(id) -> None; refused(id) -> None; openQty(id) -> int; status(id) -> str",
+    "java": "void send(String id, long size); void accepted(String id); void filled(String id, long qty); boolean askChange(String id, long size); boolean askCancel(String id); void confirmed(String id); void refused(String id); long openQty(String id); String status(String id)",
+    "cpp": "void send(const std::string& id, long long size); void accepted(const std::string& id); void filled(const std::string& id, long long qty); bool askChange(const std::string& id, long long size); bool askCancel(const std::string& id); void confirmed(const std::string& id); void refused(const std::string& id); long long openQty(const std::string& id); std::string status(const std::string& id)"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      ["send", ["A", 100]],
+      ["status", ["A"]],
+      ["accepted", ["A"]],
+      ["status", ["A"]],
+      ["filled", ["A", 30]],
+      ["askChange", ["A", 150]],
+      ["status", ["A"]],
+      ["openQty", ["A"]],
+      ["filled", ["A", 20]],
+      ["confirmed", ["A"]],
+      ["openQty", ["A"]],
+      ["status", ["A"]],
+      ["askCancel", ["A"]],
+      ["askChange", ["A", 200]],
+      ["filled", ["A", 10]],
+      ["status", ["A"]],
+      ["confirmed", ["A"]],
+      ["openQty", ["A"]],
+      ["status", ["A"]]
+     ],
+     "expected": [
+      null,
+      "sent",
+      null,
+      "open",
+      null,
+      true,
+      "change requested",
+      70,
+      null,
+      null,
+      100,
+      "part filled",
+      true,
+      false,
+      null,
+      "cancel requested",
+      null,
+      0,
+      "done"
+     ]
+    },
+    {
+     "init": [],
+     "calls": [
+      ["send", ["A", 100]],
+      ["accepted", ["A"]],
+      ["askChange", ["A", 150]],
+      ["askChange", ["A", 120]],
+      ["confirmed", ["A"]],
+      ["openQty", ["A"]],
+      ["status", ["A"]],
+      ["filled", ["A", 70]],
+      ["confirmed", ["A"]],
+      ["openQty", ["A"]],
+      ["status", ["A"]]
+     ],
+     "expected": [null, null, true, true, null, 150, "change requested", null, null, 50, "part filled"]
+    },
+    {
+     "init": [],
+     "calls": [
+      ["send", ["A", 100]],
+      ["accepted", ["A"]],
+      ["askChange", ["A", 500]],
+      ["refused", ["A"]],
+      ["openQty", ["A"]],
+      ["askChange", ["A", 120]],
+      ["confirmed", ["A"]],
+      ["openQty", ["A"]],
+      ["filled", ["A", 120]],
+      ["status", ["A"]],
+      ["openQty", ["A"]]
+     ],
+     "expected": [null, null, true, null, 100, true, null, 120, null, "done", 0]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [
+      ["send", ["A", 100]],
+      ["accepted", ["A"]],
+      ["askChange", ["A", 150]],
+      ["askChange", ["A", 120]],
+      ["refused", ["A"]],
+      ["openQty", ["A"]],
+      ["confirmed", ["A"]],
+      ["openQty", ["A"]],
+      ["filled", ["A", 120]],
+      ["status", ["A"]]
+     ],
+     "expected": [null, null, true, true, null, 100, null, 120, null, "done"]
+    },
+    {
+     "init": [],
+     "calls": [
+      ["send", ["A", 100]],
+      ["accepted", ["A"]],
+      ["askChange", ["A", 50]],
+      ["askChange", ["A", 80]],
+      ["askChange", ["A", 90]],
+      ["refused", ["A"]],
+      ["confirmed", ["A"]],
+      ["refused", ["A"]],
+      ["openQty", ["A"]],
+      ["status", ["A"]],
+      ["askChange", ["A", 85]],
+      ["confirmed", ["A"]],
+      ["openQty", ["A"]]
+     ],
+     "expected": [null, null, true, true, true, null, null, null, 80, "open", true, null, 85]
+    },
+    {
+     "init": [],
+     "calls": [
+      ["send", ["A", 50]],
+      ["accepted", ["A"]],
+      ["askChange", ["A", 40]],
+      ["askCancel", ["A"]],
+      ["filled", ["A", 50]],
+      ["status", ["A"]],
+      ["refused", ["A"]],
+      ["refused", ["A"]],
+      ["status", ["A"]],
+      ["openQty", ["A"]],
+      ["askChange", ["A", 70]],
+      ["askCancel", ["A"]]
+     ],
+     "expected": [null, null, true, true, null, "done", null, null, "done", 0, false, false]
+    },
+    {
+     "init": [],
+     "calls": [
+      ["send", ["A", 50]],
+      ["accepted", ["A"]],
+      ["askChange", ["A", 30]],
+      ["filled", ["A", 30]],
+      ["openQty", ["A"]],
+      ["confirmed", ["A"]],
+      ["openQty", ["A"]],
+      ["status", ["A"]]
+     ],
+     "expected": [null, null, true, null, 20, null, 0, "done"]
+    },
+    {
+     "init": [],
+     "calls": [
+      ["send", ["A", 50]],
+      ["openQty", ["A"]],
+      ["askChange", ["A", 10]],
+      ["askCancel", ["A"]],
+      ["accepted", ["A"]],
+      ["askCancel", ["A"]],
+      ["refused", ["A"]],
+      ["status", ["A"]],
+      ["askChange", ["A", 10]],
+      ["confirmed", ["A"]],
+      ["openQty", ["A"]]
+     ],
+     "expected": [null, 50, false, false, null, true, null, "open", true, null, 10]
+    },
+    {
+     "init": [],
+     "calls": [
+      ["send", ["A", 10]],
+      ["accepted", ["A"]],
+      ["filled", ["A", 8]],
+      ["askChange", ["A", 5]],
+      ["confirmed", ["A"]],
+      ["status", ["A"]],
+      ["openQty", ["A"]]
+     ],
+     "expected": [null, null, null, true, null, "done", 0]
+    },
+    {
+     "init": [],
+     "calls": [
+      ["send", ["A", 100]],
+      ["accepted", ["A"]],
+      ["askChange", ["A", 3000000000]],
+      ["confirmed", ["A"]],
+      ["openQty", ["A"]],
+      ["status", ["A"]],
+      ["filled", ["A", 2500000000]],
+      ["askChange", ["A", 1000000000000]],
+      ["confirmed", ["A"]],
+      ["openQty", ["A"]],
+      ["status", ["A"]]
+     ],
+     "expected": [null, null, true, null, 3000000000, "open", null, true, null, 997500000000, "part filled"]
+    }
+   ],
+   "opening": "Most orders that were changed are right, and a few are wrong for the rest of their life. What does that tell you about where the fault is, and where it is not?",
+   "hints": [
+    "Take the failing example and write down every field of the order after each call. Which field is the first to be wrong?",
+    "Say in one sentence what each field of an order means. Is that sentence still true after every kind of message?",
+    "What does the code expect to happen between the moment a request is made and the moment its answer arrives? Which answers break that?",
+    "When you have a fix, try it with two requests on their way and every combination of answers."
+   ],
+   "probes": [
+    "Which sequences of two requests and their answers did you check your fix with?",
+    "A reply gets lost and the next one arrives. What does your program show from then on?",
+    "How would you find such an order during the day, without waiting for the evening?",
+    "A risk check wants the largest quantity that could still trade, whatever the exchange answers. How would you work it out?"
+   ]
+  }
+ ],
+ "review": {
+  "title": "desk/stop: one button to stop trading",
+  "context": "When something goes wrong, a trader presses a button and `stop` is called. `OrderDesk` sends all orders of the firm. An order has the status sent until the exchange has accepted it, and then open. `on_finished` / `onFinished` is called when an order can no longer trade, whatever the reason. `place` and `change` return false when they have sent nothing.\n\nWhat must hold once the button is pressed: until the program is started again, nothing but cancels goes to the exchange. Every order that can still trade gets cancelled. The screen shows `STOPPING` as long as any order can still trade, and `STOPPED` only when none can. People then decide from that text what to do next.\n\nThe exchange refuses to cancel an order that it has not accepted yet. `gateway.cancel` raises an error when the cancel could not be sent, for example because one of several connections is down for a few seconds. It must then be tried again. The other calls to the gateway never fail. Whoever calls `stop` writes such an error to the log and goes on.\n\nUp to 3,000 orders can be open. If a firm sends more than 100 messages within one second, the exchange closes its connections, and the open orders stay in the market. Until the button is pressed, the firm never sends more than 40 in any second.\n\nAll methods run on one thread. Messages from the exchange are handled on the same thread, between calls. A timer that runs ten times a second on this thread can be used.",
+  "file": {"python": "desk/orders.py", "java": "OrderDesk.java", "cpp": "order_desk.h"},
+  "entry": {"python": "DeskScript", "java_class": "DeskScript"},
+  "diff": {
+   "python": [
+    [" ", "class OrderDesk:"],
+    ["-", "    def __init__(self, gateway):"],
+    ["+", "    def __init__(self, gateway, screen):"],
+    [" ", "        self.gateway = gateway"],
+    ["+", "        self.screen = screen"],
+    [" ", "        self.orders = {}  # order id -> Order, until it is finished"],
+    ["+", "        self.stopped = False"],
+    [" ", ""],
+    [" ", "    def place(self, id, size):"],
+    ["+", "        if self.stopped:"],
+    ["+", "            return False"],
+    [" ", "        self.orders[id] = Order(size)"],
+    [" ", "        self.gateway.send(id, size)"],
+    [" ", "        return True"],
+    [" ", ""],
+    [" ", "    def change(self, id, size):"],
+    [" ", "        order = self.orders.get(id)"],
+    [" ", "        if order is None or order.status == \"sent\":"],
+    [" ", "            return False"],
+    [" ", "        self.gateway.change(id, size)"],
+    [" ", "        return True"],
+    [" ", ""],
+    ["+", "    def stop(self):"],
+    ["+", "        self.stopped = True"],
+    ["+", "        for id, order in self.orders.items():"],
+    ["+", "            if order.status == \"open\":"],
+    ["+", "                order.status = \"cancelling\""],
+    ["+", "                self.gateway.cancel(id)"],
+    ["+", "        self.screen.show(\"STOPPED\")"],
+    ["+", ""],
+    [" ", "    def on_accepted(self, id):"],
+    [" ", "        self.orders[id].status = \"open\""],
+    [" ", ""],
+    [" ", "    def on_finished(self, id):"],
+    [" ", "        del self.orders[id]"]
+   ],
+   "java": [
+    ["-", "enum Status { SENT, OPEN }"],
+    ["+", "enum Status { SENT, OPEN, CANCELLING }"],
+    [" ", ""],
+    [" ", "class OrderDesk {"],
+    [" ", "    private final Gateway gateway;"],
+    ["+", "    private final Screen screen;"],
+    [" ", "    private final Map<String, Order> orders = new LinkedHashMap<>();  // until they are finished"],
+    ["+", "    private boolean stopped;"],
+    [" ", ""],
+    [" ", "    boolean place(String id, long size) {"],
+    ["+", "        if (stopped) return false;"],
+    [" ", "        orders.put(id, new Order(size));"],
+    [" ", "        gateway.send(id, size);"],
+    [" ", "        return true;"],
+    [" ", "    }"],
+    [" ", ""],
+    [" ", "    boolean change(String id, long size) {"],
+    [" ", "        Order order = orders.get(id);"],
+    [" ", "        if (order == null || order.status == Status.SENT) return false;"],
+    [" ", "        gateway.change(id, size);"],
+    [" ", "        return true;"],
+    [" ", "    }"],
+    [" ", ""],
+    ["+", "    void stop() {"],
+    ["+", "        stopped = true;"],
+    ["+", "        orders.forEach((id, order) -> {"],
+    ["+", "            if (order.status == Status.OPEN) {"],
+    ["+", "                order.status = Status.CANCELLING;"],
+    ["+", "                gateway.cancel(id);"],
+    ["+", "            }"],
+    ["+", "        });"],
+    ["+", "        screen.show(\"STOPPED\");"],
+    ["+", "    }"],
+    ["+", ""],
+    [" ", "    void onAccepted(String id) {"],
+    [" ", "        orders.get(id).status = Status.OPEN;"],
+    [" ", "    }"],
+    [" ", ""],
+    [" ", "    void onFinished(String id) {"],
+    [" ", "        orders.remove(id);"],
+    [" ", "    }"]
+   ],
+   "cpp": [
+    ["-", "enum class Status { sent, open };"],
+    ["+", "enum class Status { sent, open, cancelling };"],
+    [" ", ""],
+    [" ", "    bool place(const std::string& id, long long size) {"],
+    ["+", "        if (stopped_) return false;"],
+    [" ", "        orders_[id] = Order{size};"],
+    [" ", "        gateway_.send(id, size);"],
+    [" ", "        return true;"],
+    [" ", "    }"],
+    [" ", ""],
+    [" ", "    bool change(const std::string& id, long long size) {"],
+    [" ", "        const auto found = orders_.find(id);"],
+    [" ", "        if (found == orders_.end() || found->second.status == Status::sent) return false;"],
+    [" ", "        gateway_.change(id, size);"],
+    [" ", "        return true;"],
+    [" ", "    }"],
+    [" ", ""],
+    ["+", "    void stop() {"],
+    ["+", "        stopped_ = true;"],
+    ["+", "        for (auto& [id, order] : orders_) {"],
+    ["+", "            if (order.status == Status::open) {"],
+    ["+", "                order.status = Status::cancelling;"],
+    ["+", "                gateway_.cancel(id);"],
+    ["+", "            }"],
+    ["+", "        }"],
+    ["+", "        screen_.show(\"STOPPED\");"],
+    ["+", "    }"],
+    ["+", ""],
+    [" ", "    void onAccepted(const std::string& id) { orders_.at(id).status = Status::open; }"],
+    [" ", ""],
+    [" ", "    void onFinished(const std::string& id) { orders_.erase(id); }"],
+    [" ", ""],
+    [" ", "private:"],
+    [" ", "    Gateway& gateway_;"],
+    ["+", "    Screen& screen_;"],
+    [" ", "    std::map<std::string, Order> orders_;  // by order id, until they are finished"],
+    ["+", "    bool stopped_ = false;"],
+    [" ", "};"]
+   ]
+  },
+  "issues": [
+   {
+    "title": "One failed cancel leaves the other orders in the market",
+    "severity": "must",
+    "why": "The first error leaves the loop, so the orders after it are never cancelled. The order that failed is already marked as being cancelled, so pressing the button again skips it.",
+    "lines": {"python": [27, 28], "java": [28, 29], "cpp": [22, 23]},
+    "case": {
+     "init": [],
+     "calls": [
+      ["place", ["a", 10]],
+      ["place", ["b", 20]],
+      ["accepted", ["a"]],
+      ["accepted", ["b"]],
+      ["failCancels", [1]],
+      ["stop", []],
+      ["timer", []],
+      ["timer", []],
+      ["cancels", []]
+     ],
+     "expected": [true, true, null, null, null, null, null, null, ["a", "b"]]
+    }
+   },
+   {
+    "title": "An order that is accepted after the button stays open",
+    "severity": "must",
+    "why": "The loop skips orders that the exchange has not accepted yet, which is right, but nothing comes back to them. Such an order is accepted a moment later and trades while everybody believes the desk has stopped.",
+    "lines": {"python": [26, 32], "java": [27, 36], "cpp": [21, 29]},
+    "case": {
+     "init": [],
+     "calls": [["place", ["a", 10]], ["stop", []], ["accepted", ["a"]], ["timer", []], ["cancels", []]],
+     "expected": [true, null, null, null, ["a"]]
+    }
+   },
+   {
+    "title": "Orders can still be changed after the button",
+    "severity": "must",
+    "why": "Only `place` looks at the stop. `change` still sends, so a strategy can make an open order larger, and that is not a cancel.",
+    "lines": {"python": [18, 20], "java": [19, 20], "cpp": [13, 14]},
+    "case": {
+     "init": [],
+     "calls": [["place", ["a", 10]], ["accepted", ["a"]], ["stop", []], ["resize", ["a", 500]]],
+     "expected": [true, null, null, false]
+    }
+   },
+   {
+    "title": "The screen is wrong while orders can still trade",
+    "severity": "must",
+    "why": "`STOPPED` appears as soon as the cancels are sent, before the exchange has answered. If a cancel fails, the line is never reached and the screen keeps its old text. People act on what it says.",
+    "lines": {"python": [28, 29], "java": [29, 32], "cpp": [23, 26]},
+    "case": {
+     "init": [],
+     "calls": [["place", ["a", 10]], ["accepted", ["a"]], ["stop", []], ["screen", []], ["finished", ["a"]], ["screen", []]],
+     "expected": [true, null, null, "STOPPING", null, "STOPPED"]
+    }
+   },
+   {
+    "title": "Too many messages at once on a busy day",
+    "severity": "must",
+    "why": "The loop sends a cancel for every open order at once. With more than 100 open orders the exchange closes the connections, and the orders that are left stay in the market.",
+    "lines": {"python": [25, 28], "java": [26, 29], "cpp": [20, 23]},
+    "argument": "The button is needed most on the days with the most open orders. 3,000 cancels leave within a few milliseconds, and the limit is 100 in a second. Send a few on each run of the timer and keep going until no order is left. At 100 a second, 3,000 orders still take 30 seconds, so the order of the cancels matters, and it is worth asking whether the exchange has one message that cancels everything."
+   }
+  ]
+ },
+ "checklist": [
+  "Uses the report and the failing example to narrow the search before changing any code",
+  "Says in words what each stored number means, and when that stops being true",
+  "Checks the fix with a refusal while a later request is already on its way",
+  "Keeps the fix small and does not rebuild the class",
+  "In the review, follows an order in each status through the stop, and what happens to it later",
+  "In the review, asks what is left to do after an error in the middle of the loop",
+  "In the review, looks for other ways in which something can still be sent",
+  "In the review, compares the number of messages with what the exchange allows"
+ ]
+}

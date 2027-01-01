@@ -1,0 +1,354 @@
+{
+ "id": "one-trade-many-accounts",
+ "round": "review",
+ "title": "One trade, many accounts",
+ "about": "Find out why small accounts get too little of a large trade, then review how the split is saved.",
+ "topics": ["Debugging", "Code review", "Databases and storage", "Algorithms"],
+ "entry": {
+  "python": "TradeSplitter",
+  "java_class": "TradeSplitter"
+ },
+ "stages": [
+  {
+   "title": "Find out why small accounts get too little",
+   "prompt": "A firm often buys for many client accounts at once. It sends one large order, which trades in pieces during the day, and `TradeSplitter` shares the units among the accounts. Only whole units can be given to an account.\n\n`start(trade, accounts, wanted)` begins a trade. `wanted[i]` is how many units `accounts[i]` has asked for. The fair share of an account is the number of units traded so far in this trade, times what the account wanted, divided by what all its accounts wanted together. It is usually not a whole number.\n\n`traded(trade, qty)` is called when `qty` more units have traded. After every call, each account must have been given exactly its fair share of everything traded so far in this trade, rounded down. The units that are left over wait. The call returns how many units each account gets now, in the order of `accounts`.\n\n`finish(trade)` ends the trade, which may have traded less than was wanted, or nothing. Each unit that still waits goes to a different account. The accounts that lost most by the rounding down come first, and of equal ones the account that is earlier in the list. It returns how many units each account gets now.\n\n`given(trade)` lists how many units each account has been given so far, and `waiting(trade)` returns how many units wait. Neither is called after `finish`. `holding(account)` returns the units that an account got from all trades together, 0 for an account never seen.\n\nSeveral trades can be open at once, and an account can be in many of them, but only once in each. Every trade has its own id and is started once, with at least one account. `wanted` and `qty` are at least 1. All accounts of a trade want at most 1,000,000,000 units together, and a trade never gets more than they want.\n\nWhat was reported: clients with small accounts complain. In large orders that trade in hundreds of small pieces, some of them get far less than their fair share, and a few get nothing at all. The largest accounts get a little more than theirs. Orders that trade in one piece are always right, and not a single unit has ever been missing. Find the cause and fix it with a small change.",
+   "signatures": {
+    "python": "start(trade_id, accounts, wanted) -> None; traded(trade_id, qty) -> list[int]; finish(trade_id) -> list[int]; given(trade_id) -> list[int]; waiting(trade_id) -> int; holding(account) -> int",
+    "java": "void start(String tradeId, List<String> accounts, long[] wanted); long[] traded(String tradeId, long qty); long[] finish(String tradeId); long[] given(String tradeId); long waiting(String tradeId); long holding(String account)",
+    "cpp": "void start(const std::string& tradeId, const std::vector<std::string>& accounts, const std::vector<long long>& wanted); std::vector<long long> traded(const std::string& tradeId, long long qty); std::vector<long long> finish(const std::string& tradeId); std::vector<long long> given(const std::string& tradeId); long long waiting(const std::string& tradeId); long long holding(const std::string& account)"
+   },
+   "examples": [
+    {
+     "init": [],
+     "calls": [
+      ["start", ["T1", ["ash", "elm", "fir"], [60, 30, 10]]],
+      ["traded", ["T1", 55]],
+      ["waiting", ["T1"]],
+      ["finish", ["T1"]],
+      ["start", ["T2", ["elm", "ash", "oak"], [2, 2, 2]]],
+      ["traded", ["T2", 4]],
+      ["finish", ["T2"]],
+      ["holding", ["elm"]],
+      ["holding", ["ash"]],
+      ["holding", ["oak"]]
+     ],
+     "expected": [null, [33, 16, 5], 1, [0, 1, 0], null, [1, 1, 1], [1, 0, 0], 19, 34, 1]
+    },
+    {
+     "init": [],
+     "calls": [
+      ["start", ["T1", ["ash", "elm", "fir"], [60, 30, 10]]],
+      ["traded", ["T1", 10]],
+      ["traded", ["T1", 50]],
+      ["given", ["T1"]],
+      ["waiting", ["T1"]],
+      ["finish", ["T1"]],
+      ["holding", ["fir"]]
+     ],
+     "expected": [null, [6, 3, 1], [30, 15, 5], [36, 18, 6], 0, [0, 0, 0], 6]
+    },
+    {
+     "init": [],
+     "calls": [
+      ["start", ["T1", ["ash", "elm", "fir"], [80, 10, 10]]],
+      ["traded", ["T1", 9]],
+      ["traded", ["T1", 9]],
+      ["traded", ["T1", 9]],
+      ["traded", ["T1", 9]],
+      ["given", ["T1"]],
+      ["waiting", ["T1"]],
+      ["finish", ["T1"]],
+      ["holding", ["elm"]]
+     ],
+     "expected": [null, [7, 0, 0], [7, 1, 1], [7, 1, 1], [7, 1, 1], [28, 3, 3], 2, [1, 1, 0], 4]
+    }
+   ],
+   "edge": [
+    {
+     "init": [],
+     "calls": [["start", ["T1", ["ash", "elm"], [5, 5]]], ["finish", ["T1"]], ["holding", ["ash"]], ["holding", ["oak"]]],
+     "expected": [null, [0, 0], 0, 0]
+    },
+    {
+     "init": [],
+     "calls": [
+      ["start", ["T1", ["ash", "elm", "fir"], [3, 3, 3]]],
+      ["traded", ["T1", 1]],
+      ["traded", ["T1", 1]],
+      ["waiting", ["T1"]],
+      ["finish", ["T1"]],
+      ["holding", ["ash"]],
+      ["holding", ["elm"]],
+      ["holding", ["fir"]]
+     ],
+     "expected": [null, [0, 0, 0], [0, 0, 0], 2, [1, 1, 0], 1, 1, 0]
+    },
+    {
+     "init": [],
+     "calls": [["start", ["T1", ["ash"], [7]]], ["traded", ["T1", 3]], ["traded", ["T1", 4]], ["waiting", ["T1"]], ["finish", ["T1"]]],
+     "expected": [null, [3], [4], 0, [0]]
+    },
+    {
+     "init": [],
+     "calls": [
+      ["start", ["T1", ["ash", "elm", "fir"], [999999997, 1, 2]]],
+      ["traded", ["T1", 333333333]],
+      ["traded", ["T1", 333333333]],
+      ["given", ["T1"]],
+      ["waiting", ["T1"]],
+      ["traded", ["T1", 333333333]],
+      ["waiting", ["T1"]],
+      ["finish", ["T1"]]
+     ],
+     "expected": [null, [333333332, 0, 0], [333333332, 0, 1], [666666664, 0, 1], 1, [333333332, 0, 0], 2, [0, 1, 1]]
+    },
+    {
+     "init": [],
+     "calls": [
+      ["start", ["T1", ["ash", "elm", "fir"], [2, 3, 2]]],
+      ["traded", ["T1", 2]],
+      ["traded", ["T1", 2]],
+      ["traded", ["T1", 1]],
+      ["given", ["T1"]],
+      ["finish", ["T1"]]
+     ],
+     "expected": [null, [0, 0, 0], [1, 1, 1], [0, 1, 0], [1, 2, 1], [1, 0, 0]]
+    },
+    {
+     "init": [],
+     "calls": [
+      ["start", ["T1", ["ash", "elm", "fir"], [98, 1, 1]]],
+      ["start", ["T2", ["elm", "ash"], [98, 2]]],
+      ["traded", ["T1", 45]],
+      ["traded", ["T2", 30]],
+      ["traded", ["T1", 45]],
+      ["traded", ["T2", 30]],
+      ["finish", ["T2"]],
+      ["finish", ["T1"]],
+      ["holding", ["elm"]],
+      ["holding", ["ash"]]
+     ],
+     "expected": [null, null, [44, 0, 0], [29, 0], [44, 0, 0], [29, 1], [1, 0], [0, 1, 1], 60, 89]
+    },
+    {
+     "init": [],
+     "calls": [
+      [
+       "start",
+       [
+        "T1",
+        [
+         "a01",
+         "a02",
+         "a03",
+         "a04",
+         "a05",
+         "a06",
+         "a07",
+         "a08",
+         "a09",
+         "a10",
+         "a11",
+         "a12",
+         "a13",
+         "a14",
+         "a15",
+         "a16",
+         "a17",
+         "a18",
+         "a19",
+         "a20",
+         "a21",
+         "a22",
+         "a23",
+         "a24",
+         "a25",
+         "a26",
+         "a27",
+         "a28",
+         "a29",
+         "a30",
+         "a31",
+         "a32",
+         "a33",
+         "a34",
+         "a35",
+         "a36",
+         "a37",
+         "a38",
+         "a39",
+         "a40"
+        ],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+       ]
+      ],
+      ["traded", ["T1", 1]],
+      ["finish", ["T1"]],
+      ["holding", ["a01"]]
+     ],
+     "expected": [
+      null,
+      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      1
+     ]
+    },
+    {
+     "init": [],
+     "calls": [["start", ["T1", ["ash", "elm"], [999999997, 3]]], ["traded", ["T1", 666666667]], ["waiting", ["T1"]], ["finish", ["T1"]]],
+     "expected": [null, [666666664, 2], 1, [1, 0]]
+    }
+   ],
+   "opening": "No unit is ever missing, and one large piece is shared correctly. What is different when the same quantity comes in a hundred pieces?",
+   "hints": [
+    "Work through the failing example. After each piece, write the exact fair share of every account next to what it was given.",
+    "Look at the units that wait. Could you say for each of them which account it is waiting for?",
+    "What would a small account need to see before it gets its first unit? Does the program ever let that happen?",
+    "When `traded` is right, check `finish` after several pieces as well. Does it still choose the right accounts?"
+   ],
+   "probes": [
+    "Can an account ever be asked to give a unit back with your fix? Why, or why not?",
+    "How many units can wait at most, and what does that depend on?",
+    "The exchange takes back a piece that it had reported. What would your program need to handle that?",
+    "Each piece has its own price. Is it fair which account gets which piece? What could you do about it?"
+   ]
+  }
+ ],
+ "review": {
+  "title": "split/job: allow a split to run again",
+  "context": "After a trade, a job shares its units among the client accounts in proportion to their size. It saves the shares in the database and sends them to the bank, which books them. So far each job ran once, right after the trade. When something went wrong, somebody repaired the data by hand. This change lets the job run again.\n\nThere are two reasons for another run. Sometimes the exchange corrects the quantity of a trade later the same day. And when `run` ends with an error, the service starts the job again every minute until it ends without one. The jobs of one trade never run at the same time. A trade has an id, a quantity and the time at which it was made.\n\n`split(qty, sizes)` is correct and well tested for quantities from 0 to 1,000,000,000 and accounts with a total size from 1 to 1,000,000,000. Neither is ever larger here. It gives the units that are left over to the largest remainders, and of equal ones to the account that is earlier in the list. `account_sizes` / `accountSizes` returns each account with its present size, in no fixed order. Sizes change several times a day, when clients pay money in or take it out. The database can also give the sizes that were valid at an earlier time.\n\nEvery call to the database is a transaction of its own: it happens completely or not at all. Several calls can also be put into one transaction. Any call to the database or the bank can fail with an error. A message to the bank that failed never arrives later. For each trade the bank uses the newest message it has received, and sending the same shares twice does no harm.\n\nWhat must hold: whoever reads the shares of a trade finds a complete set, the old one or the new one, even while a job runs or after it has failed. When `run` ends without an error, the bank has the same shares as the database. A trade is always shared by the sizes at the time it was made, and the same quantity always gives the same shares, because clients check them.",
+  "file": {"python": "split/job.py", "java": "SplitJob.java", "cpp": "split_job.h"},
+  "entry": {"python": "SplitScript", "java_class": "SplitScript"},
+  "diff": {
+   "python": [
+    [" ", "class SplitJob:"],
+    [" ", "    def __init__(self, db, bank):"],
+    [" ", "        self.db = db"],
+    [" ", "        self.bank = bank"],
+    [" ", ""],
+    [" ", "    def run(self, trade):"],
+    ["+", "        saved = self.db.shares(trade.id)"],
+    ["+", "        if saved and sum(units for _, units in saved) == trade.qty:"],
+    ["+", "            log.info(\"trade %s is already split\", trade.id)"],
+    ["+", "            return"],
+    [" ", "        shares = split(trade.qty, self.db.account_sizes())"],
+    ["-", "        self.db.insert_shares(trade.id, shares)"],
+    ["+", "        self.db.delete_shares(trade.id)"],
+    ["+", "        for account, units in shares:"],
+    ["+", "            self.db.insert_share(trade.id, account, units)"],
+    [" ", "        self.bank.send(trade.id, shares)"]
+   ],
+   "java": [
+    [" ", "class SplitJob {"],
+    [" ", "    private final Db db;"],
+    [" ", "    private final Bank bank;"],
+    [" ", ""],
+    [" ", "    void run(Trade trade) {"],
+    ["+", "        List<Share> saved = db.shares(trade.id());"],
+    ["+", "        if (!saved.isEmpty() && saved.stream().mapToLong(Share::units).sum() == trade.qty()) {"],
+    ["+", "            LOG.log(System.Logger.Level.DEBUG, \"trade {0} is already split\", trade.id());"],
+    ["+", "            return;"],
+    ["+", "        }"],
+    [" ", "        List<Share> shares = Splitter.split(trade.qty(), db.accountSizes());"],
+    ["-", "        db.insertShares(trade.id(), shares);"],
+    ["+", "        db.deleteShares(trade.id());"],
+    ["+", "        for (Share share : shares) {"],
+    ["+", "            db.insertShare(trade.id(), share);"],
+    ["+", "        }"],
+    [" ", "        bank.send(trade.id(), shares);"],
+    [" ", "    }"]
+   ],
+   "cpp": [
+    [" ", "class SplitJob {"],
+    [" ", "public:"],
+    [" ", "    void run(const Trade& trade) {"],
+    ["+", "        const std::vector<Share> saved = db_.shares(trade.id);"],
+    ["+", "        long long units = 0;"],
+    ["+", "        for (const Share& share : saved) units += share.units;"],
+    ["+", "        if (!saved.empty() && units == trade.qty) {"],
+    ["+", "            logInfo(\"trade \" + trade.id + \" is already split\");"],
+    ["+", "            return;"],
+    ["+", "        }"],
+    [" ", "        const std::vector<Share> shares = split(trade.qty, db_.accountSizes());"],
+    ["-", "        db_.insertShares(trade.id, shares);"],
+    ["+", "        db_.deleteShares(trade.id);"],
+    ["+", "        for (const Share& share : shares) {"],
+    ["+", "            db_.insertShare(trade.id, share);"],
+    ["+", "        }"],
+    [" ", "        bank_.send(trade.id, shares);"],
+    [" ", "    }"],
+    [" ", ""],
+    [" ", "private:"],
+    [" ", "    Db& db_;"],
+    [" ", "    Bank& bank_;"],
+    [" ", "};"]
+   ]
+  },
+  "issues": [
+   {
+    "title": "An error halfway leaves a trade with only some of its shares",
+    "severity": "must",
+    "why": "The old shares are deleted and the new ones are added one by one, each in its own transaction. After an error, and for a moment in every run, readers find no shares or only a part of them.",
+    "lines": {"python": [13, 15], "java": [13, 15], "cpp": [13, 15]},
+    "case": {
+     "init": [["ash", "elm"], [3, 1]],
+     "calls": [["run", ["T1", 8]], ["loseDbAfter", [1]], ["run", ["T1", 4]], ["saved", ["T1"]]],
+     "expected": ["ok", null, "failed", [6, 2]]
+    }
+   },
+   {
+    "title": "Half of the shares can pass for a complete split",
+    "severity": "must",
+    "why": "The check only adds up what is saved. If a run stops halfway and the quantity is then corrected to exactly that sum, the next run takes the part for the whole. The other accounts get nothing, and the bank is not told.",
+    "lines": {"python": [8, 15], "java": [7, 15], "cpp": [7, 15]},
+    "case": {
+     "init": [["ash", "elm"], [5, 1]],
+     "calls": [["loseDbAfter", [1]], ["run", ["T1", 12]], ["run", ["T1", 10]], ["saved", ["T1"]], ["atBank", ["T1"]]],
+     "expected": [null, "failed", "ok", [8, 2], [8, 2]]
+    }
+   },
+   {
+    "title": "After a failed message the bank never hears of the trade",
+    "severity": "must",
+    "why": "If the bank does not answer, the shares are already saved. The next run sees that they add up to the quantity, returns at once and counts as a success, so nobody tries again.",
+    "lines": {"python": [8, 10, 16], "java": [7, 9, 17], "cpp": [7, 9, 17]},
+    "case": {
+     "init": [["ash", "elm"], [3, 1]],
+     "calls": [["loseBank", [1]], ["run", ["T1", 8]], ["run", ["T1", 8]], ["atBank", ["T1"]]],
+     "expected": [null, "failed", "ok", [6, 2]]
+    }
+   },
+   {
+    "title": "A later run shares by the sizes of today",
+    "severity": "must",
+    "why": "This line did not change, but it was right only while the job ran once, just after the trade. After a correction in the afternoon, a client who has paid in since then gets units of a trade made in the morning.",
+    "lines": {"python": [11], "java": [11], "cpp": [11]},
+    "case": {
+     "init": [["ash", "elm"], [3, 1]],
+     "calls": [["run", ["T1", 8]], ["resize", ["ash", 1]], ["run", ["T1", 4]], ["saved", ["T1"]]],
+     "expected": ["ok", null, "ok", [3, 1]]
+    }
+   },
+   {
+    "title": "The same quantity can give different shares",
+    "severity": "must",
+    "why": "The database returns the accounts in no fixed order, and `split` uses the order to decide between equal remainders. So another run can give the last unit to somebody else. Sort by account first.",
+    "lines": {"python": [11], "java": [11], "cpp": [11]},
+    "case": {
+     "init": [["ash", "elm"], [1, 1]],
+     "calls": [["run", ["T1", 3]], ["run", ["T1", 4]], ["turnRows", []], ["run", ["T1", 3]], ["sameAsFirst", ["T1", 3]]],
+     "expected": ["ok", "ok", null, "ok", true]
+    }
+   }
+  ]
+ },
+ "checklist": [
+  "Uses the facts in the report: one piece is right, many pieces are not, nothing is missing",
+  "Explains that each account has a right to part of the waiting units, and that the program forgets how large each part is",
+  "Explains why an account never has to give a unit back after the fix",
+  "Checks the end of a trade that came in several pieces as well as the pieces",
+  "In the review, stops after each line of `run` and asks what is saved and what the next run does",
+  "In the review, notices that an unchanged line is no longer right when the job runs later",
+  "In the review, asks whether two runs with the same input must give the same result"
+ ]
+}
