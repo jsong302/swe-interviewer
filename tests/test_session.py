@@ -238,6 +238,14 @@ def test_live_verdict_rules(s, solved, hints, talk, want):
     assert review.verdict(s.d, {"ratings": [{"rating": word}] * 2}) == want
 
 
+@pytest.mark.parametrize(("marks", "want"), [("yyyyy", 3), ("yyyyn", 3), ("yyynn", 2), ("yyyy", 3), ("yyyn", 2)])
+def test_four_serious_issues_are_enough_for_the_best_review(s, marks, want):
+    s.d.update(round="review", finals=[{"ok": True}], hints=[])
+    assert (
+        review.verdict(s.d, {"ratings": [], "issues": [{"severity": "must", "seen": "yes" if m == "y" else "no"} for m in marks]}) == want
+    )
+
+
 def test_untested_question_gets_no_verdict(s):
     s.d["tested"] = False
     assert review.verdict(s.d, {"ratings": []}) is None

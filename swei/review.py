@@ -183,7 +183,8 @@ def verdict(d: dict[str, Any], rep: dict[str, Any]) -> int | None:
         every = [SEEN.get(x["seen"], 0) for x in rep["issues"]]
         share = sum(every) / len(every)
         fixed = bool(solved)
-        v = 3 if fixed and sum(must) == len(must) and share >= 0.7 else 2 if fixed and share >= 0.5 else 1 if fixed or share >= 0.5 else 0
+        enough = sum(must) >= min(len(must), 4)  # four serious ones in fifteen minutes will do
+        v = 3 if fixed and enough and share >= 0.7 else 2 if fixed and share >= 0.5 else 1 if fixed or share >= 0.5 else 0
         v += min(0, adjust)
     elif d["round"] in MANY:
         share = round(math.fsum(had := _shares(d, rep)) / len(had), 9)  # the order of the questions must not matter
