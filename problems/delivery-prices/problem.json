@@ -1,0 +1,1134 @@
+{
+ "id": "delivery-prices",
+ "round": "review",
+ "title": "Delivery prices",
+ "about": "Find out why some shops stay without delivery prices, then review a change to how payments are stored.",
+ "topics": [
+  "Debugging",
+  "Code review",
+  "Distributed systems",
+  "Databases and storage"
+ ],
+ "classic": true,
+ "entry": {
+  "python": "Shop",
+  "java_class": "Shop"
+ },
+ "stages": [
+  {
+   "title": "Find out why some shops stay without prices",
+   "prompt": "A web shop asks a remote delivery service what it costs to send a parcel. It does so through `PriceClient`. Asking changes nothing at the service, so a question may be repeated.\n\n`price(grams)` makes up to `attempts` attempts to get an answer, and returns the first one. After a failed attempt it waits before the next: `firstWait` ms the first time, then twice as long each time. After the last attempt it does not wait. It returns null (`None` in Python) if no attempt got an answer. The answer -1 means that the parcel is too heavy. It is an answer like any other.\n\nThe client also leaves the service alone when it is down. A failure is a question that was sent to the service and got no answer. After `maxFailures` failures in a row, counted over all calls, the client rests for `pause` ms, starting at the last of these failures. While it rests, an attempt sends nothing and ends at once, and the call goes on as after any failed attempt.\n\nAt the moment the pause is over, attempts go to the service again. If the first one gets an answer, everything is normal again. If it fails, the next pause starts at once. Any answer ends the row of failures.\n\n`Shop` is a test bench. Its clock and its service follow a script, and everything runs on one thread. `outages` is a list of `[from, to]`: the service gives no answer from `from` until just before `to`. `price(at, grams)` starts a call at time `at`, or when the call before it has ended if that is later. It returns what the client returns. `asked()` returns the times of all questions that reached the service so far. When the service answers, the price is 300 cents plus 1 cent for every full 10 grams, or -1 above 20,000 grams. In the bench only waiting takes time. Times and grams are whole numbers from 0 up, all settings are at least 1, `attempts` is at most 10, `maxFailures` at most 1,000, and no time or weight is above 10,000,000,000.\n\nWhat was reported: after an outage of a few seconds, some shops show no delivery prices for hours. Others are back within a minute, with the same settings. The service is up again, and its log has no questions from the shops without prices. During the night those shops recover, although nobody touches them. Find the cause and fix it with a small change.",
+   "signatures": {
+    "python": "Shop(attempts, first_wait, max_failures, pause, outages); price(at, grams) -> int | None; asked() -> list[int]",
+    "java": "Shop(int attempts, long firstWait, int maxFailures, long pause, long[][] outages); Long price(long at, long grams); List<Long> asked()",
+    "cpp": "Shop(int attempts, long long firstWait, int maxFailures, long long pause, std::vector<std::pair<long long, long long>> outages); std::optional<long long> price(long long at, long long grams); std::vector<long long> asked()"
+   },
+   "examples": [
+    {
+     "init": [
+      2,
+      100,
+      3,
+      1000,
+      [
+       [
+        0,
+        500
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "price",
+       [
+        0,
+        500
+       ]
+      ],
+      [
+       "price",
+       [
+        200,
+        500
+       ]
+      ],
+      [
+       "price",
+       [
+        900,
+        500
+       ]
+      ],
+      [
+       "price",
+       [
+        1300,
+        500
+       ]
+      ],
+      [
+       "asked",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      350,
+      [
+       0,
+       100,
+       200,
+       1300
+      ]
+     ]
+    },
+    {
+     "init": [
+      3,
+      50,
+      5,
+      1000,
+      [
+       [
+        100,
+        200
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "price",
+       [
+        0,
+        1239
+       ]
+      ],
+      [
+       "price",
+       [
+        100,
+        1239
+       ]
+      ],
+      [
+       "price",
+       [
+        300,
+        20001
+       ]
+      ],
+      [
+       "asked",
+       []
+      ]
+     ],
+     "expected": [
+      423,
+      423,
+      -1,
+      [
+       0,
+       100,
+       150,
+       250,
+       300
+      ]
+     ]
+    },
+    {
+     "init": [
+      1,
+      100,
+      2,
+      300,
+      [
+       [
+        0,
+        600
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "price",
+       [
+        0,
+        100
+       ]
+      ],
+      [
+       "price",
+       [
+        50,
+        100
+       ]
+      ],
+      [
+       "price",
+       [
+        350,
+        100
+       ]
+      ],
+      [
+       "price",
+       [
+        650,
+        100
+       ]
+      ],
+      [
+       "asked",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      310,
+      [
+       0,
+       50,
+       350,
+       650
+      ]
+     ]
+    }
+   ],
+   "edge": [
+    {
+     "init": [
+      1,
+      10,
+      1,
+      100,
+      [
+       [
+        0,
+        50
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "price",
+       [
+        0,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        99,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        100,
+        10
+       ]
+      ],
+      [
+       "asked",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      301,
+      [
+       0,
+       100
+      ]
+     ]
+    },
+    {
+     "init": [
+      1,
+      10,
+      2,
+      100,
+      [
+       [
+        0,
+        10
+       ],
+       [
+        20,
+        30
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "price",
+       [
+        0,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        10,
+        20001
+       ]
+      ],
+      [
+       "price",
+       [
+        20,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        30,
+        10
+       ]
+      ],
+      [
+       "asked",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      -1,
+      null,
+      301,
+      [
+       0,
+       10,
+       20,
+       30
+      ]
+     ]
+    },
+    {
+     "init": [
+      4,
+      40,
+      1,
+      100,
+      [
+       [
+        0,
+        1
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "price",
+       [
+        0,
+        20000
+       ]
+      ],
+      [
+       "asked",
+       []
+      ],
+      [
+       "price",
+       [
+        0,
+        0
+       ]
+      ],
+      [
+       "asked",
+       []
+      ]
+     ],
+     "expected": [
+      2300,
+      [
+       0,
+       120
+      ],
+      300,
+      [
+       0,
+       120,
+       120
+      ]
+     ]
+    },
+    {
+     "init": [
+      1,
+      10,
+      3,
+      100,
+      [
+       [
+        0,
+        400
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "price",
+       [
+        0,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        10,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        20,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        60,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        110,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        120,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        150,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        219,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        220,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        319,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        320,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        419,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        420,
+        10
+       ]
+      ],
+      [
+       "asked",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      301,
+      [
+       0,
+       10,
+       20,
+       120,
+       220,
+       320,
+       420
+      ]
+     ]
+    },
+    {
+     "init": [
+      1,
+      1,
+      1,
+      10,
+      [
+       [
+        2147483640,
+        2147483641
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "price",
+       [
+        2147483640,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        2147483641,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        2147483650,
+        10
+       ]
+      ],
+      [
+       "asked",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      301,
+      [
+       2147483640,
+       2147483650
+      ]
+     ]
+    },
+    {
+     "init": [
+      1,
+      1,
+      1,
+      100,
+      [
+       [
+        3000000000,
+        3000000001
+       ]
+      ]
+     ],
+     "calls": [
+      [
+       "price",
+       [
+        3000000000,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        3000000001,
+        10
+       ]
+      ],
+      [
+       "price",
+       [
+        3000000100,
+        10
+       ]
+      ],
+      [
+       "asked",
+       []
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      301,
+      [
+       3000000000,
+       3000000100
+      ]
+     ]
+    }
+   ],
+   "opening": "Same program, same settings, same outage: some shops recover and some do not. What could be different between them?",
+   "hints": [
+    "Take the failing example. Write down the time of each attempt, whether it reached the service, and what the client remembers afterwards.",
+    "What has to happen, step by step, for a resting client to ask the service again?",
+    "List every line that changes what the client remembers about failures. In which situations does each of them run?",
+    "Read the definition of a failure in the description once more, and compare it with what the code counts."
+   ],
+   "probes": [
+    "Why do the shops recover at night?",
+    "Three hundred shops lost the service at the same moment. What does the service see when it is back, and what would you change?",
+    "What would have to change if many threads used the same client?",
+    "Suppose the call ordered a parcel collection instead of asking for a price. What would you think about before trying again?"
+   ]
+  }
+ ],
+ "review": {
+  "title": "payments/notices: count each notice once and send a receipt",
+  "context": "When a customer pays, the card company sends our shop a notice: its own `id`, the order, and the cents paid. An order may be paid in several parts, so the payments of an order are added up. `handle` stores the payment in the shop's database, and the number it returns goes back to the card company. Another part has already checked that the notice is genuine.\n\nNow and then the same notice arrives twice, and then the order shows too much money. This change makes each notice count once. It also sends the customer a receipt by mail.\n\nHow the card company works: 200 means that we have taken the notice over, and it never comes again. After any other answer, or no answer within 10 seconds, the same notice with the same `id` is sent again every few minutes for three days. If no notice gets a 200 for a whole hour, the card company sends us nothing more until a person calls them. If `handle` raises an error, our web server answers 500.\n\nWhat must hold: every payment is in the database exactly once in the end. The database is sometimes away for a minute. Its calls then raise `StoreDown` and store nothing. A notice is always for an order of ours, but it can arrive a few seconds before our own program has stored that order.\n\nThree copies of this program run at the same time with one shared database, and a notice can go to any of them. They are restarted for every new version. Each copy handles its notices one after another. The `send` of the mailer returns when the mail server has taken the mail. That usually takes 0.1 seconds, and up to 30 seconds when the mail server is busy.",
+  "file": {
+   "python": "payments/notices.py",
+   "java": "PaymentNotices.java",
+   "cpp": "payment_notices.h"
+  },
+  "entry": {
+   "python": "Harness",
+   "java_class": "Harness"
+  },
+  "diff": {
+   "python": [
+    [
+     " ",
+     "class PaymentNotices:"
+    ],
+    [
+     "-",
+     "    def __init__(self, store):"
+    ],
+    [
+     "+",
+     "    def __init__(self, store, mailer):"
+    ],
+    [
+     " ",
+     "        self.store = store"
+    ],
+    [
+     "+",
+     "        self.mailer = mailer"
+    ],
+    [
+     "+",
+     "        self.known = set()"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    def handle(self, notice):"
+    ],
+    [
+     "+",
+     "        if notice.id in self.known:"
+    ],
+    [
+     "+",
+     "            return 200"
+    ],
+    [
+     "+",
+     "        self.known.add(notice.id)"
+    ],
+    [
+     "+",
+     "        if not self.store.has_order(notice.order):"
+    ],
+    [
+     "+",
+     "            log.warning(\"notice %s: no order %s\", notice.id, notice.order)"
+    ],
+    [
+     "+",
+     "            return 200"
+    ],
+    [
+     " ",
+     "        self.store.add_payment(notice.order, notice.cents)"
+    ],
+    [
+     "+",
+     "        receipt = f\"Order {notice.order}: we received {notice.cents} cents.\""
+    ],
+    [
+     "+",
+     "        self.mailer.send(self.store.email(notice.order), receipt)"
+    ],
+    [
+     " ",
+     "        return 200"
+    ]
+   ],
+   "java": [
+    [
+     " ",
+     "class PaymentNotices {"
+    ],
+    [
+     " ",
+     "    private final Store store;"
+    ],
+    [
+     "+",
+     "    private final Mailer mailer;"
+    ],
+    [
+     "+",
+     "    private final Set<String> known = new HashSet<>();"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "-",
+     "    PaymentNotices(Store store) {"
+    ],
+    [
+     "+",
+     "    PaymentNotices(Store store, Mailer mailer) {"
+    ],
+    [
+     " ",
+     "        this.store = store;"
+    ],
+    [
+     "+",
+     "        this.mailer = mailer;"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    int handle(Notice notice) {"
+    ],
+    [
+     "+",
+     "        if (!known.add(notice.id())) return 200;"
+    ],
+    [
+     "+",
+     "        if (!store.hasOrder(notice.order())) {"
+    ],
+    [
+     "+",
+     "            Log.warn(\"notice \" + notice.id() + \": no order \" + notice.order());"
+    ],
+    [
+     "+",
+     "            return 200;"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     " ",
+     "        store.addPayment(notice.order(), notice.cents());"
+    ],
+    [
+     "+",
+     "        String receipt = \"Order \" + notice.order() + \": we received \" + notice.cents() + \" cents.\";"
+    ],
+    [
+     "+",
+     "        mailer.send(store.email(notice.order()), receipt);"
+    ],
+    [
+     " ",
+     "        return 200;"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     "}"
+    ]
+   ],
+   "cpp": [
+    [
+     " ",
+     "class PaymentNotices {"
+    ],
+    [
+     " ",
+     "public:"
+    ],
+    [
+     "-",
+     "    explicit PaymentNotices(Store& store) : store_(store) {}"
+    ],
+    [
+     "+",
+     "    PaymentNotices(Store& store, Mailer& mailer) : store_(store), mailer_(mailer) {}"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "    int handle(const Notice& notice) {"
+    ],
+    [
+     "+",
+     "        if (!known_.insert(notice.id).second) return 200;"
+    ],
+    [
+     "+",
+     "        if (!store_.hasOrder(notice.order)) {"
+    ],
+    [
+     "+",
+     "            logWarning(\"notice \" + notice.id + \": no order \" + notice.order);"
+    ],
+    [
+     "+",
+     "            return 200;"
+    ],
+    [
+     "+",
+     "        }"
+    ],
+    [
+     " ",
+     "        store_.addPayment(notice.order, notice.cents);"
+    ],
+    [
+     "+",
+     "        const std::string receipt = \"Order \" + notice.order + \": we received \" + std::to_string(notice.cents) + \" cents.\";"
+    ],
+    [
+     "+",
+     "        mailer_.send(store_.email(notice.order), receipt);"
+    ],
+    [
+     " ",
+     "        return 200;"
+    ],
+    [
+     " ",
+     "    }"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     " ",
+     "private:"
+    ],
+    [
+     " ",
+     "    Store& store_;"
+    ],
+    [
+     "+",
+     "    Mailer& mailer_;"
+    ],
+    [
+     "+",
+     "    std::unordered_set<std::string> known_;"
+    ],
+    [
+     " ",
+     "};"
+    ]
+   ]
+  },
+  "issues": [
+   {
+    "title": "A notice counts as known before its payment is stored",
+    "severity": "must",
+    "why": "If the database is away, `handle` fails after it has remembered the id. The card company sends the notice again, gets 200 for a known id, and the payment is never stored.",
+    "lines": {
+     "python": [
+      11
+     ],
+     "java": [
+      13
+     ],
+     "cpp": [
+      7
+     ]
+    },
+    "case": {
+     "init": [
+      1
+     ],
+     "calls": [
+      [
+       "order",
+       [
+        "A"
+       ]
+      ],
+      [
+       "storeDown",
+       [
+        true
+       ]
+      ],
+      [
+       "notice",
+       [
+        0,
+        "n1",
+        "A",
+        500
+       ]
+      ],
+      [
+       "storeDown",
+       [
+        false
+       ]
+      ],
+      [
+       "notice",
+       [
+        0,
+        "n1",
+        "A",
+        500
+       ]
+      ],
+      [
+       "paid",
+       [
+        "A"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      null,
+      false,
+      null,
+      true,
+      500
+     ]
+    }
+   },
+   {
+    "title": "Each copy only knows the notices it has seen itself",
+    "severity": "must",
+    "why": "The ids are kept in the memory of one copy. A repeated notice that goes to another copy, or arrives after a restart, is counted a second time, which is the fault this change is meant to remove. The set also grows until the next restart.",
+    "lines": {
+     "python": [
+      6,
+      9
+     ],
+     "java": [
+      4,
+      13
+     ],
+     "cpp": [
+      7,
+      21
+     ]
+    },
+    "case": {
+     "init": [
+      3
+     ],
+     "calls": [
+      [
+       "order",
+       [
+        "A"
+       ]
+      ],
+      [
+       "notice",
+       [
+        0,
+        "n1",
+        "A",
+        500
+       ]
+      ],
+      [
+       "notice",
+       [
+        2,
+        "n1",
+        "A",
+        500
+       ]
+      ],
+      [
+       "paid",
+       [
+        "A"
+       ]
+      ],
+      [
+       "notice",
+       [
+        1,
+        "n2",
+        "A",
+        250
+       ]
+      ],
+      [
+       "paid",
+       [
+        "A"
+       ]
+      ]
+     ],
+     "expected": [
+      null,
+      true,
+      true,
+      500,
+      true,
+      750
+     ]
+    }
+   },
+   {
+    "title": "Says 200 to a payment it did not store",
+    "severity": "must",
+    "why": "When the notice is faster than our own order, the code writes a warning and answers 200. The card company then never sends it again, so the money is missing from the order.",
+    "lines": {
+     "python": [
+      13,
+      14
+     ],
+     "java": [
+      15,
+      16
+     ],
+     "cpp": [
+      9,
+      10
+     ]
+    },
+    "case": {
+     "init": [
+      1
+     ],
+     "calls": [
+      [
+       "notice",
+       [
+        0,
+        "n1",
+        "A",
+        500
+       ]
+      ],
+      [
+       "order",
+       [
+        "A"
+       ]
+      ],
+      [
+       "notice",
+       [
+        0,
+        "n1",
+        "A",
+        500
+       ]
+      ],
+      [
+       "paid",
+       [
+        "A"
+       ]
+      ]
+     ],
+     "expected": [
+      false,
+      null,
+      true,
+      500
+     ]
+    }
+   },
+   {
+    "title": "The answer waits for the mail server",
+    "severity": "should",
+    "why": "The mail is sent before the answer. On a bad day that takes up to 30 seconds and the card company waits 10, so notices that were stored count as failed and come again.",
+    "lines": {
+     "python": [
+      17
+     ],
+     "java": [
+      20
+     ],
+     "cpp": [
+      14
+     ]
+    },
+    "argument": "Storing a payment should not depend on a mail server. With a busy mail server, one copy handles about two notices a minute and the rest wait behind it. Their answers are late as well. If that leaves a whole hour without a 200 in time, the card company stops sending. If `send` raises an error, the answer is 500 although the payment is stored. The repeat is then either known, and the customer gets no receipt, or it reaches another copy and is counted twice. Store the receipt together with the payment, and let a separate job send it."
+   }
+  ]
+ },
+ "checklist": [
+  "Works through the failing example by hand with times, and marks which attempts reached the service",
+  "Explains in one sentence why busy shops stay without prices and quiet ones do not",
+  "Checks that after the fix a failure right after a pause still starts the next pause at once",
+  "Keeps the waits and the number of attempts as they were",
+  "In the review, follows one notice through a failure at every line",
+  "In the review, asks what happens with three copies and after a restart",
+  "In the review, sees that what the code remembers and what it stores must be saved in one step",
+  "In the review, puts lost or doubled money ahead of slow answers"
+ ]
+}
